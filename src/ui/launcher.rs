@@ -91,6 +91,11 @@ impl Launcher {
             });
         }));
         subs.push(cx.observe_in(&core, window, |this, _, window, cx| this.sync(window, cx)));
+        theme::set_appearance(window.appearance());
+        subs.push(cx.observe_window_appearance(window, |_, window, cx| {
+            theme::set_appearance(window.appearance());
+            cx.notify();
+        }));
 
         let mut this = Self {
             core,
@@ -578,6 +583,7 @@ impl Render for Launcher {
                     DisplayRow::Item(i) => {
                         let Some(item) = core_e.read(cx).item(*i) else { return div().into_any_element() };
                         let is_selected = *i == selected;
+                        let on_accent: gpui::Rgba = gpui::white().into();
                         let idx = *i;
                         let this = this.clone();
                         let icon = item.icon.clone();
@@ -591,15 +597,15 @@ impl Render for Launcher {
                                 div()
                                     .size_full()
                                     .px_3()
-                                    .rounded_lg()
+                                    .rounded(px(theme::RADIUS_ROW))
                                     .flex()
                                     .items_center()
                                     .gap_3()
-                                    .when(is_selected, |d| d.bg(theme::selected()))
+                                    .when(is_selected, |d| d.bg(theme::accent()))
                                     .when(!is_selected, |d| d.group_hover("row", |h| h.bg(theme::hover())))
                                     .child(div().w(px(28.)).flex_none().flex().justify_center().child(match &icon {
-                                        Some(ic) => render_icon(ic, 20., theme::text_dim().into(), cx),
-                                        None => div().text_size(px(18.)).text_color(theme::text_dim()).child(fallback_letter).into_any_element(),
+                                        Some(ic) => render_icon(ic, 20., gpui::Hsla::from(if is_selected { on_accent } else { theme::text_dim() }), cx),
+                                        None => div().text_size(px(18.)).text_color(if is_selected { on_accent } else { theme::text_dim() }).child(fallback_letter).into_any_element(),
                                     }))
                                     .child(
                                         div()
@@ -607,8 +613,8 @@ impl Render for Launcher {
                                             .min_w_0()
                                             .flex()
                                             .flex_col()
-                                            .child(div().text_color(theme::text()).truncate().child(item.title.clone()))
-                                            .when_some(item.subtitle.clone(), |d, s| d.child(div().text_size(px(12.)).text_color(theme::text_dim()).truncate().child(s))),
+                                            .child(div().text_color(if is_selected { on_accent } else { theme::text() }).truncate().child(item.title.clone()))
+                                            .when_some(item.subtitle.clone(), |d, s| d.child(div().text_size(px(12.)).text_color(if is_selected { gpui::Rgba { a: 0.8, ..on_accent } } else { theme::text_dim() }).truncate().child(s))),
                                     )
                                     .children(item.accessories.iter().map(|a| accessory(a, cx))),
                             )
@@ -752,7 +758,7 @@ impl Render for Launcher {
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(gpui::black().opacity(0.45))
+                .bg(theme::scrim())
                 .child(
                     div()
                         .w(px(380.))
@@ -795,7 +801,7 @@ impl Render for Launcher {
             .flex()
             .flex_col()
             .overflow_hidden()
-            .rounded_xl()
+            .rounded(px(theme::RADIUS_WINDOW))
             .border_1()
             .border_color(theme::border())
             .bg(theme::background())

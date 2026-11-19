@@ -21,7 +21,7 @@ fn options(kind: WindowKind, cx: &App) -> WindowOptions {
         // For layer-shell the size applies; with no anchors the compositor centers the surface.
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(WIDTH), px(height(cx))), cx))),
         app_id: Some("dev.flux.Launcher".into()),
-        window_background: WindowBackgroundAppearance::Transparent,
+        window_background: WindowBackgroundAppearance::Blurred,
         focus: true,
         kind,
         is_movable: false,
@@ -33,6 +33,8 @@ fn options(kind: WindowKind, cx: &App) -> WindowOptions {
 /// Opens the launcher window: layer-shell (Wayland, rofi/dmenu style) or, if the
 /// compositor does not support it, a centered pop-up window (X11 etc.).
 pub fn open_launcher(cx: &mut App, core: Entity<Core>) -> anyhow::Result<WindowHandle<Launcher>> {
+    super::theme::set_appearance(cx.window_appearance());
+    super::theme::set_blurred(true);
     let layer = WindowKind::LayerShell(LayerShellOptions {
         namespace: "flux".into(),
         layer: Layer::Overlay,
