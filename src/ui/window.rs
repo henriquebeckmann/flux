@@ -15,19 +15,17 @@ fn height(cx: &App) -> f32 {
     cx.primary_display().map(|d| f32::from(d.bounds().size.height) * 0.9).map_or(HEIGHT, |max| HEIGHT.min(max.max(240.)))
 }
 
-/// The surface is larger than the card by the shadow margin on every side.
-fn surface_size(cx: &App) -> gpui::Size<gpui::Pixels> {
-    let margin = theme::SHADOW_MARGIN * 2.;
-    size(px(WIDTH + margin), px(height(cx) + margin))
+fn card_size(cx: &App) -> gpui::Size<gpui::Pixels> {
+    size(px(WIDTH), px(height(cx)))
 }
 
 fn options(kind: WindowKind, cx: &App) -> WindowOptions {
     WindowOptions {
         titlebar: None,
         // For layer-shell the size applies; with no anchors the compositor centers the surface.
-        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, surface_size(cx), cx))),
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, card_size(cx), cx))),
         app_id: Some("dev.flux.Launcher".into()),
-        window_background: WindowBackgroundAppearance::Blurred,
+        window_background: WindowBackgroundAppearance::Transparent,
         focus: true,
         kind,
         is_movable: false,
@@ -40,7 +38,7 @@ fn options(kind: WindowKind, cx: &App) -> WindowOptions {
 /// compositor does not support it, a centered pop-up window (X11 etc.).
 pub fn open_launcher(cx: &mut App, core: Entity<Core>) -> anyhow::Result<WindowHandle<Launcher>> {
     theme::set_appearance(cx.window_appearance());
-    theme::set_blurred(true);
+    theme::set_blurred(false);
     theme::detect_font(&cx.text_system().all_font_names());
     let layer = WindowKind::LayerShell(LayerShellOptions {
         namespace: "flux".into(),

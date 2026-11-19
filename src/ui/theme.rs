@@ -8,8 +8,6 @@ use gpui::{Rgba, WindowAppearance, rgba};
 static LIGHT: AtomicBool = AtomicBool::new(false);
 static BLURRED: AtomicBool = AtomicBool::new(false);
 
-/// Transparent margin around the launcher card, where its shadow is drawn.
-pub const SHADOW_MARGIN: f32 = 36.;
 pub const RADIUS_WINDOW: f32 = 18.;
 pub const RADIUS_ROW: f32 = 10.;
 pub const RADIUS_PANEL: f32 = 12.;
@@ -53,7 +51,6 @@ fn surface(dark_rgb: u32, light_rgb: u32) -> Rgba {
 
 pub fn background() -> Rgba { surface(0x1c1c22, 0xf6f6f8) }
 pub fn panel_background() -> Rgba { surface(0x26262e, 0xffffff) }
-pub fn shadow() -> Rgba { pick(0x00000099, 0x00000040) }
 pub fn border() -> Rgba { pick(0xffffff24, 0x00000024) }
 pub fn divider() -> Rgba { pick(0xffffff14, 0x0000000f) }
 pub fn text() -> Rgba { pick(0xf5f5f7ff, 0x1d1d1fff) }

@@ -799,7 +799,7 @@ impl Render for Launcher {
                 )
         });
 
-        let card = div()
+        div()
             .key_context(KEY_CONTEXT)
             .track_focus(&self.root_focus)
             .on_action(cx.listener(Self::confirm))
@@ -825,10 +825,6 @@ impl Render for Launcher {
             .border_1()
             .border_color(theme::border())
             .bg(theme::background())
-            .shadow(vec![
-                gpui::BoxShadow { color: theme::shadow().into(), offset: point(px(0.), px(12.)), blur_radius: px(32.), spread_radius: px(0.), inset: false },
-                gpui::BoxShadow { color: gpui::Rgba { a: 0.25, ..theme::shadow() }.into(), offset: point(px(0.), px(2.)), blur_radius: px(6.), spread_radius: px(0.), inset: false },
-            ])
             .when_some(theme::font(), |d, f| d.font_family(f))
             .text_size(px(15.))
             .text_color(theme::text())
@@ -875,9 +871,7 @@ impl Render for Launcher {
                     .when(has_actions, |d| d.child(hint_item("Ctrl+K", "Actions".into()))),
             )
             .children(panel)
-            .children(confirm_overlay);
-
-        div().size_full().p(px(theme::SHADOW_MARGIN)).child(card)
+            .children(confirm_overlay)
     }
 }
 
