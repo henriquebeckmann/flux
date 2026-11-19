@@ -46,6 +46,7 @@ pub fn hover() -> Rgba { pick(0xffffff14, 0x0000000d) }
 pub fn accent() -> Rgba { pick(0x0a84ffff, 0x007affff) }
 pub fn error() -> Rgba { pick(0xff6b6bff, 0xd70015ff) }
 pub fn selection_text() -> Rgba { pick(0x0a84ff66, 0x007aff44) }
+pub fn footer_background() -> Rgba { pick(0xffffff08, 0x00000008) }
 pub fn chip() -> Rgba { pick(0xffffff1a, 0x00000012) }
 pub fn destructive() -> Rgba { pick(0xff6b6bff, 0xd70015ff) }
 /// Backdrop behind modal dialogs.

@@ -6,13 +6,13 @@ use std::{collections::HashMap, rc::Rc, time::Duration};
 use flux_api::{ActionStyle, Accessory, GridContent, GridFit, KeyInput};
 use flux_core::{Core, DetailItem, DisplayRow, Effect, PanelRow, Screen, columns_for};
 use gpui::{
-    Animation, AnimationExt, AnyElement, App, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight, IntoElement, KeyBinding, KeyDownEvent, ListAlignment,
+    Animation, AnimationExt, AnyElement, App, ClickEvent, Context, Div, Entity, FocusHandle, Focusable, FontWeight, IntoElement, KeyBinding, KeyDownEvent, ListAlignment,
     ListState, ObjectFit, Render, ScrollHandle, Subscription, Window, actions, div, list, point, prelude::*, px, relative,
 };
 
 use super::{
     form_ui::{FormKey, FormUi},
-    icons::{named_color, render_icon, render_image},
+    icons::{named_color, render_icon, render_image, render_tile},
     markdown_view, shell, theme,
     text_input::{TextInput, TextInputEvent},
     window::WIDTH,
@@ -447,6 +447,16 @@ impl Focusable for Launcher {
 
 // ------------------------------------------------------------------- rows
 
+fn key_badge(key: &str) -> Div {
+    div().h(px(18.)).min_w(px(18.)).px_1p5().flex().items_center().justify_center().rounded(px(5.)).bg(theme::chip()).text_size(px(11.)).text_color(theme::text_dim()).child(key.to_string())
+}
+
+/// A footer hint: a key badge followed by what it does (just the text when there is no key).
+fn hint_item(key: &str, label: String) -> Div {
+    let item = div().flex().flex_none().items_center().gap_1p5();
+    if key.is_empty() { item.child(label) } else { item.child(key_badge(key)).child(label) }
+}
+
 fn accessory(a: &Accessory, cx: &mut App) -> AnyElement {
     let mut row = div().flex().items_center().gap_1p5().flex_none();
     if let Some(i) = &a.icon {
@@ -604,8 +614,18 @@ impl Render for Launcher {
                                     .when(is_selected, |d| d.bg(theme::accent()))
                                     .when(!is_selected, |d| d.group_hover("row", |h| h.bg(theme::hover())))
                                     .child(div().w(px(28.)).flex_none().flex().justify_center().child(match &icon {
-                                        Some(ic) => render_icon(ic, 20., gpui::Hsla::from(if is_selected { on_accent } else { theme::text_dim() }), cx),
-                                        None => div().text_size(px(18.)).text_color(if is_selected { on_accent } else { theme::text_dim() }).child(fallback_letter).into_any_element(),
+                                        Some(ic) => render_tile(ic, 28., cx),
+                                        None => div()
+                                            .size(px(28.))
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .rounded(px(theme::RADIUS_ICON))
+                                            .bg(theme::chip())
+                                            .text_size(px(15.))
+                                            .text_color(if is_selected { on_accent } else { theme::text_dim() })
+                                            .child(fallback_letter)
+                                            .into_any_element(),
                                     }))
                                     .child(
                                         div()
@@ -677,20 +697,20 @@ impl Render for Launcher {
         };
 
         let hint = match (&screen, &primary) {
-            (Screen::Loading { title, .. }, _) => format!("Running {title}…   esc Cancel"),
-            (Screen::Root, _) => "↵ Run    ↑↓ Navigate    esc Close".to_string(),
-            (_, _) if is_form => "tab Next field    ctrl+↵ Submit    esc Back".to_string(),
-            (Screen::View { node: flux_api::ViewNode::Grid(_), .. }, Some(p)) => format!("↵ {p}    ←↑↓→ Navigate    esc Back"),
+            (Screen::Loading { title, .. }, _) => vec![("", format!("Running {title}…")), ("esc", "Cancel".into())],
+            (Screen::Root, _) => vec![("↵", "Run".into()), ("↑↓", "Navigate".into()), ("esc", "Close".into())],
+            (_, _) if is_form => vec![("tab", "Next field".into()), ("ctrl+↵", "Submit".into()), ("esc", "Back".into())],
+            (Screen::View { node: flux_api::ViewNode::Grid(_), .. }, Some(p)) => vec![("↵", p.to_string()), ("←↑↓→", "Navigate".into()), ("esc", "Back".into())],
             (Screen::View { node: flux_api::ViewNode::Detail(_), .. }, p) => match p {
-                Some(p) => format!("↵ {p}    ↑↓ Scroll    esc Back"),
-                None => "↑↓ Scroll    esc Back".to_string(),
+                Some(p) => vec![("↵", p.to_string()), ("↑↓", "Scroll".into()), ("esc", "Back".into())],
+                None => vec![("↑↓", "Scroll".into()), ("esc", "Back".into())],
             },
-            (_, Some(p)) => format!("↵ {p}    ↑↓ Navigate    esc Back"),
-            _ => "↑↓ Navigate    esc Back".to_string(),
+            (_, Some(p)) => vec![("↵", p.to_string()), ("↑↓", "Navigate".into()), ("esc", "Back".into())],
+            _ => vec![("↑↓", "Navigate".into()), ("esc", "Back".into())],
         };
-        let (footer_text, footer_color) = match &error {
-            Some(e) => (e.clone(), theme::error()),
-            None => (hint, theme::text_faint()),
+        let footer_content = match &error {
+            Some(e) => div().flex_1().truncate().text_color(theme::error()).child(e.clone()).into_any_element(),
+            None => div().flex_1().flex().items_center().gap_4().overflow_hidden().children(hint.into_iter().map(|(key, label)| hint_item(key, label))).into_any_element(),
         };
         let has_actions = !matches!(screen, Screen::Loading { .. } | Screen::View { node: flux_api::ViewNode::Input(_), .. }) && (primary.is_some() || is_form);
 
@@ -836,17 +856,17 @@ impl Render for Launcher {
             .child(div().h(px(1.)).bg(theme::divider()))
             .child(
                 div()
-                    .h(px(34.))
+                    .h(px(38.))
                     .px_4()
                     .flex()
                     .items_center()
                     .justify_between()
+                    .gap_4()
                     .text_size(px(12.))
-                    .text_color(footer_color)
-                    .child(div().flex_1().truncate().child(footer_text))
-                    .when(has_actions, |d| {
-                        d.child(div().flex().items_center().gap_1().text_color(theme::text_faint()).child("Actions").child(div().px_1p5().py_0p5().rounded_sm().bg(theme::chip()).child("Ctrl+K")))
-                    }),
+                    .text_color(theme::text_faint())
+                    .bg(theme::footer_background())
+                    .child(footer_content)
+                    .when(has_actions, |d| d.child(hint_item("Ctrl+K", "Actions".into()))),
             )
             .children(panel)
             .children(confirm_overlay)

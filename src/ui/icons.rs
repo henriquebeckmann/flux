@@ -76,14 +76,14 @@ impl AssetSource for Assets {
 /// Palette for named colors (tags, tints).
 pub fn named_color(name: &str) -> Hsla {
     let c: Rgba = match name {
-        "red" => rgb(0xf0_6b_6b),
-        "orange" => rgb(0xf0_9a_4a),
-        "yellow" => rgb(0xe8_c9_4f),
-        "green" => rgb(0x5f_c9_7a),
-        "blue" => rgb(0x6b_9b_ff),
-        "purple" => rgb(0xa7_7b_ff),
-        "pink" => rgb(0xf0_7b_c0),
-        "gray" => rgb(0x9a_9a_a8),
+        "red" => rgb(0xff_45_3a),
+        "orange" => rgb(0xff_9f_0a),
+        "yellow" => rgb(0xff_d6_0a),
+        "green" => rgb(0x30_d1_58),
+        "blue" => rgb(0x0a_84_ff),
+        "purple" => rgb(0xbf_5a_f2),
+        "pink" => rgb(0xff_37_5f),
+        "gray" => rgb(0x8e_8e_93),
         hex if hex.starts_with('#') => {
             let h = &hex[1..];
             let h: String = if h.len() == 3 { h.chars().flat_map(|c| [c, c]).collect() } else { h.to_string() };
@@ -108,6 +108,33 @@ pub fn render_icon(icon: &Icon, size: f32, fallback_color: Hsla, cx: &mut gpui::
             div().size(px(size)).flex_none().flex().items_center().justify_center().text_size(px(size * 0.85)).text_color(color).child(glyph).into_any_element()
         }
         IconKind::Image(image) => render_image(image, size, size, ObjectFit::Cover, fallback_color, cx),
+    }
+}
+
+/// Tile colors used when an icon has no tint of its own; picked from the icon name so it stays stable.
+const TILE_COLORS: [&str; 6] = ["blue", "green", "orange", "purple", "pink", "red"];
+
+fn tile_color(key: &str) -> Hsla {
+    let hash = key.bytes().fold(0usize, |h, b| h.wrapping_mul(31).wrapping_add(b as usize));
+    named_color(TILE_COLORS[hash % TILE_COLORS.len()])
+}
+
+/// An icon on a rounded, colored tile, `size` px square. Built-in and text icons get a tile
+/// (the tint, or a stable color derived from the name, fills it); images keep their own look.
+pub fn render_tile(icon: &Icon, size: f32, cx: &mut gpui::App) -> AnyElement {
+    let (glyph, key) = match &icon.kind {
+        IconKind::Image(image) => return render_image(image, size, size, ObjectFit::Cover, theme::text_dim().into(), cx),
+        IconKind::Named(name) => (None, name.to_string()),
+        IconKind::Text(t) => (Some(t.chars().take(2).collect::<String>()), t.clone()),
+    };
+    let tile = div().size(px(size)).flex_none().flex().items_center().justify_center().rounded(px(theme::RADIUS_ICON));
+    match glyph {
+        Some(g) => tile.bg(theme::chip()).text_size(px(size * 0.6)).child(g).into_any_element(),
+        None => {
+            let fill = icon.tint.as_deref().map(named_color).unwrap_or_else(|| tile_color(&key));
+            let white = Hsla::from(gpui::white());
+            tile.bg(fill).child(render_icon(&Icon { kind: icon.kind.clone(), tint: None }, size * 0.62, white, cx)).into_any_element()
+        }
     }
 }
 
