@@ -7,7 +7,7 @@ use flux_api::{ActionStyle, Accessory, GridContent, GridFit, KeyInput};
 use flux_core::{Core, DetailItem, DisplayRow, Effect, PanelRow, Screen, columns_for};
 use gpui::{
     Animation, AnimationExt, AnyElement, App, ClickEvent, Context, Div, Entity, FocusHandle, Focusable, FontWeight, IntoElement, KeyBinding, KeyDownEvent, ListAlignment,
-    ListState, ObjectFit, Render, ScrollHandle, Subscription, Window, actions, div, list, point, prelude::*, px, relative,
+    ListState, ObjectFit, Render, ScrollHandle, Subscription, Window, actions, div, list, point, prelude::*, px, relative, svg,
 };
 
 use super::{
@@ -799,7 +799,7 @@ impl Render for Launcher {
                 )
         });
 
-        div()
+        let card = div()
             .key_context(KEY_CONTEXT)
             .track_focus(&self.root_focus)
             .on_action(cx.listener(Self::confirm))
@@ -825,16 +825,21 @@ impl Render for Launcher {
             .border_1()
             .border_color(theme::border())
             .bg(theme::background())
+            .shadow(vec![
+                gpui::BoxShadow { color: theme::shadow().into(), offset: point(px(0.), px(12.)), blur_radius: px(32.), spread_radius: px(0.), inset: false },
+                gpui::BoxShadow { color: gpui::Rgba { a: 0.25, ..theme::shadow() }.into(), offset: point(px(0.), px(2.)), blur_radius: px(6.), spread_radius: px(0.), inset: false },
+            ])
+            .when_some(theme::font(), |d, f| d.font_family(f))
             .text_size(px(15.))
             .text_color(theme::text())
             .child(
                 div()
-                    .h(px(60.))
+                    .h(px(64.))
                     .px_5()
                     .flex()
                     .items_center()
-                    .gap_2()
-                    .text_size(px(18.))
+                    .gap_3()
+                    .text_size(px(22.))
                     .when(depth > 1, |d| {
                         d.child(
                             div()
@@ -848,6 +853,7 @@ impl Render for Launcher {
                                 .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.run(window, cx, |c| c.back()))),
                         )
                     })
+                    .when(shows_search, |d| d.child(svg().path("icons/search.svg").size(px(22.)).flex_none().text_color(theme::text_faint())))
                     .when(shows_search, |d| d.child(self.input.clone()))
                     .when(!shows_search, |d| d.child(div().text_color(theme::text()).child(screen_title(&screen)))),
             )
@@ -869,13 +875,10 @@ impl Render for Launcher {
                     .when(has_actions, |d| d.child(hint_item("Ctrl+K", "Actions".into()))),
             )
             .children(panel)
-            .children(confirm_overlay)
-            .when(false, |d| d.child(window_marker(window)))
-    }
-}
+            .children(confirm_overlay);
 
-fn window_marker(_w: &Window) -> gpui::Div {
-    div()
+        div().size_full().p(px(theme::SHADOW_MARGIN)).child(card)
+    }
 }
 
 fn screen_title(screen: &Screen) -> String {

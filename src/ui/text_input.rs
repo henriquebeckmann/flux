@@ -399,7 +399,7 @@ impl Element for TextElement {
 
         let sel = buf.selected();
         let (selection, cursor) = if sel.is_empty() {
-            (None, Some(fill(Bounds::new(point(bounds.left() + cursor_x - scroll_x, bounds.top()), size(px(2.), bounds.size.height)), theme::accent())))
+            (None, Some(fill(Bounds::new(point(bounds.left() + cursor_x - scroll_x, bounds.top()), size(px(1.5), bounds.size.height)), theme::accent())))
         } else {
             let (s, e) = (line.x_for_index(map(sel.start)), line.x_for_index(map(sel.end)));
             (Some(fill(Bounds::from_corners(point(bounds.left() + s - scroll_x, bounds.top()), point(bounds.left() + e - scroll_x, bounds.bottom())), theme::selection_text())), None)

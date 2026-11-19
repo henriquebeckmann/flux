@@ -1,10 +1,15 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{
+    OnceLock,
+    atomic::{AtomicBool, Ordering},
+};
 
 use gpui::{Rgba, WindowAppearance, rgba};
 
 static LIGHT: AtomicBool = AtomicBool::new(false);
 static BLURRED: AtomicBool = AtomicBool::new(false);
 
+/// Transparent margin around the launcher card, where its shadow is drawn.
+pub const SHADOW_MARGIN: f32 = 36.;
 pub const RADIUS_WINDOW: f32 = 18.;
 pub const RADIUS_ROW: f32 = 10.;
 pub const RADIUS_PANEL: f32 = 12.;
@@ -18,6 +23,19 @@ pub fn set_appearance(appearance: WindowAppearance) {
 /// Whether the compositor blurs what is behind the window; the surfaces are more translucent when it does.
 pub fn set_blurred(blurred: bool) {
     BLURRED.store(blurred, Ordering::Relaxed);
+}
+
+static FONT: OnceLock<Option<&'static str>> = OnceLock::new();
+
+const FONT_CANDIDATES: [&str; 6] = ["Inter", "Cantarell", "Noto Sans", "Roboto", "Ubuntu", "DejaVu Sans"];
+
+/// Picks the first installed UI font; with none of them installed the toolkit default stays.
+pub fn detect_font(installed: &[String]) {
+    let _ = FONT.set(FONT_CANDIDATES.into_iter().find(|c| installed.iter().any(|n| n == c)));
+}
+
+pub fn font() -> Option<&'static str> {
+    FONT.get().copied().flatten()
 }
 
 fn light() -> bool {
@@ -35,6 +53,7 @@ fn surface(dark_rgb: u32, light_rgb: u32) -> Rgba {
 
 pub fn background() -> Rgba { surface(0x1c1c22, 0xf6f6f8) }
 pub fn panel_background() -> Rgba { surface(0x26262e, 0xffffff) }
+pub fn shadow() -> Rgba { pick(0x00000099, 0x00000040) }
 pub fn border() -> Rgba { pick(0xffffff24, 0x00000024) }
 pub fn divider() -> Rgba { pick(0xffffff14, 0x0000000f) }
 pub fn text() -> Rgba { pick(0xf5f5f7ff, 0x1d1d1fff) }
