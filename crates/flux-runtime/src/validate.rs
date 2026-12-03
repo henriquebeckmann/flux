@@ -14,8 +14,7 @@ use serde::Serialize;
 
 use crate::{
     limits::Heartbeat,
-    manifest::{KNOWN_KEYS, Manifest},
-    preferences,
+    manifest::Manifest,
     sandbox::Sandbox,
 };
 

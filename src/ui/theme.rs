@@ -10,7 +10,6 @@ static BLURRED: AtomicBool = AtomicBool::new(false);
 
 pub const RADIUS_WINDOW: f32 = 18.;
 pub const RADIUS_ROW: f32 = 10.;
-pub const RADIUS_PANEL: f32 = 12.;
 pub const RADIUS_ICON: f32 = 7.;
 
 pub fn set_appearance(appearance: WindowAppearance) {

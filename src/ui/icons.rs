@@ -5,8 +5,8 @@
 use std::{borrow::Cow, collections::HashMap, path::PathBuf};
 
 use anyhow::Result;
-use flux_api::{BUILTIN_ICONS, COLOR_NAMES, Icon, IconKind, Image, ImageMask, ImageSource};
-use gpui::{AnyElement, AssetSource, Global, Hsla, IntoElement, ObjectFit, Rgba, SharedString, StyledImage, div, img, prelude::*, px, rgb, svg};
+use flux_api::{COLOR_NAMES, Icon, IconKind, Image, ImageMask, ImageSource};
+use gpui::{AnyElement, AssetSource, Hsla, IntoElement, ObjectFit, Rgba, SharedString, StyledImage, div, img, prelude::*, px, rgb, svg};
 
 use super::{images::Images, theme};
 
@@ -184,6 +184,7 @@ pub fn colors() -> HashMap<&'static str, Hsla> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use flux_api::BUILTIN_ICONS;
 
     #[test]
     fn every_builtin_icon_has_a_drawing_and_vice_versa() {

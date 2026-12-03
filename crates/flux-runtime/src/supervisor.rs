@@ -22,8 +22,6 @@ use crate::{
     eval::{Declaration, Evaluator},
     hostproc::{self, HostOptions},
     limits::Heartbeat,
-    manifest::Manifest,
-    preferences,
     sandbox::Sandbox,
     worker::{self, LoadedExt, PREFERENCES_COMMAND, Shared, WorkerHandle, WorkerMsg},
 };

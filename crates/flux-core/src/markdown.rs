@@ -44,18 +44,11 @@ impl Span {
 
 enum Node {
     /// Document, block quote or list item.
-    Blocks { kind: Container, blocks: Vec<Block> },
+    Blocks { blocks: Vec<Block> },
     /// Paragraph, heading, emphasis, link, table cell… `implicit` = opened by loose text in a tight list item.
     Inline { kind: Inline, spans: Vec<Span>, implicit: bool },
     List { ordered: bool, start: u64, items: Vec<Vec<Block>> },
     Table { header: Vec<Vec<Span>>, rows: Vec<Vec<Vec<Span>>>, row: Vec<Vec<Span>> },
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum Container {
-    Doc,
-    Quote,
-    Item,
 }
 
 enum Inline {
@@ -71,7 +64,7 @@ enum Inline {
 
 pub fn parse(src: &str) -> Vec<Block> {
     let opts = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TABLES | Options::ENABLE_TASKLISTS;
-    let mut b = Builder { stack: vec![Node::Blocks { kind: Container::Doc, blocks: vec![] }], code: None };
+    let mut b = Builder { stack: vec![Node::Blocks { blocks: vec![] }], code: None };
     for ev in Parser::new_ext(src, opts) {
         b.event(ev);
     }
@@ -165,7 +158,7 @@ impl Builder {
             }
             Tag::BlockQuote(_) => {
                 self.close_implicit();
-                self.stack.push(Node::Blocks { kind: Container::Quote, blocks: vec![] });
+                self.stack.push(Node::Blocks { blocks: vec![] });
             }
             Tag::CodeBlock(kind) => {
                 self.close_implicit();
@@ -179,7 +172,7 @@ impl Builder {
                 self.close_implicit();
                 self.stack.push(Node::List { ordered: start.is_some(), start: start.unwrap_or(1), items: vec![] });
             }
-            Tag::Item => self.stack.push(Node::Blocks { kind: Container::Item, blocks: vec![] }),
+            Tag::Item => self.stack.push(Node::Blocks { blocks: vec![] }),
             Tag::Emphasis => self.inline(Inline::Emphasis),
             Tag::Strong => self.inline(Inline::Strong),
             Tag::Strikethrough => self.inline(Inline::Strike),

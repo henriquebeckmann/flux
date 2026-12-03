@@ -24,10 +24,6 @@ impl TextBuffer {
         Self { multiline: true, ..Default::default() }
     }
 
-    pub fn is_multiline(&self) -> bool {
-        self.multiline
-    }
-
     /// Byte range of the line containing `offset` (without its line break).
     pub fn line_range(&self, offset: usize) -> Range<usize> {
         let o = offset.min(self.content.len());

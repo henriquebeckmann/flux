@@ -12,7 +12,7 @@ use std::{
     time::Duration,
 };
 
-use flux_api::wire::{self, FromHost, Init, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION, Stats, ToHost};
+use flux_api::wire::{self, FromHost, Init, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION, ToHost};
 use tokio::sync::mpsc;
 
 use crate::{

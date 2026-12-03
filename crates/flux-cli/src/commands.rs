@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use flux_core::{ExtError, PACKAGE_EXTENSION, log_path, package as pack, tail_file};
+use flux_core::{ExtError, log_path, package as pack, tail_file};
 use flux_runtime::{valid_name, validate::{Report, validate_dir}};
 use serde_json::json;
 

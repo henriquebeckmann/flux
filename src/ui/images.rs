@@ -9,7 +9,7 @@ use gpui::{App, Global};
 enum State {
     Loading,
     Ready(PathBuf),
-    Failed(String),
+    Failed,
 }
 
 pub struct Images {
@@ -29,7 +29,7 @@ impl Images {
         let me = cx.global_mut::<Images>();
         match me.entries.get(url) {
             Some(State::Ready(p)) => return Some(p.clone()),
-            Some(State::Loading | State::Failed(_)) => return None,
+            Some(State::Loading | State::Failed) => return None,
             None => {}
         }
         if let Some(p) = flux_platform::images::cached(url, &me.dir) {
@@ -49,7 +49,7 @@ impl Images {
                     Ok(p) => State::Ready(p),
                     Err(e) => {
                         log::warn!("image {key}: {e}");
-                        State::Failed(e)
+                        State::Failed
                     }
                 };
                 cx.global_mut::<Images>().entries.insert(key, state);
@@ -63,7 +63,7 @@ impl Images {
     /// The image could not be fetched (so the fallback is shown for good).
     pub fn failed(source: &ImageSource, cx: &App) -> bool {
         match source {
-            ImageSource::Url(u) => matches!(cx.global::<Images>().entries.get(u), Some(State::Failed(_))),
+            ImageSource::Url(u) => matches!(cx.global::<Images>().entries.get(u), Some(State::Failed)),
             ImageSource::Path(p) => !std::path::Path::new(p).is_file(),
         }
     }

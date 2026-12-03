@@ -154,7 +154,7 @@ impl Launcher {
             if let Some(id) = screen_id {
                 if !self.forms.contains_key(&id) {
                     let core = self.core.clone();
-                    let f = cx.new(|cx| FormUi::new(core, id, window, cx));
+                    let f = cx.new(|cx| FormUi::new(core, window, cx));
                     self.forms.insert(id, f);
                 }
             }
@@ -511,7 +511,7 @@ fn header_row(title: &Option<String>, subtitle: &Option<String>) -> AnyElement {
 // ----------------------------------------------------------------- render
 
 impl Render for Launcher {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let core_entity = self.core.clone();
         let core = self.core.read(cx);
         let screen = core.screen().clone();

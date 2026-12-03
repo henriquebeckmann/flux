@@ -26,7 +26,6 @@ pub enum FormKey {
     Down,
     Left,
     Right,
-    Escape,
 }
 
 /// Calendar popup state of one date field.
@@ -41,7 +40,6 @@ struct Calendar {
 
 pub struct FormUi {
     core: Entity<Core>,
-    view_id: u64,
     texts: HashMap<String, Entity<TextInput>>,
     areas: HashMap<String, Entity<TextArea>>,
     path_inputs: HashMap<String, Entity<TextInput>>,
@@ -61,10 +59,9 @@ pub struct FormUi {
 }
 
 impl FormUi {
-    pub fn new(core: Entity<Core>, view_id: u64, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(core: Entity<Core>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             core,
-            view_id,
             texts: HashMap::new(),
             areas: HashMap::new(),
             path_inputs: HashMap::new(),
@@ -81,10 +78,6 @@ impl FormUi {
         };
         this.sync(window, cx);
         this
-    }
-
-    pub fn view_id(&self) -> u64 {
-        self.view_id
     }
 
     fn form(&self, cx: &App) -> Option<(FormView, FormState)> {
@@ -209,10 +202,6 @@ impl FormUi {
         view.fields.get(state.focus()).cloned()
     }
 
-    pub fn has_open_popup(&self) -> bool {
-        self.open.is_some()
-    }
-
     pub fn close_popup(&mut self, cx: &mut Context<Self>) -> bool {
         let was = self.open.take().is_some();
         if was {
@@ -303,10 +292,6 @@ impl FormUi {
                 self.open = None;
                 true
             }
-            (FormKey::Escape, true) => {
-                self.open = None;
-                true
-            }
             _ => false,
         }
     }
@@ -356,10 +341,6 @@ impl FormUi {
                 true
             }
             (FormKey::Up, false) => false,
-            (FormKey::Escape, true) => {
-                self.open = None;
-                true
-            }
             (k, true) => {
                 let Some(cal) = self.calendars.get_mut(id) else { return false };
                 match (k, cal.time_stage) {
