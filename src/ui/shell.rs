@@ -87,8 +87,41 @@ pub fn apply_one(effect: Effect, cx: &mut App) {
         Effect::OpenUrl(url) => cx.open_url(&url),
         Effect::OpenPath(path) => cx.open_with_system(std::path::Path::new(&path)),
         Effect::CopyText(text) => cx.write_to_clipboard(gpui::ClipboardItem::new_string(text)),
+        Effect::LaunchApp { app, action } => launch_app(*app, action, cx),
+        Effect::RescanApps => rescan_apps(cx),
         Effect::Hide | Effect::Quit => {}
     }
+}
+
+/// Reads the installed applications in the background and hands them to the core.
+pub fn rescan_apps(cx: &mut App) {
+    let core = cx.global::<Shell>().core.clone();
+    let scan = cx.background_executor().spawn(async { flux_platform::apps::scan() });
+    cx.spawn(async move |cx| {
+        let apps = scan.await;
+        let _ = core.update(cx, |core, cx| {
+            core.set_apps(apps);
+            cx.notify();
+        });
+    })
+    .detach();
+}
+
+/// Starts the application without blocking the UI; a failure brings the launcher back with the error.
+fn launch_app(app: flux_api::AppEntry, action: Option<usize>, cx: &mut App) {
+    let core = cx.global::<Shell>().core.clone();
+    let task = cx.background_executor().spawn(async move { flux_platform::apps::launch(&app, action) });
+    cx.spawn(async move |cx| {
+        if let Err(message) = task.await {
+            log::warn!("{message}");
+            let _ = core.update(cx, |core, cx| {
+                core.set_error(message);
+                cx.notify();
+            });
+            let _ = cx.update(show);
+        }
+    })
+    .detach();
 }
 
 /// Runs the file chooser with the launcher hidden, then stores the result in the open form and

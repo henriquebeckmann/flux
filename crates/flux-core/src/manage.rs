@@ -18,6 +18,14 @@ pub enum NativeAction {
     OpenFolder(String),
     CopyPath(String),
     /// Take a permission away from an extension (`revoke`) or give it back; reloads the extension.
+    /// Open Settings > Applications.
+    OpenApplications,
+    /// Forget how often and how recently everything was used.
+    ResetHistory,
+    /// Turn the remembering of launches and searches (and the ranking built on it) on or off.
+    SetHistoryEnabled(bool),
+    /// Hide an installed application from the root list and search, or show it again.
+    SetAppHidden { id: String, hidden: bool },
     SetPermission { name: String, cap: String, revoke: bool },
 }
 
@@ -108,6 +116,83 @@ pub fn extensions_list(infos: &[ExtensionInfo], can_remove: impl Fn(&ExtensionIn
         title: Some("Manage Extensions".into()),
         search_bar_placeholder: Some("Search extensions…".into()),
         empty: EmptyView { title: Some("No extensions found".into()), description: Some("Install one with `flux install <path>`".into()), icon: Some(icon("package", "gray")) },
+        sections: vec![Section { key: "all".into(), items, ..Default::default() }],
+        ..Default::default()
+    });
+    Native { node, actions: ids.map }
+}
+
+/// The Settings home: one row per section.
+pub fn settings_list(history_enabled: bool) -> Native {
+    let mut ids = Ids::new();
+    let open = ids.action("Open", NativeAction::OpenApplications);
+    let toggle = ids.action(if history_enabled { "Disable" } else { "Enable" }, NativeAction::SetHistoryEnabled(!history_enabled));
+    let mut reset = ids.action("Reset", NativeAction::ResetHistory);
+    reset.style = ActionStyle::Destructive;
+    reset.confirm = Some(Confirm { title: "Reset usage history?".into(), message: Some("The ranking of applications and commands starts from scratch. Hidden applications stay hidden.".into()) });
+    let items = vec![
+        ListItem {
+            key: "applications".into(),
+            title: "Applications".into(),
+            subtitle: Some("Choose which installed applications the launcher shows".into()),
+            icon: Some(icon("app", "blue")),
+            actions: vec![ActionSection { title: None, actions: vec![open] }],
+            ..Default::default()
+        },
+        ListItem {
+            key: "usage-history".into(),
+            title: "Usage History".into(),
+            subtitle: Some("Remember what you open and search to rank the results; off keeps the list alphabetical".into()),
+            icon: Some(icon("clock", "orange")),
+            accessories: vec![Accessory { tag: Some(Tag { text: if history_enabled { "On" } else { "Off" }.into(), color: Some(if history_enabled { "green" } else { "gray" }.into()) }), ..Default::default() }],
+            actions: vec![ActionSection { title: None, actions: vec![toggle] }],
+            ..Default::default()
+        },
+        ListItem {
+            key: "reset-history".into(),
+            title: "Reset Usage History".into(),
+            subtitle: Some("Forget how often and how recently things were used, and the recent searches".into()),
+            icon: Some(icon("history", "red")),
+            actions: vec![ActionSection { title: None, actions: vec![reset] }],
+            ..Default::default()
+        },
+    ];
+    let node = ViewNode::List(ListView {
+        title: Some("Settings".into()),
+        search_bar_placeholder: Some("Search settings…".into()),
+        sections: vec![Section { key: "all".into(), items, ..Default::default() }],
+        ..Default::default()
+    });
+    Native { node, actions: ids.map }
+}
+
+/// Settings > Applications: every installed application, with a Hide/Show action.
+pub fn applications_list(apps: &[AppEntry], hidden: &std::collections::HashSet<String>) -> Native {
+    let mut ids = Ids::new();
+    let items = apps
+        .iter()
+        .map(|a| {
+            let is_hidden = hidden.contains(&a.id);
+            let toggle = ids.action(if is_hidden { "Show in Launcher" } else { "Hide from Launcher" }, NativeAction::SetAppHidden { id: a.id.clone(), hidden: !is_hidden });
+            let icon = match &a.icon {
+                Some(path) => Icon { kind: IconKind::Image(Image { source: ImageSource::Path(path.clone()), mask: ImageMask::None, fallback: Some("app".into()) }), tint: None },
+                None => icon("app", "gray"),
+            };
+            ListItem {
+                key: a.id.clone(),
+                title: a.name.clone(),
+                subtitle: a.comment.clone(),
+                icon: Some(icon),
+                accessories: if is_hidden { vec![Accessory { tag: Some(Tag { text: "Hidden".into(), color: Some("gray".into()) }), ..Default::default() }] } else { vec![] },
+                keywords: a.keywords.clone(),
+                actions: vec![ActionSection { title: None, actions: vec![toggle] }],
+            }
+        })
+        .collect();
+    let node = ViewNode::List(ListView {
+        title: Some("Applications".into()),
+        search_bar_placeholder: Some("Search applications…".into()),
+        empty: EmptyView { title: Some("No applications found".into()), description: None, icon: Some(icon("app", "gray")) },
         sections: vec![Section { key: "all".into(), items, ..Default::default() }],
         ..Default::default()
     });

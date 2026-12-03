@@ -20,11 +20,11 @@ mod watch;
 
 use std::{
     cell::RefCell,
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::PathBuf,
     rc::Rc,
     sync::Arc,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use async_channel::Receiver;
@@ -45,9 +45,33 @@ pub use visible::{DisplayRow, VItem, VSection, Visible};
 const BUILTIN_RELOAD: &str = "builtin:reload";
 const BUILTIN_QUIT: &str = "builtin:quit";
 const BUILTIN_EXTENSIONS: &str = "builtin:extensions";
+const BUILTIN_SETTINGS: &str = "builtin:settings";
+const SETTING_HISTORY: &str = "usage_history";
+/// Prefix of the command ids of installed applications (`app:firefox.desktop`).
+const APP_PREFIX: &str = "app:";
 /// View ids at or above this belong to screens built by the core itself.
 const NATIVE_BASE: u64 = 1 << 48;
 const HISTORY_LIMIT: usize = 50;
+
+fn app_command(app: &AppEntry) -> CommandInfo {
+    CommandInfo {
+        id: format!("{APP_PREFIX}{}", app.id),
+        title: app.name.clone(),
+        subtitle: Some(app.comment.clone().unwrap_or_else(|| "Application".into())),
+        icon: Some(app.icon.clone().unwrap_or_else(|| "app".into())),
+        mode: CommandMode::NoView,
+        extension: None,
+    }
+}
+
+/// A command's icon: an absolute path is an image file, anything else a builtin name or text.
+fn command_icon(icon: &str) -> Icon {
+    if icon.starts_with('/') {
+        let image = Image { source: ImageSource::Path(icon.into()), mask: ImageMask::None, fallback: Some("app".into()) };
+        return Icon { kind: IconKind::Image(image), tint: None };
+    }
+    Icon::from_str(icon)
+}
 
 fn builtins() -> Vec<CommandInfo> {
     let mk = |id: &str, title: &str, subtitle: &str, icon: &str| CommandInfo {
@@ -60,8 +84,11 @@ fn builtins() -> Vec<CommandInfo> {
     };
     let mut ext = mk(BUILTIN_EXTENSIONS, "Manage Extensions", "Enable, disable, reload, inspect and remove extensions", "package");
     ext.mode = CommandMode::View;
+    let mut settings = mk(BUILTIN_SETTINGS, "Settings", "Applications and other launcher preferences", "gear");
+    settings.mode = CommandMode::View;
     vec![
         ext,
+        settings,
         mk(BUILTIN_RELOAD, "Reload Extensions", "Reloads the Lua extensions", "refresh"),
         mk(BUILTIN_QUIT, "Quit Flux", "Closes the launcher", "x"),
     ]
@@ -79,6 +106,10 @@ pub enum Effect {
     /// Open an http(s)/mailto link in the browser.
     OpenUrl(String),
     CopyText(String),
+    /// Start an installed application, or one of its desktop actions.
+    LaunchApp { app: Box<AppEntry>, action: Option<usize> },
+    /// Scan the installed applications again and hand them to [`Core::set_apps`].
+    RescanApps,
 }
 
 /// One visible list item, ready to draw.
@@ -135,6 +166,11 @@ pub struct Core {
     db: Arc<Db>,
     runtime: RuntimeHandle,
     extension_commands: Vec<CommandInfo>,
+    apps: Vec<AppEntry>,
+    /// Desktop-file ids the user hid in Settings.
+    hidden_apps: HashSet<String>,
+    /// Whether launches and searches are remembered (and used to rank). Off in Settings.
+    history_enabled: bool,
     root_results: Vec<CommandInfo>,
     nav: Navigator,
     panel: Option<ActionPanelModel>,
@@ -162,6 +198,10 @@ pub struct Core {
     native: HashMap<u64, HashMap<u64, NativeAction>>,
     next_native: u64,
     manage_view: Option<u64>,
+    /// The open Settings > Applications screen, kept in step with `apps` and `hidden_apps`.
+    apps_view: Option<u64>,
+    /// The open Settings screen (its rows show the current values).
+    settings_view: Option<u64>,
     singles: Option<watch::Singles>,
 }
 
@@ -203,6 +243,9 @@ impl Core {
             db,
             runtime,
             extension_commands: vec![],
+            apps: vec![],
+            hidden_apps: HashSet::new(),
+            history_enabled: true,
             root_results: vec![],
             nav: Navigator::default(),
             panel: None,
@@ -227,8 +270,12 @@ impl Core {
             native: HashMap::new(),
             next_native: 0,
             manage_view: None,
+            apps_view: None,
+            settings_view: None,
             singles: None,
         };
+        core.hidden_apps = core.db.hidden_apps();
+        core.history_enabled = core.db.setting(SETTING_HISTORY).as_deref() != Some("off");
         core.refresh_root();
         core
     }
@@ -245,13 +292,28 @@ impl Core {
 
     pub fn commands(&self) -> Vec<CommandInfo> {
         let mut all = self.extension_commands.clone();
+        all.extend(self.apps.iter().filter(|a| !self.hidden_apps.contains(&a.id)).map(app_command));
         all.extend(builtins());
         all
     }
 
+    /// Replaces the list of installed applications shown in the root search.
+    pub fn set_apps(&mut self, apps: Vec<AppEntry>) {
+        self.apps = apps;
+        self.refresh_applications();
+        self.refresh_root();
+    }
+
     /// Ranked commands for an arbitrary query (frecency applied).
     pub fn search(&self, query: &str) -> Vec<CommandInfo> {
-        search::search(&self.commands(), query, &self.db.history())
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+        let history = if self.history_enabled { self.db.history() } else { vec![] };
+        search::search(&self.commands(), query, &history, now)
+    }
+
+    fn app(&self, command_id: &str) -> Option<&AppEntry> {
+        let id = command_id.strip_prefix(APP_PREFIX)?;
+        self.apps.iter().find(|a| a.id == id)
     }
 
     fn dirty(&mut self) {
@@ -412,7 +474,7 @@ impl Core {
                 key: c.id.clone(),
                 title: c.title.clone(),
                 subtitle: c.subtitle.clone(),
-                icon: c.icon.as_deref().map(Icon::from_str),
+                icon: c.icon.as_deref().map(command_icon),
                 accessories: vec![],
             }),
             Screen::View { node: ViewNode::List(v), .. } => {
@@ -506,7 +568,7 @@ impl Core {
     /// Title and shortcut of the primary action of the selected item (for the footer).
     pub fn primary_action_title(&self) -> Option<String> {
         match self.screen() {
-            Screen::Root => self.root_results.get(self.selected()).map(|_| "Run".to_string()),
+            Screen::Root => self.root_results.get(self.selected()).map(|c| if c.id.starts_with(APP_PREFIX) { "Open" } else { "Run" }.to_string()),
             Screen::View { node: ViewNode::Input(_), .. } => Some("Save".into()),
             Screen::View { node: ViewNode::Form(_), .. } => Some("Submit".into()),
             Screen::View { .. } => {
@@ -659,7 +721,7 @@ impl Core {
             return false;
         }
         if self.history_idx.is_none() {
-            self.history = self.db.recent_searches(HISTORY_LIMIT);
+            self.history = if self.history_enabled { self.db.recent_searches(HISTORY_LIMIT) } else { vec![] };
         }
         if self.history.is_empty() {
             return false;
@@ -696,6 +758,12 @@ impl Core {
                 if self.manage_view == Some(view_id) {
                     self.manage_view = None;
                 }
+                if self.apps_view == Some(view_id) {
+                    self.apps_view = None;
+                }
+                if self.settings_view == Some(view_id) {
+                    self.settings_view = None;
+                }
                 self.runtime.send(RuntimeRequest::ViewClosed { view_id });
             }
             Closed::Command(command_id) => self.runtime.send(RuntimeRequest::CancelCommand { command_id }),
@@ -707,16 +775,24 @@ impl Core {
             self.error = Some(format!("unknown command: {id}"));
             return vec![];
         };
-        self.db.record_use(id);
+        self.record_use(id);
         self.panel = None;
+        if let Some(app) = self.app(id).cloned() {
+            return self.finish(vec![Effect::LaunchApp { app: Box::new(app), action: None }, Effect::Hide]);
+        }
         let effects = match id {
             BUILTIN_QUIT => vec![Effect::Quit],
             BUILTIN_RELOAD => {
                 self.runtime.send(RuntimeRequest::Reload);
-                vec![Effect::Hide]
+                vec![Effect::RescanApps, Effect::Hide]
             }
             BUILTIN_EXTENSIONS => {
                 self.open_manage_extensions();
+                vec![]
+            }
+            BUILTIN_SETTINGS => {
+                let id = self.push_native("Settings", manage::settings_list(self.history_enabled));
+                self.settings_view = Some(id);
                 vec![]
             }
             _ => {
@@ -739,7 +815,7 @@ impl Core {
             Screen::Root => {
                 let Some(cmd) = self.root_results.get(self.selected()).cloned() else { return vec![] };
                 let query = self.query().to_string();
-                self.db.record_search(&query);
+                self.record_search(&query);
                 self.run_command(&cmd.id)
             }
             Screen::View { node: ViewNode::Input(_), view_id, .. } => {
@@ -857,16 +933,28 @@ impl Core {
                     confirm: None,
                     target,
                 };
-                let mut entries = vec![entry(None, "Run", Some(&cmd.title), Some(Shortcut::new("enter")), PanelTarget::RunCommand(cmd.id.clone()))];
-                if let Some(ext) = &cmd.extension {
-                    let prefs = format!("{ext}:__preferences");
-                    if cmd.id != prefs && self.extension_commands.iter().any(|c| c.id == prefs) {
-                        entries.push(entry(None, "Configure Extension", Some(ext), None, PanelTarget::RunCommand(prefs)));
+                let app = self.app(&cmd.id);
+                let mut entries = vec![match app {
+                    Some(a) => entry(None, "Open", None, Some(Shortcut::new("enter")), PanelTarget::LaunchApp { app_id: a.id.clone(), action: None }),
+                    None => entry(None, "Run", Some(&cmd.title), Some(Shortcut::new("enter")), PanelTarget::RunCommand(cmd.id.clone())),
+                }];
+                if let Some(a) = app {
+                    for (i, act) in a.actions.iter().enumerate() {
+                        entries.push(entry(None, &act.name, None, None, PanelTarget::LaunchApp { app_id: a.id.clone(), action: Some(i) }));
                     }
                 }
-                entries.push(entry(Some("Launcher"), "Manage Extensions", None, None, PanelTarget::ManageExtensions));
-                entries.push(entry(Some("Launcher"), "Reload Extensions", None, None, PanelTarget::Reload));
-                entries.push(entry(Some("Launcher"), "Quit Flux", None, None, PanelTarget::Quit));
+                // An application's panel holds only the application's own actions.
+                if app.is_none() {
+                    if let Some(ext) = &cmd.extension {
+                        let prefs = format!("{ext}:__preferences");
+                        if cmd.id != prefs && self.extension_commands.iter().any(|c| c.id == prefs) {
+                            entries.push(entry(None, "Configure Extension", Some(ext), None, PanelTarget::RunCommand(prefs)));
+                        }
+                    }
+                    entries.push(entry(Some("Launcher"), "Manage Extensions", None, None, PanelTarget::ManageExtensions));
+                    entries.push(entry(Some("Launcher"), "Reload Extensions", None, None, PanelTarget::Reload));
+                    entries.push(entry(Some("Launcher"), "Quit Flux", None, None, PanelTarget::Quit));
+                }
                 ActionPanelModel::new(entries)
             }),
             Screen::View { node: ViewNode::Input(_), .. } => None,
@@ -915,6 +1003,13 @@ impl Core {
             PanelTarget::ManageExtensions => self.run_command(BUILTIN_EXTENSIONS),
             PanelTarget::Quit => vec![Effect::Quit],
             PanelTarget::SubmitForm => self.form_submit(),
+            PanelTarget::LaunchApp { app_id, action } => match self.apps.iter().find(|a| a.id == app_id).cloned() {
+                Some(app) => {
+                    self.record_use(&format!("{APP_PREFIX}{app_id}"));
+                    vec![Effect::LaunchApp { app: Box::new(app), action }, Effect::Hide]
+                }
+                None => vec![],
+            },
         };
         self.finish(effects)
     }
@@ -1125,7 +1220,17 @@ impl Core {
             }
             self.history_idx = None;
         }
-        self.refresh_root(); // frecency may have changed
+        if self.nav.is_root() {
+            // The root always opens blank, on the first result; frecency may have changed too.
+            if self.query().is_empty() {
+                self.refresh_root();
+            } else {
+                self.set_query("");
+            }
+            self.set_selected(0);
+        } else {
+            self.refresh_root();
+        }
         self.bump();
         reset
     }
@@ -1208,6 +1313,55 @@ impl Core {
         self.dirty();
     }
 
+    fn record_use(&self, id: &str) {
+        if self.history_enabled {
+            self.db.record_use(id);
+        }
+    }
+
+    fn record_search(&self, query: &str) {
+        if self.history_enabled {
+            self.db.record_search(query);
+        }
+    }
+
+    fn refresh_settings(&mut self) {
+        let Some(id) = self.settings_view else { return };
+        let fresh = manage::settings_list(self.history_enabled);
+        let old = self.nav.entry_for_view(id).and_then(|e| e.screen.node().cloned());
+        let Some(old) = old else { return };
+        if let Some(patch) = diff_views(&old, &fresh.node) {
+            self.nav_mut().apply(NavEvent::Update { view_id: id, patch });
+        }
+        self.native.insert(id, fresh.actions);
+        if self.nav.top().screen.view_id() == Some(id) {
+            self.resync_selection();
+        }
+        self.dirty();
+    }
+
+    fn open_applications(&mut self) {
+        let n = manage::applications_list(&self.apps, &self.hidden_apps);
+        let id = self.push_native("Applications", n);
+        self.apps_view = Some(id);
+    }
+
+    /// The applications or the hidden set changed while Settings > Applications is open: patch it in place.
+    fn refresh_applications(&mut self) {
+        let Some(id) = self.apps_view else { return };
+        let fresh = manage::applications_list(&self.apps, &self.hidden_apps);
+        let old = self.nav.entry_for_view(id).and_then(|e| e.screen.node().cloned());
+        let Some(old) = old else { return };
+        if let Some(patch) = diff_views(&old, &fresh.node) {
+            self.nav_mut().apply(NavEvent::Update { view_id: id, patch });
+        }
+        self.native.insert(id, fresh.actions);
+        if self.nav.top().screen.view_id() == Some(id) {
+            self.resync_selection();
+        }
+        self.dirty();
+    }
+
     fn info_of(&self, name: &str) -> Option<ExtensionInfo> {
         self.infos.iter().find(|i| i.name == name).cloned()
     }
@@ -1219,6 +1373,31 @@ impl Core {
                 if let Some(i) = self.info_of(&name) {
                     self.push_native(&i.title.clone(), manage::info_detail(&i));
                 }
+            }
+            NativeAction::OpenApplications => self.open_applications(),
+            NativeAction::SetHistoryEnabled(enabled) => {
+                self.history_enabled = enabled;
+                self.db.set_setting(SETTING_HISTORY, if enabled { "on" } else { "off" });
+                self.history.clear();
+                self.history_idx = None;
+                self.refresh_settings();
+                self.refresh_root();
+            }
+            NativeAction::ResetHistory => {
+                self.db.clear_history();
+                self.history.clear();
+                self.history_idx = None;
+                self.refresh_root();
+            }
+            NativeAction::SetAppHidden { id, hidden } => {
+                self.db.set_app_hidden(&id, hidden);
+                if hidden {
+                    self.hidden_apps.insert(id);
+                } else {
+                    self.hidden_apps.remove(&id);
+                }
+                self.refresh_applications();
+                self.refresh_root();
             }
             NativeAction::Toggle { name, enable } => {
                 self.db.set_extension_enabled(&name, enable);

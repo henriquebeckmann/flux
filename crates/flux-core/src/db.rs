@@ -34,6 +34,8 @@ impl Db {
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS history (
                  command_id TEXT PRIMARY KEY, count INTEGER NOT NULL, last_used INTEGER NOT NULL);
+             CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS hidden_apps (app_id TEXT PRIMARY KEY);
              CREATE TABLE IF NOT EXISTS kv (
                  ext TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (ext, key));
              CREATE TABLE IF NOT EXISTS prefs (
@@ -112,7 +114,43 @@ impl Db {
                 "INSERT INTO history (command_id, count, last_used) VALUES (?1, 1, ?2)
                  ON CONFLICT(command_id) DO UPDATE SET count = count + 1, last_used = ?2",
                 params![command_id, now()],
-            )
+            )?;
+            age_history(c)
+        });
+    }
+
+    /// A launcher setting (not an extension's storage).
+    pub fn setting(&self, key: &str) -> Option<String> {
+        self.with(|c| c.query_row("SELECT value FROM settings WHERE key = ?1", params![key], |r| r.get(0)).optional()).flatten()
+    }
+
+    pub fn set_setting(&self, key: &str, value: &str) {
+        self.with(|c| c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)", params![key, value]));
+    }
+
+    /// Forgets every use count and recent search (the ranking starts from scratch).
+    pub fn clear_history(&self) {
+        self.with(|c| {
+            c.execute("DELETE FROM history", [])?;
+            c.execute("DELETE FROM search_history", [])
+        });
+    }
+
+    pub fn hidden_apps(&self) -> std::collections::HashSet<String> {
+        self.with(|c| {
+            let mut st = c.prepare("SELECT app_id FROM hidden_apps")?;
+            st.query_map([], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<_>>()
+        })
+        .unwrap_or_default()
+    }
+
+    pub fn set_app_hidden(&self, app_id: &str, hidden: bool) {
+        self.with(|c| {
+            if hidden {
+                c.execute("INSERT OR IGNORE INTO hidden_apps (app_id) VALUES (?1)", params![app_id])
+            } else {
+                c.execute("DELETE FROM hidden_apps WHERE app_id = ?1", params![app_id])
+            }
         });
     }
 
@@ -139,14 +177,28 @@ impl Db {
         .unwrap_or_default()
     }
 
-    /// `(command_id, count, last_used)`
-    pub fn history(&self) -> Vec<(String, u32, i64)> {
+    /// `(command_id, count, last_used)`; the count turns fractional once the history has aged.
+    pub fn history(&self) -> Vec<(String, f64, i64)> {
         self.with(|c| {
             let mut stmt = c.prepare("SELECT command_id, count, last_used FROM history")?;
             stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect()
         })
         .unwrap_or_default()
     }
+}
+
+/// Total score above which the history is aged (zoxide's `_ZO_MAXAGE`).
+const MAX_AGE: f64 = 10_000.0;
+
+/// Like zoxide: when the scores add up to more than [`MAX_AGE`], every score shrinks by 10 % and
+/// the entries that fall below 1 are forgotten, so the history never grows without bound.
+fn age_history(c: &Connection) -> rusqlite::Result<usize> {
+    let total: f64 = c.query_row("SELECT COALESCE(SUM(count), 0) FROM history", [], |r| r.get(0))?;
+    if total <= MAX_AGE {
+        return Ok(0);
+    }
+    c.execute("UPDATE history SET count = count * 0.9", [])?;
+    c.execute("DELETE FROM history WHERE count < 1", [])
 }
 
 impl Storage for Db {
@@ -242,6 +294,45 @@ mod tests {
         let db = Db::open_in_memory().unwrap();
         db.record_use("x:y");
         db.record_use("x:y");
-        assert_eq!(db.history()[0].1, 2);
+        assert_eq!(db.history()[0].1, 2.0);
+    }
+
+    #[test]
+    fn history_ages_past_the_limit_and_forgets_the_rarely_used() {
+        let db = Db::open_in_memory().unwrap();
+        db.with(|c| {
+            c.execute("INSERT INTO history VALUES ('big', 10000, 0), ('tiny', 1, 0)", [])
+        });
+        db.record_use("big"); // 10001 + 1 > MAX_AGE
+        let h: std::collections::HashMap<_, _> = db.history().into_iter().map(|(id, n, _)| (id, n)).collect();
+        assert!((h["big"] - 9000.9).abs() < 1e-6, "{h:?}");
+        assert!(!h.contains_key("tiny"), "0.9 < 1 is dropped");
+    }
+
+    #[test]
+    fn hidden_apps_persist() {
+        let db = Db::open_in_memory().unwrap();
+        db.set_app_hidden("a.desktop", true);
+        db.set_app_hidden("b.desktop", true);
+        db.set_app_hidden("a.desktop", false);
+        assert_eq!(db.hidden_apps().into_iter().collect::<Vec<_>>(), ["b.desktop"]);
+    }
+
+    #[test]
+    fn clearing_the_history_forgets_uses_and_searches() {
+        let db = Db::open_in_memory().unwrap();
+        db.record_use("a");
+        db.record_search("vol");
+        db.clear_history();
+        assert!(db.history().is_empty());
+        assert!(db.recent_searches(10).is_empty());
+    }
+
+    #[test]
+    fn settings_round_trip() {
+        let db = Db::open_in_memory().unwrap();
+        assert_eq!(db.setting("history"), None);
+        db.set_setting("history", "off");
+        assert_eq!(db.setting("history").as_deref(), Some("off"));
     }
 }

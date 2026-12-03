@@ -214,7 +214,7 @@ fn builtin_commands() {
     t.select("Quit Flux");
     assert_eq!(t.core.activate(), [Effect::Quit]);
     t.select("Reload Extensions");
-    assert_eq!(t.core.activate(), [Effect::Hide]);
+    assert_eq!(t.core.activate(), [Effect::RescanApps, Effect::Hide]);
     assert!(matches!(t.sent()[0], RuntimeRequest::Reload));
 }
 
@@ -795,4 +795,158 @@ fn revoking_from_the_ui_writes_permissions_toml_and_reloads_the_extension() {
     let text = std::fs::read_to_string(dir.path().join("permissions.toml")).unwrap();
     assert!(text.contains("[extensions.demo]") && text.contains("network"), "{text}");
     assert!(t.sent().iter().any(|r| matches!(r, RuntimeRequest::ReloadExtension { name } if name == "demo")));
+}
+
+fn firefox() -> AppEntry {
+    AppEntry {
+        id: "firefox.desktop".into(),
+        name: "Firefox".into(),
+        comment: Some("Browse the web".into()),
+        icon: None,
+        exec: vec!["firefox".into()],
+        terminal: false,
+        path: "/usr/share/applications/firefox.desktop".into(),
+        actions: vec![AppAction { name: "New Private Window".into(), exec: vec!["firefox".into(), "--private-window".into()] }],
+        keywords: vec![],
+    }
+}
+
+#[test]
+fn apps_are_listed_on_open_and_found_by_search() {
+    let mut t = T::new(60);
+    t.core.set_apps(vec![firefox()]);
+    assert!(t.core.search("").iter().any(|c| c.id == "app:firefox.desktop"), "apps are listed before anything is typed");
+    assert_eq!(t.core.search("fire")[0].id, "app:firefox.desktop");
+    t.core.set_query("fire");
+    assert_eq!(t.core.item(0).unwrap().title, "Firefox");
+    assert_eq!(t.core.primary_action_title().as_deref(), Some("Open"));
+}
+
+#[test]
+fn enter_on_an_app_launches_it_and_hides_without_touching_the_runtime() {
+    let mut t = T::new(60);
+    t.core.set_apps(vec![firefox()]);
+    t.core.set_query("firefox");
+    let effects = t.core.activate();
+    assert!(matches!(&effects[0], Effect::LaunchApp { app, action: None } if app.id == "firefox.desktop"));
+    assert_eq!(effects[1], Effect::Hide);
+    assert!(t.sent().is_empty());
+}
+
+#[test]
+fn action_panel_for_an_app_offers_open_and_its_desktop_actions() {
+    let mut t = T::new(60);
+    t.core.set_apps(vec![firefox()]);
+    t.core.set_query("firefox");
+    assert!(t.core.toggle_panel());
+    let titles: Vec<_> = t.core.panel().unwrap().visible().iter().map(|e| e.title.clone()).collect();
+    assert_eq!(titles, ["Open", "New Private Window"], "only the app's own actions");
+    t.core.panel_mut().unwrap().select_next();
+    let effects = t.core.run_panel_selected();
+    assert!(matches!(&effects[0], Effect::LaunchApp { action: Some(0), .. }));
+}
+
+#[test]
+fn reloading_rescans_the_apps() {
+    let mut t = T::new(60);
+    assert!(t.core.run_command("builtin:reload").contains(&Effect::RescanApps));
+}
+
+fn gimp() -> AppEntry {
+    AppEntry { id: "gimp.desktop".into(), name: "GIMP".into(), path: "/usr/share/applications/gimp.desktop".into(), exec: vec!["gimp".into()], ..firefox() }
+}
+
+fn open_settings_applications(t: &mut T) {
+    t.select("Settings");
+    t.core.activate();
+    t.core.activate(); // Settings > Applications
+    assert!(matches!(t.core.screen(), Screen::View { title, .. } if title == "Applications"));
+}
+
+#[test]
+fn hiding_an_app_in_settings_removes_it_from_the_root_and_showing_restores_it() {
+    let mut t = T::new(60);
+    t.core.set_apps(vec![firefox(), gimp()]);
+    open_settings_applications(&mut t);
+    assert_eq!(t.core.item_count(), 2);
+    t.core.set_selected(0); // Firefox (alphabetical)
+    t.core.activate(); // the only action: Hide
+    assert!(t.core.search("").iter().all(|c| c.id != "app:firefox.desktop"));
+    assert!(t.core.search("gimp").iter().any(|c| c.id == "app:gimp.desktop"));
+    assert_eq!(t.core.item_count(), 2, "hidden apps stay listed in Settings");
+    assert_eq!(t.core.item(0).unwrap().accessories.len(), 1, "with a Hidden tag");
+    t.core.activate(); // now: Show
+    assert!(t.core.search("").iter().any(|c| c.id == "app:firefox.desktop"));
+}
+
+#[test]
+fn reopening_selects_the_first_result_again() {
+    let mut t = T::new(60);
+    t.core.set_apps(vec![firefox(), gimp()]);
+    t.core.set_selected(2);
+    assert_eq!(t.core.selected(), 2);
+    let now = Instant::now();
+    t.core.on_hide(now);
+    t.core.on_show(now);
+    assert_eq!(t.core.selected(), 0);
+}
+
+#[test]
+fn launching_moves_an_app_to_the_top_of_the_empty_search() {
+    let mut t = T::new(60);
+    t.core.set_apps(vec![firefox(), gimp()]);
+    t.core.set_query("gimp");
+    t.core.activate();
+    t.core.set_query("");
+    assert_eq!(t.core.search("")[0].id, "app:gimp.desktop");
+}
+
+#[test]
+fn reopening_clears_the_root_search_even_within_the_reset_window() {
+    let mut t = T::new(60);
+    t.core.set_apps(vec![firefox(), gimp()]);
+    t.core.set_query("gimp");
+    let now = Instant::now();
+    t.core.on_hide(now);
+    assert!(!t.core.on_show(now), "not a full reset");
+    assert_eq!(t.core.query(), "");
+    assert_eq!(t.core.selected(), 0);
+}
+
+#[test]
+fn settings_can_reset_the_usage_history() {
+    let mut t = T::new(60);
+    t.core.set_apps(vec![firefox(), gimp()]);
+    t.core.set_query("gimp");
+    t.core.activate(); // gimp now ranks first
+    t.core.on_show(Instant::now());
+    assert_eq!(t.core.search("")[0].id, "app:gimp.desktop");
+    t.select("Settings");
+    t.core.activate();
+    t.select("Reset Usage History");
+    t.core.activate(); // asks for confirmation
+    assert!(t.core.confirmation().is_some());
+    t.core.confirm_accept();
+    let ids: Vec<_> = t.core.search("").into_iter().map(|c| c.id).collect();
+    let pos = |id: &str| ids.iter().position(|i| i == id).unwrap();
+    assert!(pos("app:firefox.desktop") < pos("app:gimp.desktop"), "alphabetical again");
+}
+
+#[test]
+fn turning_the_history_off_stops_recording_and_ranking_by_it() {
+    let mut t = T::new(60);
+    t.core.set_apps(vec![firefox(), gimp()]);
+    t.select("Settings");
+    t.core.activate();
+    t.select("Usage History");
+    t.core.activate(); // Disable
+    assert_eq!(t.core.item(1).unwrap().accessories[0].tag.as_ref().unwrap().text, "Off");
+    t.core.back(); // to the root
+    t.core.set_query("gimp");
+    t.core.activate();
+    t.core.set_query("");
+    let ids: Vec<_> = t.core.search("").into_iter().map(|c| c.id).collect();
+    let pos = |id: &str| ids.iter().position(|i| i == id).unwrap();
+    assert!(pos("app:firefox.desktop") < pos("app:gimp.desktop"), "launches are not remembered while off");
+    assert!(t.core.db.history().iter().all(|(id, ..)| id != "app:gimp.desktop"));
 }

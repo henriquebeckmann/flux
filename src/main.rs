@@ -145,6 +145,7 @@ fn run_daemon(server: ipc::Server, dev: bool, show_on_start: bool, attach: Optio
         ui::bind_keys(cx);
         let core = cx.new(|_| core);
         ui::shell::install(cx, core.clone(), socket);
+        ui::shell::rescan_apps(cx);
 
         // Runtime events -> core state (+ effects such as hiding the window).
         {
@@ -170,7 +171,10 @@ fn run_daemon(server: ipc::Server, dev: bool, show_on_start: bool, attach: Optio
                     DaemonCommand::Hide => ui::shell::hide(cx),
                     DaemonCommand::Toggle => ui::shell::toggle(cx),
                     DaemonCommand::Quit => ui::shell::quit(cx),
-                    DaemonCommand::Reload => core.read(cx).reload(),
+                    DaemonCommand::Reload => {
+                        core.read(cx).reload();
+                        ui::shell::rescan_apps(cx);
+                    }
                     DaemonCommand::ReloadExtension(name) => core.read(cx).reload_extension(&name),
                     DaemonCommand::Enable(name) => core.update(cx, |c, _| c.set_extension_enabled(&name, true)),
                     DaemonCommand::Disable(name) => core.update(cx, |c, _| c.set_extension_enabled(&name, false)),
