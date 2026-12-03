@@ -747,7 +747,8 @@ impl Render for Launcher {
                                     .id(("panel-action", index))
                                     .mx_1()
                                     .px_2()
-                                    .h(px(34.))
+                                    .min_h(px(34.))
+                                    .py_1p5() // rows with a description grow instead of squeezing the two lines
                                     .rounded_md()
                                     .flex()
                                     .items_center()
@@ -759,6 +760,7 @@ impl Render for Launcher {
                                             .min_w_0()
                                             .flex()
                                             .flex_col()
+                                            .gap_0p5()
                                             .child(div().text_size(px(13.)).text_color(color).truncate().child(entry.title.clone()))
                                             .when_some(entry.description.clone(), |d, s| d.child(div().text_size(px(11.)).text_color(theme::text_faint()).truncate().child(s))),
                                     )
