@@ -153,7 +153,8 @@ impl Config {
         let data = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(|| home.join(".local/share")).join("flux");
 
         let mut dirs = Vec::new();
-        if Path::new("extensions").is_dir() {
+        // The repository's demo and test extensions are only for development (`--dev`); a normal run never lists them.
+        if dev && Path::new("extensions").is_dir() {
             dirs.push(PathBuf::from("extensions"));
         }
         dirs.push(Self::config_dir().join("extensions"));

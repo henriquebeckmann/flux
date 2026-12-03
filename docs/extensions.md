@@ -29,8 +29,9 @@ my-ext/
 ├── commands/<name>.lua  # one file per command, defines `function main()`
 └── any/other.lua      # modules: `require("any.other")` (never leaves the extension folder)
 ```
-Extensions are looked up in `./extensions`, `~/.config/flux/extensions` and the install directory
-(`~/.local/share/flux/installed`); `FLUX_EXTENSIONS_DIR` (`:`-separated) overrides the first two.
+Extensions are looked up in `~/.config/flux/extensions` and the install directory
+(`~/.local/share/flux/installed`). With `--dev` (or `FLUX_DEV`) `./extensions` is added, which is where the
+repository's demos live; a normal run never lists them. `FLUX_EXTENSIONS_DIR` (`:`-separated) overrides the first two.
 
 ## A first command
 ```lua
