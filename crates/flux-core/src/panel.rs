@@ -18,6 +18,8 @@ pub enum PanelTarget {
     SubmitForm,
     ManageExtensions,
     /// Start an installed application (or one of its desktop actions).
+    /// Copy the text and close the launcher.
+    CopyAndClose(String),
     LaunchApp { app_id: String, action: Option<usize> },
 }
 

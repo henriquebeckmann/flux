@@ -24,6 +24,11 @@ pub enum NativeAction {
     ResetHistory,
     /// Turn the remembering of launches and searches (and the ranking built on it) on or off.
     SetHistoryEnabled(bool),
+    /// Copy the text and close the launcher.
+    CopyAndClose(String),
+    /// Remove one calculation from the calculator history.
+    DeleteCalc(String),
+    ClearCalcHistory,
     /// Hide an installed application from the root list and search, or show it again.
     SetAppHidden { id: String, hidden: bool },
     SetPermission { name: String, cap: String, revoke: bool },
@@ -116,6 +121,52 @@ pub fn extensions_list(infos: &[ExtensionInfo], can_remove: impl Fn(&ExtensionIn
         title: Some("Manage Extensions".into()),
         search_bar_placeholder: Some("Search extensions…".into()),
         empty: EmptyView { title: Some("No extensions found".into()), description: Some("Install one with `flux install <path>`".into()), icon: Some(icon("package", "gray")) },
+        sections: vec![Section { key: "all".into(), items, ..Default::default() }],
+        ..Default::default()
+    });
+    Native { node, actions: ids.map }
+}
+
+/// "5 min ago", "2 d ago"… for a time `secs` in the past.
+fn ago(secs: i64) -> String {
+    match secs {
+        s if s < 60 => "just now".into(),
+        s if s < 3600 => format!("{} min ago", s / 60),
+        s if s < 86_400 => format!("{} h ago", s / 3600),
+        s => format!("{} d ago", s / 86_400),
+    }
+}
+
+/// The calculator history: `(expression, result, used_at in microseconds)`, newest first.
+pub fn calculator_history(entries: &[(String, String, i64)], now_micros: i64) -> Native {
+    let mut ids = Ids::new();
+    let items = entries
+        .iter()
+        .map(|(expr, result, used_at)| {
+            let copy_result = ids.action("Copy Result", NativeAction::CopyAndClose(result.clone()));
+            let copy_expr = ids.action("Copy Expression", NativeAction::CopyAndClose(expr.clone()));
+            let delete = ids.action("Delete Entry", NativeAction::DeleteCalc(expr.clone()));
+            let mut clear = ids.action("Clear History", NativeAction::ClearCalcHistory);
+            clear.style = ActionStyle::Destructive;
+            clear.confirm = Some(Confirm { title: "Clear the calculator history?".into(), message: Some("Every saved calculation is deleted.".into()) });
+            ListItem {
+                key: expr.clone(),
+                title: result.clone(),
+                subtitle: Some(expr.clone()),
+                icon: Some(icon("calculator", "green")),
+                accessories: vec![Accessory { text: Some(ago((now_micros - used_at) / 1_000_000)), ..Default::default() }],
+                keywords: vec![],
+                actions: vec![
+                    ActionSection { title: None, actions: vec![copy_result, copy_expr] },
+                    ActionSection { title: None, actions: vec![delete, clear] },
+                ],
+            }
+        })
+        .collect();
+    let node = ViewNode::List(ListView {
+        title: Some("Calculator History".into()),
+        search_bar_placeholder: Some("Search calculations…".into()),
+        empty: EmptyView { title: Some("No calculations yet".into()), description: Some("Type an expression such as 2*(3+4) in the launcher's search".into()), icon: Some(icon("calculator", "gray")) },
         sections: vec![Section { key: "all".into(), items, ..Default::default() }],
         ..Default::default()
     });

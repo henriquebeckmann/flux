@@ -2,6 +2,7 @@
 //! extension runtime. It knows nothing about GPUI: every rule that can be tested without a
 //! window (selection, filtering, grid movement, forms, panels, confirmations, management) lives here.
 
+mod calc;
 mod config;
 pub mod dates;
 mod db;
@@ -46,7 +47,10 @@ const BUILTIN_RELOAD: &str = "builtin:reload";
 const BUILTIN_QUIT: &str = "builtin:quit";
 const BUILTIN_EXTENSIONS: &str = "builtin:extensions";
 const BUILTIN_SETTINGS: &str = "builtin:settings";
+const BUILTIN_CALCULATOR: &str = "builtin:calculator";
 const SETTING_HISTORY: &str = "usage_history";
+/// The calculator's result row at the top of the root search.
+pub const CALC_RESULT: &str = "calc:result";
 /// Prefix of the command ids of installed applications (`app:firefox.desktop`).
 const APP_PREFIX: &str = "app:";
 /// View ids at or above this belong to screens built by the core itself.
@@ -86,9 +90,12 @@ fn builtins() -> Vec<CommandInfo> {
     ext.mode = CommandMode::View;
     let mut settings = mk(BUILTIN_SETTINGS, "Settings", "Applications and other launcher preferences", "gear");
     settings.mode = CommandMode::View;
+    let mut calc = mk(BUILTIN_CALCULATOR, "Calculator History", "Calculations made in the search", "calculator");
+    calc.mode = CommandMode::View;
     vec![
         ext,
         settings,
+        calc,
         mk(BUILTIN_RELOAD, "Reload Extensions", "Reloads the Lua extensions", "refresh"),
         mk(BUILTIN_QUIT, "Quit Flux", "Closes the launcher", "x"),
     ]
@@ -120,6 +127,8 @@ pub struct ItemData {
     pub subtitle: Option<String>,
     pub icon: Option<Icon>,
     pub accessories: Vec<Accessory>,
+    /// Drawn as the calculator's expression → result card instead of a row (title = result, subtitle = expression).
+    pub card: bool,
 }
 
 /// One visible grid cell, ready to draw.
@@ -169,6 +178,11 @@ pub struct Core {
     apps: Vec<AppEntry>,
     /// Desktop-file ids the user hid in Settings.
     hidden_apps: HashSet<String>,
+    /// `(expression, result)` when the root search shows a calculation.
+    calc_row: Option<(String, String)>,
+    /// The calculation being typed, `(expression, result)`. It only reaches the history once it
+    /// settles (see [`Core::track_calculation`]), so `10 * 1` on the way to `10 * 10` is never saved.
+    calc_pending: Option<(String, String)>,
     /// Whether launches and searches are remembered (and used to rank). Off in Settings.
     history_enabled: bool,
     root_results: Vec<CommandInfo>,
@@ -202,6 +216,8 @@ pub struct Core {
     apps_view: Option<u64>,
     /// The open Settings screen (its rows show the current values).
     settings_view: Option<u64>,
+    /// The open Calculator History screen.
+    calc_view: Option<u64>,
     singles: Option<watch::Singles>,
 }
 
@@ -245,6 +261,8 @@ impl Core {
             extension_commands: vec![],
             apps: vec![],
             hidden_apps: HashSet::new(),
+            calc_row: None,
+            calc_pending: None,
             history_enabled: true,
             root_results: vec![],
             nav: Navigator::default(),
@@ -272,6 +290,7 @@ impl Core {
             manage_view: None,
             apps_view: None,
             settings_view: None,
+            calc_view: None,
             singles: None,
         };
         core.hidden_apps = core.db.hidden_apps();
@@ -330,6 +349,18 @@ impl Core {
     fn refresh_root(&mut self) {
         let q = if self.nav.is_root() { self.nav.top().query.clone() } else { String::new() };
         self.root_results = self.search(&q);
+        self.calc_row = calc::evaluate_for_display(&q).map(|result| (q.trim().to_string(), result));
+        if let Some((expr, result)) = &self.calc_row {
+            let row = CommandInfo {
+                id: CALC_RESULT.into(),
+                title: result.clone(),
+                subtitle: Some(expr.clone()),
+                icon: Some("calculator".into()),
+                mode: CommandMode::NoView,
+                extension: None,
+            };
+            self.root_results.insert(0, row);
+        }
         self.dirty();
         self.resync_selection();
     }
@@ -430,7 +461,11 @@ impl Core {
                     items: (0..n).map(|i| VItem { section: 0, item: i }).collect(),
                     sections: if n > 0 { vec![VSection { section: 0, start: 0, len: n }] } else { vec![] },
                 };
-                Model { rows: (0..n).map(DisplayRow::Item).collect(), vis, layout: None }
+                let mut rows: Vec<DisplayRow> = (0..n).map(DisplayRow::Item).collect();
+                if self.calc_row.is_some() {
+                    rows.insert(0, DisplayRow::Header { title: Some("Calculator".into()), subtitle: None });
+                }
+                Model { rows, vis, layout: None }
             }
             Screen::View { node: ViewNode::List(v), .. } => {
                 let vis = visible::visible_list(v, q);
@@ -465,6 +500,17 @@ impl Core {
         self.model().vis.len()
     }
 
+    /// `(expression, result)` of the selected entry while the Calculator History is on screen:
+    /// the UI shows it in the card above the list.
+    pub fn calc_preview(&self) -> Option<(String, String)> {
+        let Screen::View { view_id, .. } = self.screen() else { return None };
+        if self.calc_view != Some(*view_id) {
+            return None;
+        }
+        let item = self.item(self.selected())?;
+        Some((item.subtitle?, item.title))
+    }
+
     /// The i-th visible item of the root, a list or (as text) anything else listable.
     pub fn item(&self, index: usize) -> Option<ItemData> {
         let model = self.model();
@@ -476,10 +522,11 @@ impl Core {
                 subtitle: c.subtitle.clone(),
                 icon: c.icon.as_deref().map(command_icon),
                 accessories: vec![],
+                card: c.id == CALC_RESULT,
             }),
             Screen::View { node: ViewNode::List(v), .. } => {
                 let it = v.sections.get(vi.section)?.items.get(vi.item)?;
-                Some(ItemData { key: it.key.clone(), title: it.title.clone(), subtitle: it.subtitle.clone(), icon: it.icon.clone(), accessories: it.accessories.clone() })
+                Some(ItemData { key: it.key.clone(), title: it.title.clone(), subtitle: it.subtitle.clone(), icon: it.icon.clone(), accessories: it.accessories.clone(), card: false })
             }
             _ => None,
         }
@@ -568,7 +615,7 @@ impl Core {
     /// Title and shortcut of the primary action of the selected item (for the footer).
     pub fn primary_action_title(&self) -> Option<String> {
         match self.screen() {
-            Screen::Root => self.root_results.get(self.selected()).map(|c| if c.id.starts_with(APP_PREFIX) { "Open" } else { "Run" }.to_string()),
+            Screen::Root => self.root_results.get(self.selected()).map(|c| if c.id.starts_with(APP_PREFIX) { "Open" } else if c.id == CALC_RESULT { "Copy" } else { "Run" }.to_string()),
             Screen::View { node: ViewNode::Input(_), .. } => Some("Save".into()),
             Screen::View { node: ViewNode::Form(_), .. } => Some("Submit".into()),
             Screen::View { .. } => {
@@ -609,6 +656,7 @@ impl Core {
         top.selected_key = None;
         if self.nav.is_root() {
             self.refresh_root();
+            self.track_calculation();
         }
         self.resync_selection();
         if let Screen::View { view_id, node, .. } = self.screen() {
@@ -764,6 +812,9 @@ impl Core {
                 if self.settings_view == Some(view_id) {
                     self.settings_view = None;
                 }
+                if self.calc_view == Some(view_id) {
+                    self.calc_view = None;
+                }
                 self.runtime.send(RuntimeRequest::ViewClosed { view_id });
             }
             Closed::Command(command_id) => self.runtime.send(RuntimeRequest::CancelCommand { command_id }),
@@ -771,6 +822,11 @@ impl Core {
     }
 
     pub fn run_command(&mut self, id: &str) -> Vec<Effect> {
+        if id == CALC_RESULT {
+            let Some((_, result)) = self.calc_row.clone() else { return vec![] };
+            self.panel = None;
+            return self.finish(vec![Effect::CopyText(result), Effect::Hide]);
+        }
         let Some(cmd) = self.commands().into_iter().find(|c| c.id == id) else {
             self.error = Some(format!("unknown command: {id}"));
             return vec![];
@@ -788,6 +844,10 @@ impl Core {
             }
             BUILTIN_EXTENSIONS => {
                 self.open_manage_extensions();
+                vec![]
+            }
+            BUILTIN_CALCULATOR => {
+                self.open_calc_history();
                 vec![]
             }
             BUILTIN_SETTINGS => {
@@ -815,7 +875,9 @@ impl Core {
             Screen::Root => {
                 let Some(cmd) = self.root_results.get(self.selected()).cloned() else { return vec![] };
                 let query = self.query().to_string();
-                self.record_search(&query);
+                if cmd.id != CALC_RESULT {
+                    self.record_search(&query);
+                }
                 self.run_command(&cmd.id)
             }
             Screen::View { node: ViewNode::Input(_), view_id, .. } => {
@@ -933,9 +995,15 @@ impl Core {
                     confirm: None,
                     target,
                 };
+                if let (CALC_RESULT, Some((expr, result))) = (cmd.id.as_str(), &self.calc_row) {
+                    return ActionPanelModel::new(vec![
+                        entry(None, "Copy Result", None, Some(Shortcut::new("enter")), PanelTarget::CopyAndClose(result.clone())),
+                        entry(None, "Copy Expression and Result", None, None, PanelTarget::CopyAndClose(format!("{expr} = {result}"))),
+                    ]);
+                }
                 let app = self.app(&cmd.id);
                 let mut entries = vec![match app {
-                    Some(a) => entry(None, "Open", None, Some(Shortcut::new("enter")), PanelTarget::LaunchApp { app_id: a.id.clone(), action: None }),
+                    Some(a) => entry(None, "Open", Some(&cmd.title), Some(Shortcut::new("enter")), PanelTarget::LaunchApp { app_id: a.id.clone(), action: None }),
                     None => entry(None, "Run", Some(&cmd.title), Some(Shortcut::new("enter")), PanelTarget::RunCommand(cmd.id.clone())),
                 }];
                 if let Some(a) = app {
@@ -943,8 +1011,8 @@ impl Core {
                         entries.push(entry(None, &act.name, None, None, PanelTarget::LaunchApp { app_id: a.id.clone(), action: Some(i) }));
                     }
                 }
-                // An application's panel holds only the application's own actions.
-                if app.is_none() {
+                // Applications and the Settings / Calculator History screens only list their own actions.
+                if app.is_none() && cmd.id != BUILTIN_SETTINGS && cmd.id != BUILTIN_CALCULATOR {
                     if let Some(ext) = &cmd.extension {
                         let prefs = format!("{ext}:__preferences");
                         if cmd.id != prefs && self.extension_commands.iter().any(|c| c.id == prefs) {
@@ -1003,6 +1071,7 @@ impl Core {
             PanelTarget::ManageExtensions => self.run_command(BUILTIN_EXTENSIONS),
             PanelTarget::Quit => vec![Effect::Quit],
             PanelTarget::SubmitForm => self.form_submit(),
+            PanelTarget::CopyAndClose(text) => vec![Effect::CopyText(text), Effect::Hide],
             PanelTarget::LaunchApp { app_id, action } => match self.apps.iter().find(|a| a.id == app_id).cloned() {
                 Some(app) => {
                     self.record_use(&format!("{APP_PREFIX}{app_id}"));
@@ -1204,6 +1273,7 @@ impl Core {
 
     pub fn on_hide(&mut self, now: Instant) {
         self.hidden_since = Some(now);
+        self.flush_calc();
         self.panel = None;
         self.confirm = None;
         self.error = None;
@@ -1212,6 +1282,7 @@ impl Core {
     /// Called when the launcher is shown again. Returns true if the state was reset to a
     /// clean root because it had been hidden for at least `reset_after`.
     pub fn on_show(&mut self, now: Instant) -> bool {
+        self.flush_calc();
         let reset = self.hidden_since.take().is_some_and(|t| now.duration_since(t) >= self.reset_after);
         if reset {
             let closed = self.nav_mut().reset();
@@ -1301,6 +1372,55 @@ impl Core {
     fn refresh_manage_extensions(&mut self) {
         let Some(id) = self.manage_view else { return };
         let fresh = manage::extensions_list(&self.infos, |i| self.can_remove(i));
+        self.replace_native(id, fresh);
+    }
+
+    /// Follows the calculation being typed without saving it yet: the history only gets the
+    /// *final* one. While the search stays the same calculation (growing, shrinking, or briefly
+    /// incomplete such as `10 * 10 +`) the pending one is just replaced; once the search is about
+    /// something else (another calculation, other text, or empty) the pending one is saved.
+    fn track_calculation(&mut self) {
+        let q = self.query().trim().to_string();
+        let related = |pending: &str| !q.is_empty() && (q.starts_with(pending) || pending.starts_with(&q));
+        if self.calc_pending.as_ref().is_some_and(|(p, _)| !related(p)) {
+            self.flush_calc();
+        }
+        if let Some(row) = self.calc_row.clone() {
+            if self.history_enabled {
+                self.calc_pending = Some(row);
+            }
+        }
+    }
+
+    /// Saves the pending calculation (when the history is on) and forgets it.
+    fn flush_calc(&mut self) {
+        let Some((expr, result)) = self.calc_pending.take() else { return };
+        if self.history_enabled {
+            self.db.record_calc(&expr, &result);
+            self.refresh_calc_history();
+        }
+    }
+
+    fn open_calc_history(&mut self) {
+        self.flush_calc();
+        let n = self.calc_history_screen();
+        let id = self.push_native("Calculator History", n);
+        self.calc_view = Some(id);
+    }
+
+    fn calc_history_screen(&self) -> manage::Native {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_micros() as i64).unwrap_or(0);
+        manage::calculator_history(&self.db.calc_history(db::CALC_HISTORY_LIMIT), now)
+    }
+
+    fn refresh_calc_history(&mut self) {
+        let Some(id) = self.calc_view else { return };
+        let fresh = self.calc_history_screen();
+        self.replace_native(id, fresh);
+    }
+
+    /// Swaps the content of the open native screen `id` for `fresh`, patching the view in place.
+    fn replace_native(&mut self, id: u64, fresh: manage::Native) {
         let old = self.nav.entry_for_view(id).and_then(|e| e.screen.node().cloned());
         let Some(old) = old else { return };
         if let Some(patch) = diff_views(&old, &fresh.node) {
@@ -1328,16 +1448,7 @@ impl Core {
     fn refresh_settings(&mut self) {
         let Some(id) = self.settings_view else { return };
         let fresh = manage::settings_list(self.history_enabled);
-        let old = self.nav.entry_for_view(id).and_then(|e| e.screen.node().cloned());
-        let Some(old) = old else { return };
-        if let Some(patch) = diff_views(&old, &fresh.node) {
-            self.nav_mut().apply(NavEvent::Update { view_id: id, patch });
-        }
-        self.native.insert(id, fresh.actions);
-        if self.nav.top().screen.view_id() == Some(id) {
-            self.resync_selection();
-        }
-        self.dirty();
+        self.replace_native(id, fresh);
     }
 
     fn open_applications(&mut self) {
@@ -1350,16 +1461,7 @@ impl Core {
     fn refresh_applications(&mut self) {
         let Some(id) = self.apps_view else { return };
         let fresh = manage::applications_list(&self.apps, &self.hidden_apps);
-        let old = self.nav.entry_for_view(id).and_then(|e| e.screen.node().cloned());
-        let Some(old) = old else { return };
-        if let Some(patch) = diff_views(&old, &fresh.node) {
-            self.nav_mut().apply(NavEvent::Update { view_id: id, patch });
-        }
-        self.native.insert(id, fresh.actions);
-        if self.nav.top().screen.view_id() == Some(id) {
-            self.resync_selection();
-        }
-        self.dirty();
+        self.replace_native(id, fresh);
     }
 
     fn info_of(&self, name: &str) -> Option<ExtensionInfo> {
@@ -1375,8 +1477,24 @@ impl Core {
                 }
             }
             NativeAction::OpenApplications => self.open_applications(),
+            NativeAction::CopyAndClose(text) => {
+                self.pending.push(Effect::CopyText(text));
+                self.pending.push(Effect::Hide);
+            }
+            NativeAction::DeleteCalc(expr) => {
+                self.db.delete_calc(&expr);
+                self.refresh_calc_history();
+            }
+            NativeAction::ClearCalcHistory => {
+                self.calc_pending = None;
+                self.db.clear_calc_history();
+                self.refresh_calc_history();
+            }
             NativeAction::SetHistoryEnabled(enabled) => {
                 self.history_enabled = enabled;
+                if !enabled {
+                    self.calc_pending = None;
+                }
                 self.db.set_setting(SETTING_HISTORY, if enabled { "on" } else { "off" });
                 self.history.clear();
                 self.history_idx = None;
@@ -1463,3 +1581,10 @@ impl Core {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+impl Core {
+    pub(crate) fn calc_history_is_empty(&self) -> bool {
+        self.db.calc_history(1).is_empty()
+    }
+}

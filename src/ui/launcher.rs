@@ -26,6 +26,7 @@ actions!(
 const KEY_CONTEXT: &str = "Launcher";
 const ROW_H: f32 = 52.;
 const HEADER_H: f32 = 30.;
+const CALC_CARD_H: f32 = 112.;
 const GRID_GAP: f32 = 8.;
 /// Body width available to a grid (window minus its horizontal padding).
 const GRID_W: f32 = WIDTH - 32.;
@@ -508,6 +509,37 @@ fn header_row(title: &Option<String>, subtitle: &Option<String>) -> AnyElement {
         .into_any_element()
 }
 
+/// The calculator's answer: the expression and its result side by side, like a card.
+fn calc_card(expression: &str, result: &str, caption: &str, selected: bool) -> Div {
+    let half = |text: String, label: String| {
+        div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .px_4()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap_3()
+            .child(div().max_w_full().truncate().text_size(px(26.)).font_weight(FontWeight::BOLD).text_color(theme::text()).child(text))
+            .child(div().px_2().py_0p5().rounded(px(6.)).bg(theme::chip()).text_size(px(12.)).text_color(theme::text_dim()).child(label))
+    };
+    div().h(px(CALC_CARD_H)).px_2().py_1().child(
+        div()
+            .size_full()
+            .rounded(px(theme::RADIUS_ROW + 4.))
+            .bg(theme::selected())
+            .border_2()
+            .border_color(if selected { theme::accent() } else { gpui::transparent_black().into() })
+            .flex()
+            .items_center()
+            .child(half(expression.to_string(), caption.to_string()))
+            .child(div().w(px(40.)).flex_none().flex().justify_center().text_size(px(22.)).text_color(theme::text_dim()).child("→"))
+            .child(half(result.to_string(), "Result".to_string())),
+    )
+}
+
 // ----------------------------------------------------------------- render
 
 impl Render for Launcher {
@@ -527,6 +559,7 @@ impl Render for Launcher {
         let item_count = model.vis.len();
         let detail = core.detail();
         let grid = core.grid_geometry();
+        let calc_preview = core.calc_preview();
 
         let body: AnyElement = match &screen {
             Screen::View { node: flux_api::ViewNode::Input(view), title, .. } => div()
@@ -596,6 +629,22 @@ impl Render for Launcher {
                         let on_accent: gpui::Rgba = gpui::white().into();
                         let idx = *i;
                         let this = this.clone();
+                        if item.card {
+                            // in the history the caption says how long ago; in the root it names the left half
+                            let caption = item.accessories.first().and_then(|a| a.text.clone()).unwrap_or_else(|| "Expression".into());
+                            let card = calc_card(item.subtitle.as_deref().unwrap_or_default(), &item.title, &caption, is_selected);
+                            return card
+                                .id(("row", ix))
+                                .on_click(move |_: &ClickEvent, window, cx| {
+                                    this.update(cx, |this, cx| {
+                                        this.run(window, cx, |c| {
+                                            c.set_selected(idx);
+                                            c.activate()
+                                        });
+                                    })
+                                })
+                                .into_any_element();
+                        }
                         let icon = item.icon.clone();
                         let fallback_letter = item.title.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default();
                         div()
@@ -696,9 +745,21 @@ impl Render for Launcher {
             }
         };
 
+        // Calculator History: the entry under the cursor is shown as a card above the compact list.
+        let body: AnyElement = match &calc_preview {
+            Some((expr, result)) => div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .child(calc_card(expr, result, "Expression", false))
+                .child(div().flex_1().min_h_0().pt_2().child(body)) // same gap below the card as above it
+                .into_any_element(),
+            None => body,
+        };
+
         let hint = match (&screen, &primary) {
             (Screen::Loading { title, .. }, _) => vec![("", format!("Running {title}…")), ("esc", "Cancel".into())],
-            (Screen::Root, _) => vec![("↵", "Run".into()), ("↑↓", "Navigate".into()), ("esc", "Close".into())],
+            (Screen::Root, p) => vec![("↵", p.clone().unwrap_or_else(|| "Run".into())), ("↑↓", "Navigate".into()), ("esc", "Close".into())],
             (_, _) if is_form => vec![("tab", "Next field".into()), ("ctrl+↵", "Submit".into()), ("esc", "Back".into())],
             (Screen::View { node: flux_api::ViewNode::Grid(_), .. }, Some(p)) => vec![("↵", p.to_string()), ("←↑↓→", "Navigate".into()), ("esc", "Back".into())],
             (Screen::View { node: flux_api::ViewNode::Detail(_), .. }, p) => match p {

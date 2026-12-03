@@ -34,6 +34,8 @@ impl Db {
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS history (
                  command_id TEXT PRIMARY KEY, count INTEGER NOT NULL, last_used INTEGER NOT NULL);
+             CREATE TABLE IF NOT EXISTS calc_history (
+                 expr TEXT PRIMARY KEY, result TEXT NOT NULL, used_at INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS hidden_apps (app_id TEXT PRIMARY KEY);
              CREATE TABLE IF NOT EXISTS kv (
@@ -119,6 +121,40 @@ impl Db {
         });
     }
 
+    /// Remembers a calculation (the same expression moves to the top); keeps the latest
+    /// [`CALC_HISTORY_LIMIT`].
+    pub fn record_calc(&self, expr: &str, result: &str) {
+        self.with(|c| {
+            c.execute(
+                "INSERT INTO calc_history (expr, result, used_at) VALUES (?1, ?2, ?3)
+                 ON CONFLICT(expr) DO UPDATE SET result = ?2, used_at = ?3",
+                params![expr, result, now_micros()],
+            )?;
+            c.execute(
+                "DELETE FROM calc_history WHERE expr NOT IN
+                 (SELECT expr FROM calc_history ORDER BY used_at DESC LIMIT ?1)",
+                params![CALC_HISTORY_LIMIT as i64],
+            )
+        });
+    }
+
+    /// `(expression, result, used_at in microseconds)`, newest first.
+    pub fn calc_history(&self, limit: usize) -> Vec<(String, String, i64)> {
+        self.with(|c| {
+            let mut st = c.prepare("SELECT expr, result, used_at FROM calc_history ORDER BY used_at DESC LIMIT ?1")?;
+            st.query_map(params![limit as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect()
+        })
+        .unwrap_or_default()
+    }
+
+    pub fn delete_calc(&self, expr: &str) {
+        self.with(|c| c.execute("DELETE FROM calc_history WHERE expr = ?1", params![expr]));
+    }
+
+    pub fn clear_calc_history(&self) {
+        self.with(|c| c.execute("DELETE FROM calc_history", []));
+    }
+
     /// A launcher setting (not an extension's storage).
     pub fn setting(&self, key: &str) -> Option<String> {
         self.with(|c| c.query_row("SELECT value FROM settings WHERE key = ?1", params![key], |r| r.get(0)).optional()).flatten()
@@ -186,6 +222,9 @@ impl Db {
         .unwrap_or_default()
     }
 }
+
+/// How many calculations the calculator remembers.
+pub const CALC_HISTORY_LIMIT: usize = 100;
 
 /// Total score above which the history is aged (zoxide's `_ZO_MAXAGE`).
 const MAX_AGE: f64 = 10_000.0;
@@ -334,5 +373,25 @@ mod tests {
         assert_eq!(db.setting("history"), None);
         db.set_setting("history", "off");
         assert_eq!(db.setting("history").as_deref(), Some("off"));
+    }
+
+    #[test]
+    fn calc_history_moves_repeats_to_the_top_and_is_capped() {
+        let db = Db::open_in_memory().unwrap();
+        db.record_calc("1+1", "2");
+        db.record_calc("2+2", "4");
+        db.record_calc("1+1", "2");
+        let exprs: Vec<_> = db.calc_history(10).into_iter().map(|(e, ..)| e).collect();
+        assert_eq!(exprs, ["1+1", "2+2"]);
+        for i in 0..(CALC_HISTORY_LIMIT + 5) {
+            db.record_calc(&format!("{i}+1"), "x");
+        }
+        let all = db.calc_history(1000);
+        assert_eq!(all.len(), CALC_HISTORY_LIMIT);
+        assert_eq!(all[0].0, format!("{}+1", CALC_HISTORY_LIMIT + 4));
+        db.delete_calc(&all[0].0);
+        assert_eq!(db.calc_history(1000).len(), CALC_HISTORY_LIMIT - 1);
+        db.clear_calc_history();
+        assert!(db.calc_history(10).is_empty());
     }
 }
