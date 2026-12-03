@@ -19,6 +19,31 @@ pub use patch::{ItemOp, PatchError, SectionOp, ViewPatch, apply as apply_patch, 
 pub use shortcut::{KeyInput, Shortcut};
 pub use view::*;
 
+/// An installed desktop application (from a `.desktop` entry).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppEntry {
+    /// The desktop-file id, e.g. `firefox.desktop`.
+    pub id: String,
+    pub name: String,
+    pub comment: Option<String>,
+    /// Absolute path of the resolved icon file, if one was found.
+    pub icon: Option<String>,
+    /// Command line with the field codes (`%u`, `%F`, …) already removed.
+    pub exec: Vec<String>,
+    pub terminal: bool,
+    /// The `.desktop` file.
+    pub path: std::path::PathBuf,
+    pub actions: Vec<AppAction>,
+    pub keywords: Vec<String>,
+}
+
+/// A `[Desktop Action …]` of an application, such as "New Private Window".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppAction {
+    pub name: String,
+    pub exec: Vec<String>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum CommandMode {

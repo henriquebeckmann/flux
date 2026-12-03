@@ -5,6 +5,7 @@
 //! * [`hotkey`]: global shortcut through the XDG GlobalShortcuts portal (Hyprland, KDE, GNOME…).
 //! * [`keyring`]: [`flux_api::SecretStore`] backed by the Secret Service (never plaintext).
 
+pub mod apps;
 pub mod desktop;
 pub mod files;
 pub mod hotkey;
