@@ -91,6 +91,11 @@ pub fn apply_one(effect: Effect, cx: &mut App) {
         Effect::RescanApps => rescan_apps(cx),
         Effect::RunShell(command) => run_shell(command, cx),
         Effect::LoadShellHistory => load_shell_history(cx),
+        Effect::CopyClip { kind, content } => copy_clip(kind, content, cx),
+        Effect::LoadClipboard => load_clipboard(cx),
+        Effect::DeleteFiles(paths) => {
+            cx.background_executor().spawn(async move { flux_platform::clipboard::remove_files(&paths) }).detach();
+        }
         Effect::ExecShell { view, command } => exec_shell(view, command, cx),
         Effect::Hide | Effect::Quit => {}
     }
@@ -104,6 +109,32 @@ pub fn rescan_apps(cx: &mut App) {
         let apps = scan.await;
         let _ = core.update(cx, |core, cx| {
             core.set_apps(apps);
+            cx.notify();
+        });
+    })
+    .detach();
+}
+
+/// Puts an image or a list of files from the clipboard history back on the clipboard (`wl-copy`, which works
+/// without the launcher having focus).
+fn copy_clip(kind: flux_core::clipboard::ClipKind, content: String, cx: &mut App) {
+    cx.background_executor()
+        .spawn(async move {
+            if let Err(e) = flux_platform::clipboard::copy(kind.as_str(), &content) {
+                log::warn!("could not copy the clipboard entry: {e}");
+            }
+        })
+        .detach();
+}
+
+/// Reads the local time zone for the times of the clipboard history.
+fn load_clipboard(cx: &mut App) {
+    let core = cx.global::<Shell>().core.clone();
+    let read = cx.background_executor().spawn(async { flux_platform::shell::utc_offset_secs() });
+    cx.spawn(async move |cx| {
+        let offset = read.await;
+        let _ = core.update(cx, |core, cx| {
+            core.set_utc_offset(offset);
             cx.notify();
         });
     })

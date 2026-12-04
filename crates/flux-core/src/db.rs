@@ -1,6 +1,8 @@
 use std::{path::Path, sync::Mutex, time::{SystemTime, UNIX_EPOCH}};
 
 use flux_api::Storage;
+
+use crate::clipboard::{ClipEntry, ClipKind};
 use rusqlite::{Connection, OptionalExtension, params};
 
 /// Flux's SQLite database: command history and extension storage
@@ -36,6 +38,10 @@ impl Db {
                  command_id TEXT PRIMARY KEY, count INTEGER NOT NULL, last_used INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS calc_history (
                  expr TEXT PRIMARY KEY, result TEXT NOT NULL, used_at INTEGER NOT NULL);
+             CREATE TABLE IF NOT EXISTS clipboard_history (
+                 id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, content TEXT NOT NULL,
+                 hash TEXT NOT NULL UNIQUE, info TEXT NOT NULL DEFAULT '', app TEXT NOT NULL DEFAULT '',
+                 times INTEGER NOT NULL DEFAULT 1, first_at INTEGER NOT NULL, used_at INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS hidden_apps (app_id TEXT PRIMARY KEY);
              CREATE TABLE IF NOT EXISTS kv (
@@ -155,6 +161,59 @@ impl Db {
         self.with(|c| c.execute("DELETE FROM calc_history", []));
     }
 
+    /// Remembers something copied. The same content (same hash) moves to the top and counts one more copy; the
+    /// oldest entries past `limit` go. Returns the saved images that are no longer referenced.
+    pub fn record_clip(&self, kind: ClipKind, content: &str, hash: &str, info: &str, app: &str, limit: usize) -> Vec<String> {
+        let t = now_micros();
+        self.with(|c| {
+            c.execute(
+                "INSERT INTO clipboard_history (kind, content, hash, info, app, first_at, used_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
+                 ON CONFLICT(hash) DO UPDATE SET times = times + 1, used_at = ?6, app = CASE WHEN ?5 = '' THEN app ELSE ?5 END",
+                params![kind.as_str(), content, hash, info, app, t],
+            )?;
+            trim_clips(c, limit)
+        })
+        .unwrap_or_default()
+    }
+
+    /// Forgets the oldest entries past `limit` (the limit was lowered); returns the saved images to delete.
+    pub fn trim_clips(&self, limit: usize) -> Vec<String> {
+        self.with(|c| trim_clips(c, limit)).unwrap_or_default()
+    }
+
+    /// The clipboard history, newest first.
+    pub fn clip_history(&self, limit: usize) -> Vec<ClipEntry> {
+        self.with(|c| {
+            let mut st = c.prepare("SELECT id, kind, content, hash, info, app, times, first_at, used_at FROM clipboard_history ORDER BY used_at DESC LIMIT ?1")?;
+            st.query_map(params![limit as i64], |r| {
+                Ok(ClipEntry { id: r.get(0)?, kind: ClipKind::parse(&r.get::<_, String>(1)?), content: r.get(2)?, hash: r.get(3)?, info: r.get(4)?, app: r.get(5)?, times: r.get(6)?, first_at: r.get(7)?, used_at: r.get(8)? })
+            })?
+            .collect()
+        })
+        .unwrap_or_default()
+    }
+
+    /// Removes one entry; returns its saved image, if it had one, so the caller can delete the file.
+    pub fn delete_clip(&self, id: i64) -> Vec<String> {
+        self.with(|c| {
+            let gone = images_where(c, "id = ?1", params![id])?;
+            c.execute("DELETE FROM clipboard_history WHERE id = ?1", params![id])?;
+            Ok(gone)
+        })
+        .unwrap_or_default()
+    }
+
+    /// Empties the clipboard history; returns the saved images to delete.
+    pub fn clear_clips(&self) -> Vec<String> {
+        self.with(|c| {
+            let gone = images_where(c, "1 = 1", [])?;
+            c.execute("DELETE FROM clipboard_history", [])?;
+            Ok(gone)
+        })
+        .unwrap_or_default()
+    }
+
     /// A launcher setting (not an extension's storage).
     pub fn setting(&self, key: &str) -> Option<String> {
         self.with(|c| c.query_row("SELECT value FROM settings WHERE key = ?1", params![key], |r| r.get(0)).optional()).flatten()
@@ -225,6 +284,25 @@ impl Db {
 
 /// How many calculations the calculator remembers.
 pub const CALC_HISTORY_LIMIT: usize = 100;
+/// How many clipboard entries are kept unless the user chose another number.
+pub const CLIPBOARD_LIMIT: usize = 200;
+/// The numbers Settings offers for it.
+pub const CLIPBOARD_LIMITS: [usize; 5] = [50, 100, 200, 500, 1000];
+/// What a custom limit may be.
+pub const CLIPBOARD_LIMIT_RANGE: std::ops::RangeInclusive<usize> = 10..=10_000;
+
+fn trim_clips(c: &Connection, limit: usize) -> rusqlite::Result<Vec<String>> {
+    let keep = "id NOT IN (SELECT id FROM clipboard_history ORDER BY used_at DESC LIMIT ?1)";
+    let gone = images_where(c, keep, params![limit as i64])?;
+    c.execute(&format!("DELETE FROM clipboard_history WHERE {keep}"), params![limit as i64])?;
+    Ok(gone)
+}
+
+/// The saved image files of the clipboard rows matching `cond`.
+fn images_where(c: &Connection, cond: &str, p: impl rusqlite::Params) -> rusqlite::Result<Vec<String>> {
+    let mut st = c.prepare(&format!("SELECT content FROM clipboard_history WHERE kind = 'image' AND {cond}"))?;
+    st.query_map(p, |r| r.get(0))?.collect()
+}
 
 /// Total score above which the history is aged (zoxide's `_ZO_MAXAGE`).
 const MAX_AGE: f64 = 10_000.0;
@@ -393,5 +471,32 @@ mod tests {
         assert_eq!(db.calc_history(1000).len(), CALC_HISTORY_LIMIT - 1);
         db.clear_calc_history();
         assert!(db.calc_history(10).is_empty());
+    }
+
+    #[test]
+    fn clipboard_history_counts_repeats_moves_them_up_and_forgets_the_oldest() {
+        let db = Db::open_in_memory().unwrap();
+        db.record_clip(ClipKind::Text, "a", "ha", "", "firefox", CLIPBOARD_LIMIT);
+        db.record_clip(ClipKind::Image, "/c/b.png", "hb", "2\u{d7}2", "", CLIPBOARD_LIMIT);
+        db.record_clip(ClipKind::Text, "a", "ha", "", "", CLIPBOARD_LIMIT);
+        let all = db.clip_history(10);
+        assert_eq!(all.iter().map(|e| e.content.as_str()).collect::<Vec<_>>(), ["a", "/c/b.png"]);
+        assert_eq!((all[0].times, all[0].app.as_str()), (2, "firefox"), "an unknown app keeps the known one");
+        assert!(all[0].first_at <= all[0].used_at && all[1].times == 1);
+        assert_eq!(db.delete_clip(all[1].id), ["/c/b.png"], "the image to delete comes back");
+        assert_eq!(db.clip_history(10).len(), 1);
+
+        db.record_clip(ClipKind::Image, "/c/old.png", "hold", "", "", CLIPBOARD_LIMIT);
+        let mut evicted = vec![];
+        for i in 0..CLIPBOARD_LIMIT {
+            evicted.extend(db.record_clip(ClipKind::Text, &format!("t{i}"), &format!("h{i}"), "", "", CLIPBOARD_LIMIT));
+        }
+        assert_eq!(db.clip_history(1000).len(), CLIPBOARD_LIMIT);
+        assert_eq!(evicted, ["/c/old.png"], "the oldest image went and is reported");
+        db.record_clip(ClipKind::Image, "/c/new.png", "hnew", "", "", CLIPBOARD_LIMIT);
+        assert_eq!(db.trim_clips(CLIPBOARD_LIMIT - 1), Vec::<String>::new(), "the oldest of the rest is text");
+        assert_eq!(db.clip_history(1000).len(), CLIPBOARD_LIMIT - 1);
+        assert_eq!(db.clear_clips(), ["/c/new.png"]);
+        assert!(db.clip_history(10).is_empty());
     }
 }

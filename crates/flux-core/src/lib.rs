@@ -3,6 +3,7 @@
 //! window (selection, filtering, grid movement, forms, panels, confirmations, management) lives here.
 
 mod calc;
+pub mod clipboard;
 mod config;
 pub mod dates;
 mod db;
@@ -52,8 +53,11 @@ const BUILTIN_CALCULATOR: &str = "builtin:calculator";
 const BUILTIN_EMOJIS: &str = "builtin:emojis";
 const BUILTIN_SHELL: &str = "builtin:shell";
 const BUILTIN_SHELL_EXEC: &str = "builtin:shell-exec";
+const BUILTIN_CLIPBOARD: &str = "builtin:clipboard";
 const SETTING_HISTORY: &str = "usage_history";
 const SETTING_SHELL_DETAIL: &str = "shell_history_detail";
+const SETTING_CLIPBOARD_DETAIL: &str = "clipboard_history_detail";
+const SETTING_CLIPBOARD_LIMIT: &str = "clipboard_history_limit";
 /// The calculator's result row at the top of the root search.
 pub const CALC_RESULT: &str = "calc:result";
 /// Prefix of the command ids of installed applications (`app:firefox.desktop`).
@@ -108,10 +112,13 @@ fn builtins() -> Vec<CommandInfo> {
     shell.mode = CommandMode::View;
     let mut shell_exec = mk(BUILTIN_SHELL_EXEC, "Execute Shell Command", "Run a command and see its output", "terminal");
     shell_exec.mode = CommandMode::View;
+    let mut clipboard = mk(BUILTIN_CLIPBOARD, "Clipboard History", "Find something you copied and copy it again", "clipboard");
+    clipboard.mode = CommandMode::View;
     vec![
         ext,
         settings,
         calc,
+        clipboard,
         emojis,
         shell,
         shell_exec,
@@ -143,6 +150,12 @@ pub enum Effect {
     /// Run a command with the user's shell, wait for it and hand what it printed to [`Core::set_shell_output`]
     /// for the output screen `view`.
     ExecShell { view: u64, command: String },
+    /// Put a clipboard-history entry that is not plain text (a saved image, a list of files) on the clipboard.
+    CopyClip { kind: clipboard::ClipKind, content: String },
+    /// Read the local time zone and hand it to [`Core::set_utc_offset`].
+    LoadClipboard,
+    /// Delete files the clipboard history no longer needs (saved images).
+    DeleteFiles(Vec<String>),
 }
 
 /// One visible list item, ready to draw.
@@ -179,6 +192,8 @@ pub enum DetailItem {
     Markdown(Vec<markdown::Block>),
     ProgressBar { value: Option<f32>, label: Option<String> },
     Loading { label: Option<String> },
+    Image(Image),
+    Swatch { color: String, label: Option<String> },
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -195,6 +210,8 @@ fn detail_items(blocks: &[DetailBlock]) -> Vec<DetailItem> {
             DetailBlock::Markdown(s) => DetailItem::Markdown(markdown::parse(s)),
             DetailBlock::ProgressBar { value, label } => DetailItem::ProgressBar { value: *value, label: label.clone() },
             DetailBlock::LoadingIndicator { label } => DetailItem::Loading { label: label.clone() },
+            DetailBlock::Image(image) => DetailItem::Image(image.clone()),
+            DetailBlock::Swatch { color, label } => DetailItem::Swatch { color: color.clone(), label: label.clone() },
         })
         .collect()
 }
@@ -260,6 +277,13 @@ pub struct Core {
     shell_history: shell::History,
     /// The Shell History screen is split with the detail of the selected command (remembered between runs).
     shell_detail: bool,
+    clip_view: Option<u64>,
+    clip_detail: bool,
+    /// How many clipboard-history entries are kept.
+    clip_limit: usize,
+    limit_view: Option<u64>,
+    /// Seconds the local time zone is ahead of UTC, for the times of the clipboard history.
+    utc_offset: i64,
     /// The open Execute Shell Command screen (the one where the command is typed).
     exec_view: Option<u64>,
     singles: Option<watch::Singles>,
@@ -338,12 +362,19 @@ impl Core {
             shell_view: None,
             shell_history: shell::History::default(),
             shell_detail: false,
+            clip_view: None,
+            clip_detail: true,
+            clip_limit: db::CLIPBOARD_LIMIT,
+            limit_view: None,
+            utc_offset: 0,
             exec_view: None,
             singles: None,
         };
         core.hidden_apps = core.db.hidden_apps();
         core.history_enabled = core.db.setting(SETTING_HISTORY).as_deref() != Some("off");
         core.shell_detail = core.db.setting(SETTING_SHELL_DETAIL).as_deref() == Some("on");
+        core.clip_detail = core.db.setting(SETTING_CLIPBOARD_DETAIL).as_deref() != Some("off");
+        core.clip_limit = core.db.setting(SETTING_CLIPBOARD_LIMIT).and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(db::CLIPBOARD_LIMIT);
         core.refresh_root();
         core
     }
@@ -716,6 +747,7 @@ impl Core {
             self.track_calculation();
         }
         self.refresh_shell_view();
+        self.refresh_clip_view();
         self.refresh_exec_view();
         self.resync_selection();
         if let Screen::View { view_id, node, .. } = self.screen() {
@@ -880,6 +912,12 @@ impl Core {
                 if self.exec_view == Some(view_id) {
                     self.exec_view = None;
                 }
+                if self.clip_view == Some(view_id) {
+                    self.clip_view = None;
+                }
+                if self.limit_view == Some(view_id) {
+                    self.limit_view = None;
+                }
                 self.runtime.send(RuntimeRequest::ViewClosed { view_id });
             }
             Closed::Command(command_id) => self.runtime.send(RuntimeRequest::CancelCommand { command_id }),
@@ -920,6 +958,12 @@ impl Core {
                 self.shell_view = Some(id);
                 vec![Effect::LoadShellHistory]
             }
+            BUILTIN_CLIPBOARD => {
+                let n = self.clipboard_screen("");
+                let id = self.push_native("Clipboard History", n);
+                self.clip_view = Some(id);
+                vec![Effect::LoadClipboard]
+            }
             BUILTIN_SHELL_EXEC => {
                 let id = self.push_native("Execute Shell Command", manage::shell_exec_screen(""));
                 self.exec_view = Some(id);
@@ -930,7 +974,7 @@ impl Core {
                 vec![]
             }
             BUILTIN_SETTINGS => {
-                let id = self.push_native("Settings", manage::settings_list(self.history_enabled));
+                let id = self.push_native("Settings", manage::settings_list(self.history_enabled, self.clip_limit));
                 self.settings_view = Some(id);
                 vec![]
             }
@@ -1091,7 +1135,7 @@ impl Core {
                     }
                 }
                 // Applications and the Settings / Calculator History screens only list their own actions.
-                if app.is_none() && cmd.id != BUILTIN_SETTINGS && cmd.id != BUILTIN_CALCULATOR && cmd.id != BUILTIN_EMOJIS && cmd.id != BUILTIN_SHELL && cmd.id != BUILTIN_SHELL_EXEC {
+                if app.is_none() && cmd.id != BUILTIN_SETTINGS && cmd.id != BUILTIN_CALCULATOR && cmd.id != BUILTIN_EMOJIS && cmd.id != BUILTIN_SHELL && cmd.id != BUILTIN_SHELL_EXEC && cmd.id != BUILTIN_CLIPBOARD {
                     if let Some(ext) = &cmd.extension {
                         let prefs = format!("{ext}:__preferences");
                         if cmd.id != prefs && self.extension_commands.iter().any(|c| c.id == prefs) {
@@ -1214,6 +1258,11 @@ impl Core {
         let view_id = *view_id;
         if st.validate_all(v).is_empty() {
             let values = st.submit_values(v);
+            if self.limit_view == Some(view_id) {
+                self.submit_clipboard_limit(&values);
+                self.dirty();
+                return vec![];
+            }
             self.runtime.send(RuntimeRequest::FormSubmit { view_id, values });
         } else {
             self.error = Some("Fix the highlighted fields to submit".into());
@@ -1526,7 +1575,7 @@ impl Core {
 
     fn refresh_settings(&mut self) {
         let Some(id) = self.settings_view else { return };
-        let fresh = manage::settings_list(self.history_enabled);
+        let fresh = manage::settings_list(self.history_enabled, self.clip_limit);
         self.replace_native(id, fresh);
     }
 
@@ -1557,6 +1606,68 @@ impl Core {
         self.replace_native(id, fresh);
     }
 
+    fn clipboard_screen(&self, query: &str) -> manage::Native {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_micros() as i64).unwrap_or(0);
+        manage::clipboard_screen(&self.db.clip_history(self.clip_limit), query, now, self.utc_offset, self.clip_detail)
+    }
+
+    /// Rebuild the Clipboard History screen for the current search and patch it in place.
+    fn refresh_clip_view(&mut self) {
+        let Some(id) = self.clip_view else { return };
+        let Some(query) = self.nav.entry_for_view(id).map(|e| e.query.clone()) else { return };
+        let fresh = self.clipboard_screen(&query);
+        self.replace_native(id, fresh);
+    }
+
+    /// Keep `n` clipboard entries from now on: remembered, and the oldest past it go at once.
+    fn apply_clip_limit(&mut self, n: usize) {
+        self.clip_limit = n;
+        self.db.set_setting(SETTING_CLIPBOARD_LIMIT, &n.to_string());
+        let gone = self.db.trim_clips(n);
+        if !gone.is_empty() {
+            self.pending.push(Effect::DeleteFiles(gone));
+        }
+        self.refresh_settings();
+        self.refresh_clip_view();
+    }
+
+    /// The Clipboard History Limit form was submitted: the number of the dropdown, or the custom one.
+    fn submit_clipboard_limit(&mut self, values: &[(String, FieldValue)]) {
+        let text = |id: &str| values.iter().find(|(k, _)| k == id).and_then(|(_, v)| v.as_text()).unwrap_or("").trim().to_string();
+        let choice = text("limit");
+        let n = if choice == manage::LIMIT_CUSTOM { text("custom").parse::<usize>().ok() } else { choice.parse().ok() };
+        match n.filter(|n| db::CLIPBOARD_LIMIT_RANGE.contains(n)) {
+            Some(n) => {
+                self.apply_clip_limit(n);
+                self.back();
+            }
+            None => {
+                let r = &db::CLIPBOARD_LIMIT_RANGE;
+                self.error = Some(format!("Custom amount must be a whole number between {} and {}", r.start(), r.end()));
+            }
+        }
+    }
+
+    /// The local time zone was read: the times of the clipboard history are shown in it.
+    pub fn set_utc_offset(&mut self, secs: i64) {
+        self.utc_offset = secs;
+        self.refresh_clip_view();
+    }
+
+    /// The watcher saw something copied. Remembered unless the usage history is off (a saved image is then
+    /// dropped). Returns what the shell must do: delete files that are no longer needed.
+    pub fn record_clipboard(&mut self, capture: ClipCapture) -> Vec<Effect> {
+        let mut gone = vec![];
+        if self.history_enabled {
+            let kind = clipboard::classify(&capture.kind, &capture.content);
+            gone = self.db.record_clip(kind, &capture.content, &capture.hash, &capture.info, &capture.app, self.clip_limit);
+            self.refresh_clip_view();
+        } else if capture.kind == "image" {
+            gone.push(capture.content);
+        }
+        if gone.is_empty() { vec![] } else { vec![Effect::DeleteFiles(gone)] }
+    }
+
     /// Rebuild the Execute Shell Command screen for what is typed so far.
     fn refresh_exec_view(&mut self) {
         let Some(id) = self.exec_view else { return };
@@ -1582,6 +1693,14 @@ impl Core {
                 }
             }
             NativeAction::OpenApplications => self.open_applications(),
+            NativeAction::OpenClipboardLimit => {
+                let form = manage::clipboard_limit_form(&db::CLIPBOARD_LIMITS, db::CLIPBOARD_LIMIT, &db::CLIPBOARD_LIMIT_RANGE, self.clip_limit);
+                self.limit_view = Some(self.push_native("Clipboard History Limit", form));
+            }
+            NativeAction::SetClipboardLimit(n) => {
+                self.apply_clip_limit(n);
+                self.replace_native(view_id, manage::clipboard_limit_list(&db::CLIPBOARD_LIMITS, n));
+            }
             NativeAction::CopyAndClose(text) => {
                 self.pending.push(Effect::CopyText(text));
                 self.pending.push(Effect::Hide);
@@ -1594,6 +1713,39 @@ impl Core {
                 self.shell_detail = !self.shell_detail;
                 self.db.set_setting(SETTING_SHELL_DETAIL, if self.shell_detail { "on" } else { "off" });
                 self.refresh_shell_view();
+            }
+            NativeAction::CopyClip { kind, content } => {
+                match kind {
+                    clipboard::ClipKind::Image | clipboard::ClipKind::Files => self.pending.push(Effect::CopyClip { kind, content }),
+                    _ => self.pending.push(Effect::CopyText(content)),
+                }
+                self.pending.push(Effect::Hide);
+            }
+            NativeAction::OpenLink(url) => {
+                let effects = self.open_url(&url);
+                if !effects.is_empty() {
+                    self.pending.extend(effects);
+                    self.pending.push(Effect::Hide);
+                }
+            }
+            NativeAction::DeleteClip(id) => {
+                let gone = self.db.delete_clip(id);
+                if !gone.is_empty() {
+                    self.pending.push(Effect::DeleteFiles(gone));
+                }
+                self.refresh_clip_view();
+            }
+            NativeAction::ClearClipboard => {
+                let gone = self.db.clear_clips();
+                if !gone.is_empty() {
+                    self.pending.push(Effect::DeleteFiles(gone));
+                }
+                self.refresh_clip_view();
+            }
+            NativeAction::ToggleClipboardDetail => {
+                self.clip_detail = !self.clip_detail;
+                self.db.set_setting(SETTING_CLIPBOARD_DETAIL, if self.clip_detail { "on" } else { "off" });
+                self.refresh_clip_view();
             }
             NativeAction::ExecShell(command) => {
                 let view = self.push_native("Output", manage::shell_output(&command, None));

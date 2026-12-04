@@ -593,7 +593,7 @@ impl Render for Launcher {
             Screen::View { node: flux_api::ViewNode::Detail(_), .. } => {
                 let model = detail.clone().unwrap_or_default();
                 let on_link = link_handler(core_entity.clone());
-                let content = detail_content(&model, &on_link);
+                let content = detail_content(&model, &on_link, cx);
                 let meta = (!model.metadata.is_empty()).then(|| metadata_panel(&model.metadata, &on_link, cx));
                 div()
                     .size_full()
@@ -1011,13 +1011,24 @@ fn link_handler(core: Entity<Core>) -> markdown_view::LinkHandler {
 }
 
 /// The blocks of a detail (markdown, progress bars) one under the other.
-fn detail_content(model: &flux_core::DetailModel, on_link: &markdown_view::LinkHandler) -> gpui::Div {
+fn detail_content(model: &flux_core::DetailModel, on_link: &markdown_view::LinkHandler, cx: &mut App) -> gpui::Div {
     let mut content = div().flex().flex_col().gap_3();
     for item in &model.items {
         content = content.child(match item {
             DetailItem::Markdown(blocks) => markdown_view::render(blocks, on_link),
             DetailItem::ProgressBar { value, label } => progress_block(*value, label.as_deref()),
             DetailItem::Loading { label } => progress_block(None, label.as_deref().or(Some("Loading…"))),
+            DetailItem::Image(image) => div().w_full().flex().justify_center().child(render_image(image, 320., 220., ObjectFit::Contain, theme::text_dim().into(), cx)).into_any_element(),
+            DetailItem::Swatch { color, label } => div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap_3()
+                .py_4()
+                .child(div().size(px(96.)).rounded_full().border_4().border_color(theme::divider()).bg(named_color(color)))
+                .when_some(label.clone(), |d, l| d.child(div().text_size(px(14.)).text_color(theme::text()).child(l)))
+                .into_any_element(),
         });
     }
     content
@@ -1025,7 +1036,7 @@ fn detail_content(model: &flux_core::DetailModel, on_link: &markdown_view::LinkH
 
 /// The right-hand side of a list that shows details: the content of the selected item and, under a rule, its metadata.
 fn item_detail_panel(model: Option<&flux_core::DetailModel>, on_link: &markdown_view::LinkHandler, cx: &mut App) -> AnyElement {
-    let content = model.map(|m| detail_content(m, on_link)).unwrap_or_else(|| div());
+    let content = model.map(|m| detail_content(m, on_link, cx)).unwrap_or_else(|| div());
     let meta = model.filter(|m| !m.metadata.is_empty()).map(|m| div().flex_none().border_t_1().border_color(theme::divider()).px_4().py_3().child(metadata_column(&m.metadata, on_link, MetaLayout::Inline, cx)));
     div()
         .flex_1()

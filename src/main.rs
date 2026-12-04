@@ -136,6 +136,8 @@ fn run_daemon(server: ipc::Server, dev: bool, show_on_start: bool, attach: Optio
         Some(Arc::new(move || serde_json::to_string(&status_runtime.stats()).unwrap_or_else(|e| format!("error: {e}")))),
     );
     hotkey::spawn(config.hotkey.clone(), daemon_tx);
+    let (clip_tx, clip_rx) = async_channel::unbounded::<flux_api::ClipCapture>();
+    flux_platform::clipboard::watch(config.data_dir.join("clipboard"), clip_tx);
 
     let image_cache = config.data_dir.join("image-cache");
     let reduce_motion = config.reduce_motion;
@@ -154,6 +156,22 @@ fn run_daemon(server: ipc::Server, dev: bool, show_on_start: bool, attach: Optio
                 while let Ok(event) = events.recv().await {
                     let effects = core.update(cx, |core, cx| {
                         let effects = core.on_event(event);
+                        cx.notify();
+                        effects
+                    });
+                    let _ = cx.update(|cx| ui::shell::apply(effects, cx));
+                }
+            })
+            .detach();
+        }
+
+        // What the clipboard watcher saw -> the clipboard history.
+        {
+            let core = core.clone();
+            cx.spawn(async move |cx| {
+                while let Ok(capture) = clip_rx.recv().await {
+                    let effects = core.update(cx, |core, cx| {
+                        let effects = core.record_clipboard(capture);
                         cx.notify();
                         effects
                     });
