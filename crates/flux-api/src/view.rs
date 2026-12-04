@@ -440,6 +440,10 @@ pub enum DetailBlock {
     /// `value` in 0.0..=1.0; `None` = indeterminate.
     ProgressBar { value: Option<f32>, label: Option<String> },
     LoadingIndicator { label: Option<String> },
+    /// A picture, fitted into the width of the detail. Not buildable from Lua yet.
+    Image(Image),
+    /// A colour sample (a disc) with its name under it. `color` is `#RRGGBB`. Not buildable from Lua yet.
+    Swatch { color: String, label: Option<String> },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

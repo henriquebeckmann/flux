@@ -50,6 +50,21 @@ pub struct ShellOutput {
     pub truncated: bool,
 }
 
+/// Something the user copied, as seen by the clipboard watcher.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClipCapture {
+    /// `text`, `image` or `files`.
+    pub kind: String,
+    /// The text; the path of the saved PNG; or the `text/uri-list` of the files.
+    pub content: String,
+    /// Stable hash of what was copied; the same content is the same entry.
+    pub hash: String,
+    /// Extra facts about it, shown in the detail (an image's `756×133`). May be empty.
+    pub info: String,
+    /// The application that was focused when it was copied (best effort). May be empty.
+    pub app: String,
+}
+
 /// A `[Desktop Action …]` of an application, such as "New Private Window".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppAction {
