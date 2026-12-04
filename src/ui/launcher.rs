@@ -30,6 +30,8 @@ const CALC_CARD_H: f32 = 112.;
 const GRID_GAP: f32 = 8.;
 /// Body width available to a grid (window minus its horizontal padding).
 const GRID_W: f32 = WIDTH - 32.;
+/// Width of the list while a detail panel is shown next to it.
+const SPLIT_LIST_W: f32 = 270.;
 
 pub fn bind_keys(cx: &mut App) {
     let c = Some(KEY_CONTEXT);
@@ -494,14 +496,16 @@ fn accessory(a: &Accessory, cx: &mut App) -> AnyElement {
     row.into_any_element()
 }
 
-fn header_row(title: &Option<String>, subtitle: &Option<String>) -> AnyElement {
+/// A section title. Between sections the text sits low, so the space above separates the groups; the first one
+/// has nothing above it, so it is centred and the space is the same above and below.
+fn header_row(title: &Option<String>, subtitle: &Option<String>, first: bool) -> AnyElement {
     div()
         .h(px(HEADER_H))
         .px_5()
         .flex()
-        .items_end()
         .gap_2()
-        .pb_1()
+        .when(first, |d| d.items_center())
+        .when(!first, |d| d.items_end().pb_1())
         .text_size(px(11.))
         .text_color(theme::text_faint())
         .child(div().font_weight(FontWeight::BOLD).child(title.clone().unwrap_or_default().to_uppercase()))
@@ -560,6 +564,8 @@ impl Render for Launcher {
         let detail = core.detail();
         let grid = core.grid_geometry();
         let calc_preview = core.calc_preview();
+        let split = core.shows_item_detail();
+        let item_detail = core.item_detail();
 
         let body: AnyElement = match &screen {
             Screen::View { node: flux_api::ViewNode::Input(view), title, .. } => div()
@@ -586,25 +592,8 @@ impl Render for Launcher {
             }
             Screen::View { node: flux_api::ViewNode::Detail(_), .. } => {
                 let model = detail.clone().unwrap_or_default();
-                let on_link: markdown_view::LinkHandler = {
-                    let core = core_entity.clone();
-                    Rc::new(move |url, _w, cx| {
-                        let effects = core.update(cx, |c, cx| {
-                            let e = c.open_url(url);
-                            cx.notify();
-                            e
-                        });
-                        shell::apply(effects, cx);
-                    })
-                };
-                let mut content = div().flex().flex_col().gap_3();
-                for item in &model.items {
-                    content = content.child(match item {
-                        DetailItem::Markdown(blocks) => markdown_view::render(blocks, &on_link),
-                        DetailItem::ProgressBar { value, label } => progress_block(*value, label.as_deref()),
-                        DetailItem::Loading { label } => progress_block(None, label.as_deref().or(Some("Loading…"))),
-                    });
-                }
+                let on_link = link_handler(core_entity.clone());
+                let content = detail_content(&model, &on_link);
                 let meta = (!model.metadata.is_empty()).then(|| metadata_panel(&model.metadata, &on_link, cx));
                 div()
                     .size_full()
@@ -621,8 +610,8 @@ impl Render for Launcher {
                 let model2 = model.clone();
                 let core_e = core_entity.clone();
                 let grid_cell = grid.map(|(w, h, _, fit)| (w, h, fit));
-                list(self.list_state.clone(), move |ix, _window, cx| match &model2.rows[ix] {
-                    DisplayRow::Header { title, subtitle } => header_row(title, subtitle),
+                let rows: AnyElement = list(self.list_state.clone(), move |ix, _window, cx| match &model2.rows[ix] {
+                    DisplayRow::Header { title, subtitle } => header_row(title, subtitle, ix == 0),
                     DisplayRow::Item(i) => {
                         let Some(item) = core_e.read(cx).item(*i) else { return div().into_any_element() };
                         let is_selected = *i == selected;
@@ -685,7 +674,7 @@ impl Render for Launcher {
                                             .child(div().text_color(if is_selected { on_accent } else { theme::text() }).truncate().child(item.title.clone()))
                                             .when_some(item.subtitle.clone(), |d, s| d.child(div().text_size(px(12.)).text_color(if is_selected { gpui::Rgba { a: 0.8, ..on_accent } } else { theme::text_dim() }).truncate().child(s))),
                                     )
-                                    .children(item.accessories.iter().map(|a| accessory(a, cx))),
+                                    .children(item.accessories.iter().filter(|_| !split).map(|a| accessory(a, cx))),
                             )
                             .on_click(move |_: &ClickEvent, window, cx| {
                                 this.update(cx, |this, cx| {
@@ -741,7 +730,19 @@ impl Render for Launcher {
                     }
                 })
                 .size_full()
-                .into_any_element()
+                .into_any_element();
+                if split {
+                    // the list on the left, the selected item's detail on the right
+                    let panel = item_detail_panel(item_detail.as_ref(), &link_handler(core_entity.clone()), cx);
+                    div()
+                        .size_full()
+                        .flex()
+                        .child(div().w(px(SPLIT_LIST_W)).flex_none().h_full().border_r_1().border_color(theme::divider()).child(rows))
+                        .child(panel)
+                        .into_any_element()
+                } else {
+                    rows
+                }
             }
         };
 
@@ -997,59 +998,116 @@ fn progress_block(value: Option<f32>, label: Option<&str>) -> AnyElement {
         .into_any_element()
 }
 
-fn metadata_panel(items: &[flux_api::MetaItem], on_link: &markdown_view::LinkHandler, cx: &mut App) -> AnyElement {
-    use flux_api::MetaItem;
-    let mut col = div().w(px(220.)).flex_none().h_full().border_l_1().border_color(theme::divider()).px_4().py_3().flex().flex_col().gap_3().overflow_hidden();
-    for (i, item) in items.iter().enumerate() {
-        col = col.child(match item {
-            MetaItem::Separator => div().h(px(1.)).w_full().bg(theme::divider()).into_any_element(),
-            MetaItem::Label { title, text, icon } => div()
-                .flex()
-                .flex_col()
-                .gap_0p5()
-                .child(div().text_size(px(11.)).text_color(theme::text_faint()).child(title.clone()))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_1p5()
-                        .text_size(px(13.))
-                        .text_color(theme::text())
-                        .when_some(icon.clone(), |d, ic| d.child(render_icon(&ic, 14., theme::text_dim().into(), cx)))
-                        // long values (folder paths) end in an ellipsis instead of running under the panel edge
-                        .child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(text.clone())),
-                )
-                .into_any_element(),
-            MetaItem::TagList { title, tags } => div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(div().text_size(px(11.)).text_color(theme::text_faint()).child(title.clone()))
-                .child(div().flex().flex_wrap().gap_1().children(tags.iter().map(|t| {
-                    let color = t.color.as_deref().map(named_color).unwrap_or_else(|| theme::text_dim().into());
-                    div().px_1p5().py_0p5().rounded_full().border_1().border_color(color.opacity(0.5)).bg(color.opacity(0.14)).text_size(px(11.)).text_color(color).child(t.text.clone())
-                })))
-                .into_any_element(),
-            MetaItem::Link { title, text, url } => {
-                let (on_link, url) = (on_link.clone(), url.clone());
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_0p5()
-                    .child(div().text_size(px(11.)).text_color(theme::text_faint()).child(title.clone()))
-                    .child(
-                        div()
-                            .id(("meta-link", i))
-                            .text_size(px(13.))
-                            .text_color(theme::accent())
-                            .cursor_pointer()
-                            .truncate()
-                            .child(text.clone())
-                            .on_click(move |_, window, cx| on_link(&url, window, cx)),
-                    )
-                    .into_any_element()
-            }
+/// Opens the links of markdown and metadata through the core, which only lets `http(s)` and `mailto` through.
+fn link_handler(core: Entity<Core>) -> markdown_view::LinkHandler {
+    Rc::new(move |url, _w, cx| {
+        let effects = core.update(cx, |c, cx| {
+            let e = c.open_url(url);
+            cx.notify();
+            e
+        });
+        shell::apply(effects, cx);
+    })
+}
+
+/// The blocks of a detail (markdown, progress bars) one under the other.
+fn detail_content(model: &flux_core::DetailModel, on_link: &markdown_view::LinkHandler) -> gpui::Div {
+    let mut content = div().flex().flex_col().gap_3();
+    for item in &model.items {
+        content = content.child(match item {
+            DetailItem::Markdown(blocks) => markdown_view::render(blocks, on_link),
+            DetailItem::ProgressBar { value, label } => progress_block(*value, label.as_deref()),
+            DetailItem::Loading { label } => progress_block(None, label.as_deref().or(Some("Loading…"))),
         });
     }
-    col.into_any_element()
+    content
+}
+
+/// The right-hand side of a list that shows details: the content of the selected item and, under a rule, its metadata.
+fn item_detail_panel(model: Option<&flux_core::DetailModel>, on_link: &markdown_view::LinkHandler, cx: &mut App) -> AnyElement {
+    let content = model.map(|m| detail_content(m, on_link)).unwrap_or_else(|| div());
+    let meta = model.filter(|m| !m.metadata.is_empty()).map(|m| div().flex_none().border_t_1().border_color(theme::divider()).px_4().py_3().child(metadata_column(&m.metadata, on_link, MetaLayout::Inline, cx)));
+    div()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .flex()
+        .flex_col()
+        .child(div().id("item-detail").flex_1().min_h_0().overflow_y_scroll().px_4().py_3().child(content))
+        .children(meta)
+        .into_any_element()
+}
+
+/// The metadata of a detail as a column on the right of the screen.
+fn metadata_panel(items: &[flux_api::MetaItem], on_link: &markdown_view::LinkHandler, cx: &mut App) -> AnyElement {
+    div().w(px(220.)).flex_none().h_full().border_l_1().border_color(theme::divider()).px_4().py_3().overflow_hidden().child(metadata_column(items, on_link, MetaLayout::Stacked, cx)).into_any_element()
+}
+
+/// How a metadata row is laid out: the title above its value (the narrow column of a detail screen) or the
+/// title on the left and the value on the right (the wide panel next to a list).
+#[derive(Clone, Copy, PartialEq)]
+enum MetaLayout {
+    Stacked,
+    Inline,
+}
+
+fn metadata_column(items: &[flux_api::MetaItem], on_link: &markdown_view::LinkHandler, layout: MetaLayout, cx: &mut App) -> gpui::Div {
+    use flux_api::MetaItem;
+    let mut col = div().flex().flex_col().gap_3();
+    for (i, item) in items.iter().enumerate() {
+        let (title, value): (&String, AnyElement) = match item {
+            MetaItem::Separator => {
+                col = col.child(div().h(px(1.)).w_full().bg(theme::divider()));
+                continue;
+            }
+            MetaItem::Label { title, text, icon } => (
+                title,
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1p5()
+                    .min_w_0()
+                    .text_size(px(13.))
+                    .text_color(theme::text())
+                    .when_some(icon.clone(), |d, ic| d.child(render_icon(&ic, 14., theme::text_dim().into(), cx)))
+                    // long values (folder paths) end in an ellipsis instead of running under the panel edge
+                    .child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(text.clone()))
+                    .into_any_element(),
+            ),
+            MetaItem::TagList { title, tags } => (
+                title,
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .when(layout == MetaLayout::Inline, |d| d.justify_end())
+                    .children(tags.iter().map(|t| {
+                        let color = t.color.as_deref().map(named_color).unwrap_or_else(|| theme::text_dim().into());
+                        div().px_1p5().py_0p5().rounded_full().border_1().border_color(color.opacity(0.5)).bg(color.opacity(0.14)).text_size(px(11.)).text_color(color).child(t.text.clone())
+                    }))
+                    .into_any_element(),
+            ),
+            MetaItem::Link { title, text, url } => {
+                let (on_link, url) = (on_link.clone(), url.clone());
+                (
+                    title,
+                    div()
+                        .id(("meta-link", i))
+                        .text_size(px(13.))
+                        .text_color(theme::accent())
+                        .cursor_pointer()
+                        .truncate()
+                        .child(text.clone())
+                        .on_click(move |_, window, cx| on_link(&url, window, cx))
+                        .into_any_element(),
+                )
+            }
+        };
+        let title = div().flex_none().text_size(px(if layout == MetaLayout::Inline { 12. } else { 11. })).text_color(theme::text_faint()).child(title.clone());
+        col = col.child(match layout {
+            MetaLayout::Stacked => div().flex().flex_col().gap_1().child(title).child(value),
+            MetaLayout::Inline => div().flex().items_center().justify_between().gap_3().child(title).child(div().min_w_0().flex().justify_end().child(value)),
+        });
+    }
+    col
 }

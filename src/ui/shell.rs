@@ -91,6 +91,7 @@ pub fn apply_one(effect: Effect, cx: &mut App) {
         Effect::RescanApps => rescan_apps(cx),
         Effect::RunShell(command) => run_shell(command, cx),
         Effect::LoadShellHistory => load_shell_history(cx),
+        Effect::ExecShell { view, command } => exec_shell(view, command, cx),
         Effect::Hide | Effect::Quit => {}
     }
 }
@@ -114,7 +115,7 @@ fn load_shell_history(cx: &mut App) {
     let core = cx.global::<Shell>().core.clone();
     let read = cx.background_executor().spawn(async {
         let (shell, data) = flux_platform::shell::read_history();
-        flux_core::shell::parse(flux_core::shell::kind_of(&shell), &data)
+        flux_core::shell::load(&shell, &data, flux_platform::shell::utc_offset_secs())
     });
     cx.spawn(async move |cx| {
         let history = read.await;
@@ -126,7 +127,22 @@ fn load_shell_history(cx: &mut App) {
     .detach();
 }
 
-/// Runs a command with the user's shell without blocking the UI; a failure to start brings the launcher back with the error.
+/// Runs a command in the background and shows what it printed in the output screen `view`.
+fn exec_shell(view: u64, command: String, cx: &mut App) {
+    let core = cx.global::<Shell>().core.clone();
+    let cmd = command.clone();
+    let task = cx.background_executor().spawn(async move { flux_platform::shell::run_captured(&cmd) });
+    cx.spawn(async move |cx| {
+        let output = task.await;
+        let _ = core.update(cx, |core, cx| {
+            core.set_shell_output(view, &command, output);
+            cx.notify();
+        });
+    })
+    .detach();
+}
+
+/// Runs a command from the shell history with the user's shell without blocking the UI; a failure to start brings the launcher back with the error.
 fn run_shell(command: String, cx: &mut App) {
     let core = cx.global::<Shell>().core.clone();
     let task = cx.background_executor().spawn(async move { flux_platform::shell::run(&command) });

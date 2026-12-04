@@ -51,7 +51,9 @@ const BUILTIN_SETTINGS: &str = "builtin:settings";
 const BUILTIN_CALCULATOR: &str = "builtin:calculator";
 const BUILTIN_EMOJIS: &str = "builtin:emojis";
 const BUILTIN_SHELL: &str = "builtin:shell";
+const BUILTIN_SHELL_EXEC: &str = "builtin:shell-exec";
 const SETTING_HISTORY: &str = "usage_history";
+const SETTING_SHELL_DETAIL: &str = "shell_history_detail";
 /// The calculator's result row at the top of the root search.
 pub const CALC_RESULT: &str = "calc:result";
 /// Prefix of the command ids of installed applications (`app:firefox.desktop`).
@@ -80,6 +82,11 @@ fn command_icon(icon: &str) -> Icon {
     Icon::from_str(icon)
 }
 
+/// Now, in Unix seconds.
+fn now_secs() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
 fn builtins() -> Vec<CommandInfo> {
     let mk = |id: &str, title: &str, subtitle: &str, icon: &str| CommandInfo {
         id: id.into(),
@@ -97,14 +104,17 @@ fn builtins() -> Vec<CommandInfo> {
     calc.mode = CommandMode::View;
     let mut emojis = mk(BUILTIN_EMOJIS, "Search Emojis", "Browse emojis and copy one", "star");
     emojis.mode = CommandMode::View;
-    let mut shell = mk(BUILTIN_SHELL, "Shell", "Run commands and browse your shell history", "terminal");
+    let mut shell = mk(BUILTIN_SHELL, "Search Shell History", "Find a command you ran and run or copy it", "terminal");
     shell.mode = CommandMode::View;
+    let mut shell_exec = mk(BUILTIN_SHELL_EXEC, "Execute Shell Command", "Run a command and see its output", "terminal");
+    shell_exec.mode = CommandMode::View;
     vec![
         ext,
         settings,
         calc,
         emojis,
         shell,
+        shell_exec,
         mk(BUILTIN_RELOAD, "Reload Extensions", "Reloads the Lua extensions", "refresh"),
         mk(BUILTIN_QUIT, "Quit Flux", "Closes the launcher", "x"),
     ]
@@ -126,10 +136,13 @@ pub enum Effect {
     LaunchApp { app: Box<AppEntry>, action: Option<usize> },
     /// Scan the installed applications again and hand them to [`Core::set_apps`].
     RescanApps,
-    /// Run a command with the user's shell, detached from the launcher.
+    /// Run a command from the shell history with the user's shell, detached from the launcher.
     RunShell(String),
     /// Read the shell history and hand it to [`Core::set_shell_history`].
     LoadShellHistory,
+    /// Run a command with the user's shell, wait for it and hand what it printed to [`Core::set_shell_output`]
+    /// for the output screen `view`.
+    ExecShell { view: u64, command: String },
 }
 
 /// One visible list item, ready to draw.
@@ -172,6 +185,18 @@ pub enum DetailItem {
 pub struct DetailModel {
     pub items: Vec<DetailItem>,
     pub metadata: Vec<MetaItem>,
+}
+
+/// The blocks of a detail screen or of a list item's detail, ready to draw (markdown parsed).
+fn detail_items(blocks: &[DetailBlock]) -> Vec<DetailItem> {
+    blocks
+        .iter()
+        .map(|b| match b {
+            DetailBlock::Markdown(s) => DetailItem::Markdown(markdown::parse(s)),
+            DetailBlock::ProgressBar { value, label } => DetailItem::ProgressBar { value: *value, label: label.clone() },
+            DetailBlock::LoadingIndicator { label } => DetailItem::Loading { label: label.clone() },
+        })
+        .collect()
 }
 
 /// A destructive action waiting for the user's answer.
@@ -232,7 +257,11 @@ pub struct Core {
     /// The open Calculator History screen.
     calc_view: Option<u64>,
     shell_view: Option<u64>,
-    shell_history: Vec<String>,
+    shell_history: shell::History,
+    /// The Shell History screen is split with the detail of the selected command (remembered between runs).
+    shell_detail: bool,
+    /// The open Execute Shell Command screen (the one where the command is typed).
+    exec_view: Option<u64>,
     singles: Option<watch::Singles>,
 }
 
@@ -307,11 +336,14 @@ impl Core {
             settings_view: None,
             calc_view: None,
             shell_view: None,
-            shell_history: Vec::new(),
+            shell_history: shell::History::default(),
+            shell_detail: false,
+            exec_view: None,
             singles: None,
         };
         core.hidden_apps = core.db.hidden_apps();
         core.history_enabled = core.db.setting(SETTING_HISTORY).as_deref() != Some("off");
+        core.shell_detail = core.db.setting(SETTING_SHELL_DETAIL).as_deref() == Some("on");
         core.refresh_root();
         core
     }
@@ -537,7 +569,7 @@ impl Core {
                 key: c.id.clone(),
                 title: c.title.clone(),
                 subtitle: c.subtitle.clone(),
-                icon: c.icon.as_deref().map(command_icon).map(|i| if c.id == BUILTIN_SHELL { Icon { tint: Some(manage::SHELL_TILE.into()), ..i } } else { i }),
+                icon: c.icon.as_deref().map(command_icon).map(|i| if c.id == BUILTIN_SHELL || c.id == BUILTIN_SHELL_EXEC { Icon { tint: Some(manage::SHELL_TILE.into()), ..i } } else { i }),
                 accessories: vec![],
                 card: c.id == CALC_RESULT,
             }),
@@ -615,18 +647,26 @@ impl Core {
                 return Some(m.clone());
             }
         }
-        let items = d
-            .blocks
-            .iter()
-            .map(|b| match b {
-                DetailBlock::Markdown(s) => DetailItem::Markdown(markdown::parse(s)),
-                DetailBlock::ProgressBar { value, label } => DetailItem::ProgressBar { value: *value, label: label.clone() },
-                DetailBlock::LoadingIndicator { label } => DetailItem::Loading { label: label.clone() },
-            })
-            .collect();
-        let m = Rc::new(DetailModel { items, metadata: d.metadata.clone() });
+        let m = Rc::new(DetailModel { items: detail_items(&d.blocks), metadata: d.metadata.clone() });
         *self.detail_memo.borrow_mut() = Some((self.rev, m.clone()));
         Some(m)
+    }
+
+    /// Whether the list on screen is split with a detail panel (`is_showing_detail`).
+    pub fn shows_item_detail(&self) -> bool {
+        matches!(self.top_node(), Some(ViewNode::List(l)) if l.is_showing_detail)
+    }
+
+    /// The detail of the selected list item, to draw in the panel on the right while the list shows details.
+    pub fn item_detail(&self) -> Option<DetailModel> {
+        let Some(ViewNode::List(l)) = self.top_node() else { return None };
+        if !l.is_showing_detail {
+            return None;
+        }
+        let model = self.model();
+        let vi = model.vis.items.get(self.selected())?;
+        let d = l.sections.get(vi.section)?.items.get(vi.item)?.detail.as_ref()?;
+        Some(DetailModel { items: detail_items(&d.blocks), metadata: d.metadata.clone() })
     }
 
     /// Title and shortcut of the primary action of the selected item (for the footer).
@@ -676,6 +716,7 @@ impl Core {
             self.track_calculation();
         }
         self.refresh_shell_view();
+        self.refresh_exec_view();
         self.resync_selection();
         if let Screen::View { view_id, node, .. } = self.screen() {
             if node.events().is_some_and(|e| e.search_change) {
@@ -836,6 +877,9 @@ impl Core {
                 if self.shell_view == Some(view_id) {
                     self.shell_view = None;
                 }
+                if self.exec_view == Some(view_id) {
+                    self.exec_view = None;
+                }
                 self.runtime.send(RuntimeRequest::ViewClosed { view_id });
             }
             Closed::Command(command_id) => self.runtime.send(RuntimeRequest::CancelCommand { command_id }),
@@ -872,9 +916,14 @@ impl Core {
                 vec![]
             }
             BUILTIN_SHELL => {
-                let id = self.push_native("Shell", manage::shell_screen(&self.shell_history, ""));
+                let id = self.push_native("Shell History", manage::shell_screen(&self.shell_history, "", now_secs(), self.shell_detail));
                 self.shell_view = Some(id);
                 vec![Effect::LoadShellHistory]
+            }
+            BUILTIN_SHELL_EXEC => {
+                let id = self.push_native("Execute Shell Command", manage::shell_exec_screen(""));
+                self.exec_view = Some(id);
+                vec![]
             }
             BUILTIN_EMOJIS => {
                 self.push_native("Emojis", manage::emoji_grid());
@@ -1042,7 +1091,7 @@ impl Core {
                     }
                 }
                 // Applications and the Settings / Calculator History screens only list their own actions.
-                if app.is_none() && cmd.id != BUILTIN_SETTINGS && cmd.id != BUILTIN_CALCULATOR && cmd.id != BUILTIN_EMOJIS && cmd.id != BUILTIN_SHELL {
+                if app.is_none() && cmd.id != BUILTIN_SETTINGS && cmd.id != BUILTIN_CALCULATOR && cmd.id != BUILTIN_EMOJIS && cmd.id != BUILTIN_SHELL && cmd.id != BUILTIN_SHELL_EXEC {
                     if let Some(ext) = &cmd.extension {
                         let prefs = format!("{ext}:__preferences");
                         if cmd.id != prefs && self.extension_commands.iter().any(|c| c.id == prefs) {
@@ -1495,7 +1544,7 @@ impl Core {
     }
 
     /// The shell history was (re)read: show it in the Shell screen if it is open.
-    pub fn set_shell_history(&mut self, history: Vec<String>) {
+    pub fn set_shell_history(&mut self, history: shell::History) {
         self.shell_history = history;
         self.refresh_shell_view();
     }
@@ -1504,8 +1553,20 @@ impl Core {
     fn refresh_shell_view(&mut self) {
         let Some(id) = self.shell_view else { return };
         let Some(query) = self.nav.entry_for_view(id).map(|e| e.query.clone()) else { return };
-        let fresh = manage::shell_screen(&self.shell_history, &query);
+        let fresh = manage::shell_screen(&self.shell_history, &query, now_secs(), self.shell_detail);
         self.replace_native(id, fresh);
+    }
+
+    /// Rebuild the Execute Shell Command screen for what is typed so far.
+    fn refresh_exec_view(&mut self) {
+        let Some(id) = self.exec_view else { return };
+        let Some(query) = self.nav.entry_for_view(id).map(|e| e.query.clone()) else { return };
+        self.replace_native(id, manage::shell_exec_screen(&query));
+    }
+
+    /// A command started by [`Effect::ExecShell`] finished: show its output, if that screen is still open.
+    pub fn set_shell_output(&mut self, view: u64, command: &str, output: ShellOutput) {
+        self.replace_native(view, manage::shell_output(command, Some(&output)));
     }
 
     fn info_of(&self, name: &str) -> Option<ExtensionInfo> {
@@ -1528,6 +1589,19 @@ impl Core {
             NativeAction::RunShell(command) => {
                 self.pending.push(Effect::RunShell(command));
                 self.pending.push(Effect::Hide);
+            }
+            NativeAction::ToggleShellDetail => {
+                self.shell_detail = !self.shell_detail;
+                self.db.set_setting(SETTING_SHELL_DETAIL, if self.shell_detail { "on" } else { "off" });
+                self.refresh_shell_view();
+            }
+            NativeAction::ExecShell(command) => {
+                let view = self.push_native("Output", manage::shell_output(&command, None));
+                self.pending.push(Effect::ExecShell { view, command });
+            }
+            NativeAction::RerunShell(command) => {
+                self.replace_native(view_id, manage::shell_output(&command, None));
+                self.pending.push(Effect::ExecShell { view: view_id, command });
             }
             NativeAction::DeleteCalc(expr) => {
                 self.db.delete_calc(&expr);
