@@ -725,7 +725,7 @@ impl Render for Launcher {
                                     .when(is_selected, |d| d.bg(theme::selected()))
                                     .when(!is_selected, |d| d.hover(|h| h.bg(theme::hover())))
                                     .child(div().rounded_md().overflow_hidden().bg(theme::chip()).child(content))
-                                    .when_some(cell.title.clone(), |d, t| d.child(div().text_size(px(12.)).text_color(theme::text()).truncate().child(t)))
+                                    .when_some(cell.title.clone(), |d, t| d.child(div().text_size(px(12.)).text_color(theme::text()).line_clamp(2).child(t)))
                                     .when_some(cell.subtitle.clone(), |d, t| d.child(div().text_size(px(11.)).text_color(theme::text_dim()).truncate().child(t)))
                                     .on_click(move |_: &ClickEvent, window, cx| {
                                         this.update(cx, |this, cx| {
