@@ -26,6 +26,8 @@ pub enum NativeAction {
     SetHistoryEnabled(bool),
     /// Copy the text and close the launcher.
     CopyAndClose(String),
+    /// Run a command with the user's shell, detached, and close the launcher.
+    RunShell(String),
     /// Remove one calculation from the calculator history.
     DeleteCalc(String),
     ClearCalcHistory,
@@ -167,6 +169,49 @@ pub fn calculator_history(entries: &[(String, String, i64)], now_micros: i64) ->
         title: Some("Calculator History".into()),
         search_bar_placeholder: Some("Search calculations…".into()),
         empty: EmptyView { title: Some("No calculations yet".into()), description: Some("Type an expression such as 2*(3+4) in the launcher's search".into()), icon: Some(icon("calculator", "gray")) },
+        sections: vec![Section { key: "all".into(), items, ..Default::default() }],
+        ..Default::default()
+    });
+    Native { node, actions: ids.map }
+}
+
+/// The dark tile behind the terminal icon, in the Shell screen and on its root row.
+pub(crate) const SHELL_TILE: &str = "#2e2e38";
+
+/// How many history rows the Shell screen draws at once (the rest is one search away).
+const SHELL_ROWS: usize = 200;
+
+/// The Shell screen: what is typed as a command to run, then the shell history (filtered by the search,
+/// best match first, newest first among equals). The core filters, so the view comes with `filtering: false`.
+pub fn shell_screen(history: &[String], query: &str) -> Native {
+    let mut ids = Ids::new();
+    let query = query.trim();
+    let mut items = Vec::new();
+    let row = |ids: &mut Ids, key: String, title: String, subtitle: Option<String>, command: &str| {
+        let run = ids.action("Run Command", NativeAction::RunShell(command.into()));
+        let copy = ids.action("Copy Command", NativeAction::CopyAndClose(command.into()));
+        ListItem {
+            key,
+            title,
+            subtitle,
+            icon: Some(icon("terminal", SHELL_TILE)),
+            actions: vec![ActionSection { title: None, actions: vec![run, copy] }],
+            ..Default::default()
+        }
+    };
+    if !query.is_empty() {
+        items.push(row(&mut ids, "shell:run".into(), format!("Run \u{201c}{query}\u{201d}"), Some("Runs with your shell".into()), query));
+    }
+    let mut matches: Vec<(i32, &String)> = history.iter().filter_map(|c| crate::search::fuzzy_score(query, c).map(|s| (s, c))).collect();
+    matches.sort_by_key(|(score, _)| std::cmp::Reverse(*score)); // stable: recency breaks ties
+    for (_, cmd) in matches.into_iter().take(SHELL_ROWS) {
+        items.push(row(&mut ids, format!("history:{cmd}"), cmd.clone(), None, cmd));
+    }
+    let node = ViewNode::List(ListView {
+        title: Some("Shell".into()),
+        search_bar_placeholder: Some("Run or search a command\u{2026}".into()),
+        filtering: false,
+        empty: EmptyView { title: Some("No history yet".into()), description: Some("Type a command and press Enter to run it".into()), icon: Some(icon("terminal", "gray")) },
         sections: vec![Section { key: "all".into(), items, ..Default::default() }],
         ..Default::default()
     });
@@ -445,6 +490,29 @@ mod tests {
         let all: Vec<u64> = items.iter().flat_map(|i| i.actions.iter().flat_map(|s| s.actions.iter().map(|a| a.id))).collect();
         assert!(all.iter().all(|id| n.actions.contains_key(id)) && all.len() == n.actions.len());
         assert_eq!(n.actions[&items[1].actions[0].actions[1].id], NativeAction::Toggle { name: "off".into(), enable: true });
+    }
+
+    #[test]
+    fn shell_screen_offers_to_run_what_is_typed_above_the_matching_history() {
+        let history: Vec<String> = ["git status", "cargo test", "git stash"].iter().map(|s| s.to_string()).collect();
+        let n = shell_screen(&history, "");
+        let ViewNode::List(l) = &n.node else { panic!() };
+        assert!(!l.filtering);
+        let titles = |l: &ListView| l.sections[0].items.iter().map(|i| i.title.clone()).collect::<Vec<_>>();
+        assert_eq!(titles(l), ["git status", "cargo test", "git stash"], "no search, no run row, history as given");
+
+        let n = shell_screen(&history, "git st");
+        let ViewNode::List(l) = &n.node else { panic!() };
+        assert_eq!(l.sections[0].items[0].key, "shell:run");
+        assert_eq!(titles(l)[0], "Run \u{201c}git st\u{201d}");
+        assert_eq!(titles(l)[1..], ["git status", "git stash"]);
+        let run = &l.sections[0].items[0].actions[0].actions;
+        assert_eq!(n.actions[&run[0].id], NativeAction::RunShell("git st".into()));
+        assert_eq!(n.actions[&run[1].id], NativeAction::CopyAndClose("git st".into()));
+        let hist = &l.sections[0].items[1].actions[0].actions;
+        assert_eq!((hist[0].title.as_str(), hist[1].title.as_str()), ("Run Command", "Copy Command"));
+        assert_eq!(n.actions[&hist[0].id], NativeAction::RunShell("git status".into()));
+        assert_eq!(n.actions[&hist[1].id], NativeAction::CopyAndClose("git status".into()));
     }
 
     #[test]

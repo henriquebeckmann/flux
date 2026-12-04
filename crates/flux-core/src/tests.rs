@@ -1071,6 +1071,57 @@ fn emoji_grid_opens_filters_and_copies() {
     assert_eq!(t.core.activate(), [Effect::CopyText(glyph), Effect::Hide]);
 }
 
+fn shell_titles(t: &T) -> Vec<String> {
+    (0..t.core.item_count()).filter_map(|i| t.core.item(i)).map(|i| i.title).collect()
+}
+
+#[test]
+fn shell_loads_the_history_runs_what_is_typed_and_copies() {
+    let mut t = T::new(60);
+    t.select("Shell");
+    assert_eq!(t.core.activate(), [Effect::LoadShellHistory], "opening asks the shell to read the history");
+    assert_eq!(t.core.item_count(), 0);
+
+    t.core.set_shell_history(["git status", "cargo test", "git stash"].iter().map(|s| s.to_string()).collect());
+    assert_eq!(shell_titles(&t), ["git status", "cargo test", "git stash"]);
+    assert_eq!(t.core.primary_action_title().as_deref(), Some("Run Command"));
+
+    t.core.set_query("git st");
+    assert_eq!(shell_titles(&t), ["Run \u{201c}git st\u{201d}", "git status", "git stash"]);
+    assert_eq!(t.core.selected(), 0, "the typed command is the one selected");
+    t.core.set_query("git stat");
+    assert_eq!(shell_titles(&t), ["Run \u{201c}git stat\u{201d}", "git status"]);
+    assert_eq!(t.core.activate(), [Effect::RunShell("git stat".into()), Effect::Hide]);
+
+    t.core.set_selected(1);
+    assert_eq!(t.core.activate(), [Effect::RunShell("git status".into()), Effect::Hide]);
+
+    t.core.set_selected(1);
+    assert!(t.core.toggle_panel());
+    let titles: Vec<_> = t.core.panel().unwrap().visible().iter().map(|e| e.title.clone()).collect();
+    assert_eq!(titles, ["Run Command", "Copy Command"], "only the item's own actions");
+    t.core.panel_mut().unwrap().select_next();
+    assert_eq!(t.core.run_panel_selected(), [Effect::CopyText("git status".into()), Effect::Hide]);
+}
+
+#[test]
+fn the_shell_row_on_the_root_has_a_dark_icon_tile() {
+    let mut t = T::new(60);
+    t.core.set_query("shell");
+    let shell = (0..t.core.item_count()).filter_map(|i| t.core.item(i)).find(|i| i.title == "Shell").expect("the Shell command is listed");
+    assert_eq!(shell.icon.and_then(|i| i.tint).as_deref(), Some("#2e2e38"));
+}
+
+#[test]
+fn shell_history_that_arrives_late_keeps_the_search() {
+    let mut t = T::new(60);
+    t.select("Shell");
+    t.core.activate();
+    t.core.set_query("ls");
+    t.core.set_shell_history(vec!["ls -la".into(), "pwd".into()]);
+    assert_eq!(shell_titles(&t), ["Run \u{201c}ls\u{201d}", "ls -la"]);
+}
+
 #[test]
 fn calculator_history_lists_copies_deletes_and_clears() {
     let mut t = T::new(60);

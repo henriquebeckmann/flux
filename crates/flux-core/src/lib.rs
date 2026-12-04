@@ -16,6 +16,7 @@ mod navigator;
 mod panel;
 pub mod perms;
 mod search;
+pub mod shell;
 mod visible;
 mod watch;
 
@@ -49,6 +50,7 @@ const BUILTIN_EXTENSIONS: &str = "builtin:extensions";
 const BUILTIN_SETTINGS: &str = "builtin:settings";
 const BUILTIN_CALCULATOR: &str = "builtin:calculator";
 const BUILTIN_EMOJIS: &str = "builtin:emojis";
+const BUILTIN_SHELL: &str = "builtin:shell";
 const SETTING_HISTORY: &str = "usage_history";
 /// The calculator's result row at the top of the root search.
 pub const CALC_RESULT: &str = "calc:result";
@@ -95,11 +97,14 @@ fn builtins() -> Vec<CommandInfo> {
     calc.mode = CommandMode::View;
     let mut emojis = mk(BUILTIN_EMOJIS, "Search Emojis", "Browse emojis and copy one", "star");
     emojis.mode = CommandMode::View;
+    let mut shell = mk(BUILTIN_SHELL, "Shell", "Run commands and browse your shell history", "terminal");
+    shell.mode = CommandMode::View;
     vec![
         ext,
         settings,
         calc,
         emojis,
+        shell,
         mk(BUILTIN_RELOAD, "Reload Extensions", "Reloads the Lua extensions", "refresh"),
         mk(BUILTIN_QUIT, "Quit Flux", "Closes the launcher", "x"),
     ]
@@ -121,6 +126,10 @@ pub enum Effect {
     LaunchApp { app: Box<AppEntry>, action: Option<usize> },
     /// Scan the installed applications again and hand them to [`Core::set_apps`].
     RescanApps,
+    /// Run a command with the user's shell, detached from the launcher.
+    RunShell(String),
+    /// Read the shell history and hand it to [`Core::set_shell_history`].
+    LoadShellHistory,
 }
 
 /// One visible list item, ready to draw.
@@ -222,6 +231,8 @@ pub struct Core {
     settings_view: Option<u64>,
     /// The open Calculator History screen.
     calc_view: Option<u64>,
+    shell_view: Option<u64>,
+    shell_history: Vec<String>,
     singles: Option<watch::Singles>,
 }
 
@@ -295,6 +306,8 @@ impl Core {
             apps_view: None,
             settings_view: None,
             calc_view: None,
+            shell_view: None,
+            shell_history: Vec::new(),
             singles: None,
         };
         core.hidden_apps = core.db.hidden_apps();
@@ -524,7 +537,7 @@ impl Core {
                 key: c.id.clone(),
                 title: c.title.clone(),
                 subtitle: c.subtitle.clone(),
-                icon: c.icon.as_deref().map(command_icon),
+                icon: c.icon.as_deref().map(command_icon).map(|i| if c.id == BUILTIN_SHELL { Icon { tint: Some(manage::SHELL_TILE.into()), ..i } } else { i }),
                 accessories: vec![],
                 card: c.id == CALC_RESULT,
             }),
@@ -662,6 +675,7 @@ impl Core {
             self.refresh_root();
             self.track_calculation();
         }
+        self.refresh_shell_view();
         self.resync_selection();
         if let Screen::View { view_id, node, .. } = self.screen() {
             if node.events().is_some_and(|e| e.search_change) {
@@ -819,6 +833,9 @@ impl Core {
                 if self.calc_view == Some(view_id) {
                     self.calc_view = None;
                 }
+                if self.shell_view == Some(view_id) {
+                    self.shell_view = None;
+                }
                 self.runtime.send(RuntimeRequest::ViewClosed { view_id });
             }
             Closed::Command(command_id) => self.runtime.send(RuntimeRequest::CancelCommand { command_id }),
@@ -853,6 +870,11 @@ impl Core {
             BUILTIN_CALCULATOR => {
                 self.open_calc_history();
                 vec![]
+            }
+            BUILTIN_SHELL => {
+                let id = self.push_native("Shell", manage::shell_screen(&self.shell_history, ""));
+                self.shell_view = Some(id);
+                vec![Effect::LoadShellHistory]
             }
             BUILTIN_EMOJIS => {
                 self.push_native("Emojis", manage::emoji_grid());
@@ -1020,7 +1042,7 @@ impl Core {
                     }
                 }
                 // Applications and the Settings / Calculator History screens only list their own actions.
-                if app.is_none() && cmd.id != BUILTIN_SETTINGS && cmd.id != BUILTIN_CALCULATOR && cmd.id != BUILTIN_EMOJIS {
+                if app.is_none() && cmd.id != BUILTIN_SETTINGS && cmd.id != BUILTIN_CALCULATOR && cmd.id != BUILTIN_EMOJIS && cmd.id != BUILTIN_SHELL {
                     if let Some(ext) = &cmd.extension {
                         let prefs = format!("{ext}:__preferences");
                         if cmd.id != prefs && self.extension_commands.iter().any(|c| c.id == prefs) {
@@ -1472,6 +1494,20 @@ impl Core {
         self.replace_native(id, fresh);
     }
 
+    /// The shell history was (re)read: show it in the Shell screen if it is open.
+    pub fn set_shell_history(&mut self, history: Vec<String>) {
+        self.shell_history = history;
+        self.refresh_shell_view();
+    }
+
+    /// Rebuild the Shell screen for the current search (it filters the history itself) and patch it in place.
+    fn refresh_shell_view(&mut self) {
+        let Some(id) = self.shell_view else { return };
+        let Some(query) = self.nav.entry_for_view(id).map(|e| e.query.clone()) else { return };
+        let fresh = manage::shell_screen(&self.shell_history, &query);
+        self.replace_native(id, fresh);
+    }
+
     fn info_of(&self, name: &str) -> Option<ExtensionInfo> {
         self.infos.iter().find(|i| i.name == name).cloned()
     }
@@ -1487,6 +1523,10 @@ impl Core {
             NativeAction::OpenApplications => self.open_applications(),
             NativeAction::CopyAndClose(text) => {
                 self.pending.push(Effect::CopyText(text));
+                self.pending.push(Effect::Hide);
+            }
+            NativeAction::RunShell(command) => {
+                self.pending.push(Effect::RunShell(command));
                 self.pending.push(Effect::Hide);
             }
             NativeAction::DeleteCalc(expr) => {
