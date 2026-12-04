@@ -6,6 +6,7 @@
 //! * [`keyring`]: [`flux_api::SecretStore`] backed by the Secret Service (never plaintext).
 
 pub mod apps;
+pub mod clipboard;
 pub mod desktop;
 pub mod files;
 pub mod hotkey;
