@@ -1659,3 +1659,26 @@ fn quicklinks_are_tagged_on_the_root_so_they_stand_out() {
     assert_eq!(tag(&t, "Settings").as_deref(), Some("Command"));
     assert_eq!(tag(&t, "Hello").as_deref(), Some("Command"), "extension commands too");
 }
+
+#[test]
+fn the_launcher_size_is_chosen_in_settings_and_remembered() {
+    let mut t = T::new(60);
+    assert_eq!(t.core.launcher_size(), LauncherSize::Medium, "medium is the default");
+    t.select("Settings");
+    t.core.activate();
+    t.select("Launcher Size");
+    assert_eq!(t.core.item(t.core.selected()).unwrap().accessories[0].tag.as_ref().map(|g| g.text.as_str()), Some("Medium"));
+    t.core.activate();
+    assert_eq!(t.titles(), ["Compact", "Medium", "Large"]);
+    assert_eq!(t.core.item(t.core.selected()).unwrap().title, "Medium", "the current one is selected");
+    t.select("Large");
+    assert_eq!(t.core.activate(), [Effect::ResizeLauncher(1040, 700)], "the open window is resized at once");
+    assert_eq!(t.core.db.setting(SETTING_LAUNCHER_SIZE).as_deref(), Some("large"));
+    assert_eq!(t.core.item(t.core.selected()).unwrap().accessories[0].tag.as_ref().map(|g| g.text.as_str()), Some("Current"));
+    t.core.back();
+    assert_eq!(t.core.item(t.core.selected()).unwrap().accessories[0].tag.as_ref().map(|g| g.text.as_str()), Some("Large"), "Settings shows it");
+
+    let (rt, _rx) = RuntimeHandle::detached();
+    let again = Core::new(t.core.db.clone(), rt, Duration::from_secs(60));
+    assert_eq!(again.launcher_size(), LauncherSize::Large, "remembered after a restart");
+}

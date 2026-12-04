@@ -15,7 +15,6 @@ use super::{
     icons::{named_color, render_icon, render_image, render_tile},
     markdown_view, shell, theme,
     text_input::{TextInput, TextInputEvent},
-    window::WIDTH,
 };
 
 actions!(
@@ -29,7 +28,8 @@ const HEADER_H: f32 = 30.;
 const CALC_CARD_H: f32 = 112.;
 const GRID_GAP: f32 = 8.;
 /// Body width available to a grid (window minus its horizontal padding).
-const GRID_W: f32 = WIDTH - 32.;
+/// Horizontal space the grid does not get (the window's padding).
+const GRID_MARGIN: f32 = 32.;
 /// Width of the list while a detail panel is shown next to it.
 const SPLIT_LIST_W: f32 = 270.;
 
@@ -148,7 +148,7 @@ impl Launcher {
         };
 
         if let Some((cell_w, _, forced, _)) = cols_cell {
-            let cols = columns_for(GRID_W, cell_w, GRID_GAP, forced);
+            let cols = columns_for(f32::from(window.viewport_size().width) - GRID_MARGIN, cell_w, GRID_GAP, forced);
             self.core.update(cx, |c, _| c.set_grid_columns(cols));
         }
 
@@ -233,6 +233,7 @@ impl Launcher {
             match effect {
                 Effect::Hide => shell::hide_from_window(&self.core, window, cx),
                 Effect::Quit => shell::quit(cx),
+                Effect::ResizeLauncher(w, h) => window.resize(super::window::card_size(cx, (w, h))),
                 other => shell::apply_one(other, cx),
             }
         }

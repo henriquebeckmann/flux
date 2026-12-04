@@ -24,6 +24,9 @@ pub enum NativeAction {
     OpenApplications,
     /// Open Settings > Clipboard History Limit.
     OpenClipboardLimit,
+    /// Open Settings > Launcher Size.
+    OpenLauncherSize,
+    SetLauncherSize(crate::LauncherSize),
     /// Keep this many clipboard-history entries.
     SetClipboardLimit(usize),
     /// Forget how often and how recently everything was used.
@@ -589,7 +592,7 @@ fn emoji_group_title(group: emojis::Group) -> &'static str {
 }
 
 /// The Settings home: one row per section.
-pub fn settings_list(history_enabled: bool, clip_limit: usize) -> Native {
+pub fn settings_list(history_enabled: bool, clip_limit: usize, size: crate::LauncherSize) -> Native {
     let mut ids = Ids::new();
     let open = ids.action("Open", NativeAction::OpenApplications);
     let toggle = ids.action(if history_enabled { "Disable" } else { "Enable" }, NativeAction::SetHistoryEnabled(!history_enabled));
@@ -597,6 +600,7 @@ pub fn settings_list(history_enabled: bool, clip_limit: usize) -> Native {
     reset.style = ActionStyle::Destructive;
     reset.confirm = Some(Confirm { title: "Reset usage history?".into(), message: Some("The ranking of applications and commands starts from scratch. Hidden applications stay hidden.".into()) });
     let open_limit = ids.action("Choose", NativeAction::OpenClipboardLimit);
+    let open_size = ids.action("Choose", NativeAction::OpenLauncherSize);
     let items = vec![
         ListItem {
             key: "applications".into(),
@@ -625,6 +629,15 @@ pub fn settings_list(history_enabled: bool, clip_limit: usize) -> Native {
             ..Default::default()
         },
         ListItem {
+            key: "launcher-size".into(),
+            title: "Launcher Size".into(),
+            subtitle: Some("How big the launcher window is".into()),
+            icon: Some(icon("app", "green")),
+            accessories: vec![Accessory { tag: Some(Tag { text: size.label().into(), color: Some("gray".into()) }), ..Default::default() }],
+            actions: vec![ActionSection { title: None, actions: vec![open_size] }],
+            ..Default::default()
+        },
+        ListItem {
             key: "reset-history".into(),
             title: "Reset Usage History".into(),
             subtitle: Some("Forget how often and how recently things were used, and the recent searches".into()),
@@ -636,6 +649,35 @@ pub fn settings_list(history_enabled: bool, clip_limit: usize) -> Native {
     let node = ViewNode::List(ListView {
         title: Some("Settings".into()),
         search_bar_placeholder: Some("Search settings…".into()),
+        sections: vec![Section { key: "all".into(), items, ..Default::default() }],
+        ..Default::default()
+    });
+    Native { node, actions: ids.map }
+}
+
+/// Settings > Launcher Size: the sizes to choose from, `current` ticked.
+pub fn launcher_size_list(current: crate::LauncherSize) -> Native {
+    let mut ids = Ids::new();
+    let items = crate::LauncherSize::ALL
+        .into_iter()
+        .map(|size| {
+            let (w, h) = size.dimensions();
+            let choose = ids.action("Use This Size", NativeAction::SetLauncherSize(size));
+            ListItem {
+                key: format!("size:{}", size.as_str()),
+                title: size.label().into(),
+                subtitle: Some(format!("{w} \u{d7} {h}")),
+                icon: Some(if size == current { icon("check", "green") } else { icon("app", "gray") }),
+                accessories: if size == current { vec![Accessory { tag: Some(Tag { text: "Current".into(), color: Some("green".into()) }), ..Default::default() }] } else { vec![] },
+                actions: vec![ActionSection { title: None, actions: vec![choose] }],
+                ..Default::default()
+            }
+        })
+        .collect();
+    let node = ViewNode::List(ListView {
+        title: Some("Launcher Size".into()),
+        search_bar_placeholder: Some("Search\u{2026}".into()),
+        selected_key: Some(format!("size:{}", current.as_str())),
         sections: vec![Section { key: "all".into(), items, ..Default::default() }],
         ..Default::default()
     });

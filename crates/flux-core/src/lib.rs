@@ -10,6 +10,7 @@ mod db;
 mod extensions;
 mod form;
 mod gridnav;
+mod launcher_size;
 mod logs;
 mod manage;
 pub mod markdown;
@@ -39,6 +40,7 @@ use flux_api::*;
 use flux_runtime::{RuntimeConfig, RuntimeHandle};
 pub use form::{FormState, is_focusable, validate as validate_field};
 pub use gridnav::{GridLayout, GridRow, columns_for};
+pub use launcher_size::LauncherSize;
 pub use logs::{ExtLogs, LogLine, fmt_ts, log_path, tail_file};
 pub use manage::NativeAction;
 pub use navigator::{Closed, Entry, Navigator, Outcome, Screen};
@@ -62,6 +64,7 @@ const SETTING_HISTORY: &str = "usage_history";
 const SETTING_SHELL_DETAIL: &str = "shell_history_detail";
 const SETTING_CLIPBOARD_DETAIL: &str = "clipboard_history_detail";
 const SETTING_CLIPBOARD_LIMIT: &str = "clipboard_history_limit";
+const SETTING_LAUNCHER_SIZE: &str = "launcher_size";
 /// The calculator's result row at the top of the root search.
 pub const CALC_RESULT: &str = "calc:result";
 /// Prefix of the command ids of installed applications (`app:firefox.desktop`).
@@ -170,6 +173,8 @@ pub enum Effect {
     LoadClipboard,
     /// Delete files the clipboard history no longer needs (saved images).
     DeleteFiles(Vec<String>),
+    /// Give the open launcher window this size (width, height) in logical pixels.
+    ResizeLauncher(u32, u32),
 }
 
 /// What submitting a form built by the core does.
@@ -303,6 +308,7 @@ pub struct Core {
     clip_detail: bool,
     /// How many clipboard-history entries are kept.
     clip_limit: usize,
+    launcher_size: LauncherSize,
     /// The open native forms and what submitting each one does.
     native_forms: HashMap<u64, NativeForm>,
     quicklinks: Vec<Quicklink>,
@@ -391,6 +397,7 @@ impl Core {
             clip_view: None,
             clip_detail: true,
             clip_limit: db::CLIPBOARD_LIMIT,
+            launcher_size: LauncherSize::default(),
             native_forms: HashMap::new(),
             quicklinks: vec![],
             quicklinks_view: None,
@@ -404,8 +411,14 @@ impl Core {
         core.shell_detail = core.db.setting(SETTING_SHELL_DETAIL).as_deref() == Some("on");
         core.clip_detail = core.db.setting(SETTING_CLIPBOARD_DETAIL).as_deref() != Some("off");
         core.clip_limit = core.db.setting(SETTING_CLIPBOARD_LIMIT).and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(db::CLIPBOARD_LIMIT);
+        core.launcher_size = core.db.setting(SETTING_LAUNCHER_SIZE).and_then(|v| LauncherSize::parse(&v)).unwrap_or_default();
         core.refresh_root();
         core
+    }
+
+    /// The size the launcher window opens with.
+    pub fn launcher_size(&self) -> LauncherSize {
+        self.launcher_size
     }
 
     pub fn logs(&self) -> &Arc<ExtLogs> {
@@ -1065,7 +1078,7 @@ impl Core {
                 vec![]
             }
             BUILTIN_SETTINGS => {
-                let id = self.push_native("Settings", manage::settings_list(self.history_enabled, self.clip_limit));
+                let id = self.push_native("Settings", manage::settings_list(self.history_enabled, self.clip_limit, self.launcher_size));
                 self.settings_view = Some(id);
                 vec![]
             }
@@ -1674,7 +1687,7 @@ impl Core {
 
     fn refresh_settings(&mut self) {
         let Some(id) = self.settings_view else { return };
-        let fresh = manage::settings_list(self.history_enabled, self.clip_limit);
+        let fresh = manage::settings_list(self.history_enabled, self.clip_limit, self.launcher_size);
         self.replace_native(id, fresh);
     }
 
@@ -1843,6 +1856,17 @@ impl Core {
                 }
             }
             NativeAction::OpenApplications => self.open_applications(),
+            NativeAction::OpenLauncherSize => {
+                self.push_native("Launcher Size", manage::launcher_size_list(self.launcher_size));
+            }
+            NativeAction::SetLauncherSize(size) => {
+                self.launcher_size = size;
+                self.db.set_setting(SETTING_LAUNCHER_SIZE, size.as_str());
+                let (w, h) = size.dimensions();
+                self.pending.push(Effect::ResizeLauncher(w, h));
+                self.replace_native(view_id, manage::launcher_size_list(size));
+                self.refresh_settings();
+            }
             NativeAction::OpenClipboardLimit => {
                 let form = manage::clipboard_limit_form(&db::CLIPBOARD_LIMITS, db::CLIPBOARD_LIMIT, &db::CLIPBOARD_LIMIT_RANGE, self.clip_limit);
                 let id = self.push_native("Clipboard History Limit", form);

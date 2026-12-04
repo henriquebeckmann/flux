@@ -97,7 +97,7 @@ pub fn apply_one(effect: Effect, cx: &mut App) {
             cx.background_executor().spawn(async move { flux_platform::clipboard::remove_files(&paths) }).detach();
         }
         Effect::ExecShell { view, command } => exec_shell(view, command, cx),
-        Effect::Hide | Effect::Quit => {}
+        Effect::Hide | Effect::Quit | Effect::ResizeLauncher(..) => {}
     }
 }
 

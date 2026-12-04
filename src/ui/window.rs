@@ -7,23 +7,18 @@ use gpui::{
 
 use super::{launcher::Launcher, theme};
 
-pub const WIDTH: f32 = 680.0;
-pub const HEIGHT: f32 = 440.0;
-
-/// The launcher's height, limited to 90 % of the screen on very small outputs.
-fn height(cx: &App) -> f32 {
-    cx.primary_display().map(|d| f32::from(d.bounds().size.height) * 0.9).map_or(HEIGHT, |max| HEIGHT.min(max.max(240.)))
+/// The launcher's size, limited to 90 % of the screen on small outputs.
+pub fn card_size(cx: &App, (width, height): (u32, u32)) -> gpui::Size<gpui::Pixels> {
+    let max = cx.primary_display().map(|d| (f32::from(d.bounds().size.width) * 0.9, f32::from(d.bounds().size.height) * 0.9));
+    let fit = |wanted: u32, max: Option<f32>| max.map_or(wanted as f32, |m| (wanted as f32).min(m.max(240.)));
+    size(px(fit(width, max.map(|m| m.0))), px(fit(height, max.map(|m| m.1))))
 }
 
-fn card_size(cx: &App) -> gpui::Size<gpui::Pixels> {
-    size(px(WIDTH), px(height(cx)))
-}
-
-fn options(kind: WindowKind, cx: &App) -> WindowOptions {
+fn options(kind: WindowKind, dimensions: (u32, u32), cx: &App) -> WindowOptions {
     WindowOptions {
         titlebar: None,
         // For layer-shell the size applies; with no anchors the compositor centers the surface.
-        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, card_size(cx), cx))),
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, card_size(cx, dimensions), cx))),
         app_id: Some("dev.flux.Launcher".into()),
         window_background: WindowBackgroundAppearance::Transparent,
         focus: true,
@@ -46,7 +41,8 @@ pub fn open_launcher(cx: &mut App, core: Entity<Core>) -> anyhow::Result<WindowH
         keyboard_interactivity: KeyboardInteractivity::Exclusive,
         ..Default::default()
     });
-    let first = cx.open_window(options(layer, cx), {
+    let dimensions = core.read(cx).launcher_size().dimensions();
+    let first = cx.open_window(options(layer, dimensions, cx), {
         let core = core.clone();
         move |window, cx| cx.new(|cx| Launcher::new(core, window, cx))
     });
@@ -54,7 +50,7 @@ pub fn open_launcher(cx: &mut App, core: Entity<Core>) -> anyhow::Result<WindowH
         Ok(handle) => Ok(handle),
         Err(e) => {
             log::warn!("layer-shell unavailable ({e}); falling back to a pop-up window");
-            Ok(cx.open_window(options(WindowKind::PopUp, cx), move |window, cx| cx.new(|cx| Launcher::new(core, window, cx)))?)
+            Ok(cx.open_window(options(WindowKind::PopUp, dimensions, cx), move |window, cx| cx.new(|cx| Launcher::new(core, window, cx)))?)
         }
     }
 }
