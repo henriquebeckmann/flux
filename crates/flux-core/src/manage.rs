@@ -24,6 +24,9 @@ pub enum NativeAction {
     OpenApplications,
     /// Open Settings > Clipboard History Limit.
     OpenClipboardLimit,
+    /// Open Settings > Reset to Root.
+    OpenResetPolicy,
+    SetResetPolicy(crate::ResetPolicy),
     /// Open Settings > Launcher Size.
     OpenLauncherSize,
     SetLauncherSize(crate::LauncherSize),
@@ -592,7 +595,7 @@ fn emoji_group_title(group: emojis::Group) -> &'static str {
 }
 
 /// The Settings home: one row per section.
-pub fn settings_list(history_enabled: bool, clip_limit: usize, size: crate::LauncherSize) -> Native {
+pub fn settings_list(history_enabled: bool, clip_limit: usize, size: crate::LauncherSize, reset_after: std::time::Duration) -> Native {
     let mut ids = Ids::new();
     let open = ids.action("Open", NativeAction::OpenApplications);
     let toggle = ids.action(if history_enabled { "Disable" } else { "Enable" }, NativeAction::SetHistoryEnabled(!history_enabled));
@@ -601,6 +604,7 @@ pub fn settings_list(history_enabled: bool, clip_limit: usize, size: crate::Laun
     reset.confirm = Some(Confirm { title: "Reset usage history?".into(), message: Some("The ranking of applications and commands starts from scratch. Hidden applications stay hidden.".into()) });
     let open_limit = ids.action("Choose", NativeAction::OpenClipboardLimit);
     let open_size = ids.action("Choose", NativeAction::OpenLauncherSize);
+    let open_reset = ids.action("Choose", NativeAction::OpenResetPolicy);
     let items = vec![
         ListItem {
             key: "applications".into(),
@@ -638,6 +642,15 @@ pub fn settings_list(history_enabled: bool, clip_limit: usize, size: crate::Laun
             ..Default::default()
         },
         ListItem {
+            key: "reset-to-root".into(),
+            title: "Reset to Root".into(),
+            subtitle: Some("When the launcher forgets the screen and search you left and starts over".into()),
+            icon: Some(icon("refresh", "yellow")),
+            accessories: vec![Accessory { tag: Some(Tag { text: crate::reset_policy::label_of(reset_after), color: Some("gray".into()) }), ..Default::default() }],
+            actions: vec![ActionSection { title: None, actions: vec![open_reset] }],
+            ..Default::default()
+        },
+        ListItem {
             key: "reset-history".into(),
             title: "Reset Usage History".into(),
             subtitle: Some("Forget how often and how recently things were used, and the recent searches".into()),
@@ -649,6 +662,35 @@ pub fn settings_list(history_enabled: bool, clip_limit: usize, size: crate::Laun
     let node = ViewNode::List(ListView {
         title: Some("Settings".into()),
         search_bar_placeholder: Some("Search settings…".into()),
+        sections: vec![Section { key: "all".into(), items, ..Default::default() }],
+        ..Default::default()
+    });
+    Native { node, actions: ids.map }
+}
+
+/// Settings > Reset to Root: when to start over, the one matching `current` ticked (none if only `config.toml` sets it).
+pub fn reset_policy_list(current: std::time::Duration) -> Native {
+    let mut ids = Ids::new();
+    let now = crate::ResetPolicy::from_duration(current);
+    let items = crate::ResetPolicy::ALL
+        .into_iter()
+        .map(|policy| {
+            let choose = ids.action("Use This", NativeAction::SetResetPolicy(policy));
+            ListItem {
+                key: format!("reset:{}", policy.as_str()),
+                title: policy.label().into(),
+                subtitle: Some(policy.description().into()),
+                icon: Some(if Some(policy) == now { icon("check", "green") } else { icon("refresh", "gray") }),
+                accessories: if Some(policy) == now { vec![Accessory { tag: Some(Tag { text: "Current".into(), color: Some("green".into()) }), ..Default::default() }] } else { vec![] },
+                actions: vec![ActionSection { title: None, actions: vec![choose] }],
+                ..Default::default()
+            }
+        })
+        .collect();
+    let node = ViewNode::List(ListView {
+        title: Some("Reset to Root".into()),
+        search_bar_placeholder: Some("Search\u{2026}".into()),
+        selected_key: now.map(|p| format!("reset:{}", p.as_str())),
         sections: vec![Section { key: "all".into(), items, ..Default::default() }],
         ..Default::default()
     });

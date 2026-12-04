@@ -1682,3 +1682,44 @@ fn the_launcher_size_is_chosen_in_settings_and_remembered() {
     let again = Core::new(t.core.db.clone(), rt, Duration::from_secs(60));
     assert_eq!(again.launcher_size(), LauncherSize::Large, "remembered after a restart");
 }
+
+#[test]
+fn reset_to_root_is_chosen_in_settings_wins_over_the_config_and_is_remembered() {
+    let mut t = T::new(60);
+    let tag = |t: &T| t.core.item(t.core.selected()).unwrap().accessories[0].tag.as_ref().map(|g| g.text.clone());
+    t.select("Settings");
+    t.core.activate();
+    t.select("Reset to Root");
+    assert_eq!(tag(&t).as_deref(), Some("After 1 minute"), "the config's 60 s is shown as it is");
+    t.core.activate();
+    assert_eq!(t.titles(), ["Always", "After 10 seconds", "After 1 minute", "Never"]);
+    assert_eq!(t.core.item(t.core.selected()).unwrap().title, "After 1 minute", "the current one is selected");
+
+    t.select("Always");
+    t.core.activate();
+    assert_eq!(tag(&t).as_deref(), Some("Current"));
+    t.core.back();
+    t.core.back();
+    // an immediate return now starts at the root
+    t.select("Settings");
+    t.core.activate();
+    t.core.on_hide(Instant::now());
+    assert!(t.core.on_show(Instant::now()), "reset although it was hidden for no time");
+    assert!(t.core.navigator().is_root());
+
+    t.select("Settings");
+    t.core.activate();
+    t.select("Reset to Root");
+    assert_eq!(tag(&t).as_deref(), Some("Always"), "Settings shows it");
+    t.core.activate();
+    t.select("Never");
+    t.core.activate();
+    t.core.back();
+    t.core.on_hide(Instant::now());
+    assert!(!t.core.on_show(Instant::now() + Duration::from_secs(86_400)), "never starts over");
+
+    let (rt, _rx) = RuntimeHandle::detached();
+    let mut again = Core::new(t.core.db.clone(), rt, Duration::from_secs(60));
+    again.on_hide(Instant::now());
+    assert!(!again.on_show(Instant::now() + Duration::from_secs(3600)), "remembered after a restart, over the config's 60 s");
+}

@@ -18,6 +18,7 @@ mod navigator;
 mod panel;
 pub mod perms;
 pub mod quicklinks;
+mod reset_policy;
 mod search;
 pub mod shell;
 mod visible;
@@ -41,6 +42,7 @@ use flux_runtime::{RuntimeConfig, RuntimeHandle};
 pub use form::{FormState, is_focusable, validate as validate_field};
 pub use gridnav::{GridLayout, GridRow, columns_for};
 pub use launcher_size::LauncherSize;
+pub use reset_policy::ResetPolicy;
 pub use logs::{ExtLogs, LogLine, fmt_ts, log_path, tail_file};
 pub use manage::NativeAction;
 pub use navigator::{Closed, Entry, Navigator, Outcome, Screen};
@@ -65,6 +67,7 @@ const SETTING_SHELL_DETAIL: &str = "shell_history_detail";
 const SETTING_CLIPBOARD_DETAIL: &str = "clipboard_history_detail";
 const SETTING_CLIPBOARD_LIMIT: &str = "clipboard_history_limit";
 const SETTING_LAUNCHER_SIZE: &str = "launcher_size";
+const SETTING_RESET_POLICY: &str = "reset_to_root";
 /// The calculator's result row at the top of the root search.
 pub const CALC_RESULT: &str = "calc:result";
 /// Prefix of the command ids of installed applications (`app:firefox.desktop`).
@@ -411,6 +414,9 @@ impl Core {
         core.shell_detail = core.db.setting(SETTING_SHELL_DETAIL).as_deref() == Some("on");
         core.clip_detail = core.db.setting(SETTING_CLIPBOARD_DETAIL).as_deref() != Some("off");
         core.clip_limit = core.db.setting(SETTING_CLIPBOARD_LIMIT).and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(db::CLIPBOARD_LIMIT);
+        if let Some(p) = core.db.setting(SETTING_RESET_POLICY).and_then(|v| ResetPolicy::parse(&v)) {
+            core.reset_after = p.after();
+        }
         core.launcher_size = core.db.setting(SETTING_LAUNCHER_SIZE).and_then(|v| LauncherSize::parse(&v)).unwrap_or_default();
         core.refresh_root();
         core
@@ -1078,7 +1084,7 @@ impl Core {
                 vec![]
             }
             BUILTIN_SETTINGS => {
-                let id = self.push_native("Settings", manage::settings_list(self.history_enabled, self.clip_limit, self.launcher_size));
+                let id = self.push_native("Settings", manage::settings_list(self.history_enabled, self.clip_limit, self.launcher_size, self.reset_after));
                 self.settings_view = Some(id);
                 vec![]
             }
@@ -1687,7 +1693,7 @@ impl Core {
 
     fn refresh_settings(&mut self) {
         let Some(id) = self.settings_view else { return };
-        let fresh = manage::settings_list(self.history_enabled, self.clip_limit, self.launcher_size);
+        let fresh = manage::settings_list(self.history_enabled, self.clip_limit, self.launcher_size, self.reset_after);
         self.replace_native(id, fresh);
     }
 
@@ -1856,6 +1862,15 @@ impl Core {
                 }
             }
             NativeAction::OpenApplications => self.open_applications(),
+            NativeAction::OpenResetPolicy => {
+                self.push_native("Reset to Root", manage::reset_policy_list(self.reset_after));
+            }
+            NativeAction::SetResetPolicy(policy) => {
+                self.reset_after = policy.after();
+                self.db.set_setting(SETTING_RESET_POLICY, policy.as_str());
+                self.replace_native(view_id, manage::reset_policy_list(self.reset_after));
+                self.refresh_settings();
+            }
             NativeAction::OpenLauncherSize => {
                 self.push_native("Launcher Size", manage::launcher_size_list(self.launcher_size));
             }

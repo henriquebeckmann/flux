@@ -13,7 +13,8 @@ Only one daemon runs: a second `flux` just forwards its command through a unix s
 
 **Esc** goes back one layer: close the Action Panel → previous screen → clear the search → hide the window
 (the process stays alive). When shown again the launcher restores the screen and search you left, unless it was hidden
-for longer than `reset_after_secs`, in which case it opens at a clean root.
+for longer than `reset_after_secs`, in which case it opens at a clean root. Settings > Reset to Root (Always, After 10
+seconds, After 1 minute, Never) overrides that value and is remembered.
 
 ## Global shortcut
 Wayland compositors do not let applications grab keys, and not every compositor offers the same mechanism:
