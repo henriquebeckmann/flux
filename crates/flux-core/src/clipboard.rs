@@ -6,6 +6,8 @@
 pub enum ClipKind {
     Text,
     Link,
+    /// A single e-mail address.
+    Email,
     /// A colour written as `#RGB` or `#RRGGBB`.
     Color,
     Image,
@@ -17,6 +19,7 @@ impl ClipKind {
         match self {
             ClipKind::Text => "text",
             ClipKind::Link => "link",
+            ClipKind::Email => "email",
             ClipKind::Color => "color",
             ClipKind::Image => "image",
             ClipKind::Files => "files",
@@ -26,6 +29,7 @@ impl ClipKind {
     pub fn parse(s: &str) -> Self {
         match s {
             "link" => ClipKind::Link,
+            "email" => ClipKind::Email,
             "color" => ClipKind::Color,
             "image" => ClipKind::Image,
             "files" => ClipKind::Files,
@@ -38,6 +42,7 @@ impl ClipKind {
         match self {
             ClipKind::Text => "Text",
             ClipKind::Link => "Link",
+            ClipKind::Email => "Email",
             ClipKind::Color => "Color",
             ClipKind::Image => "Image",
             ClipKind::Files => "Files",
@@ -68,6 +73,7 @@ pub fn classify(kind: &str, content: &str) -> ClipKind {
         "image" => ClipKind::Image,
         "files" => ClipKind::Files,
         _ if color(content).is_some() => ClipKind::Color,
+        _ if is_email(content) => ClipKind::Email,
         _ if is_link(content) => ClipKind::Link,
         _ => ClipKind::Text,
     }
@@ -85,6 +91,16 @@ pub fn color(text: &str) -> Option<String> {
         3 => Some(format!("#{}", hex.chars().flat_map(|c| [c, c]).collect::<String>().to_uppercase())),
         _ => None,
     }
+}
+
+/// Text that is only an e-mail address (`name@host.tld`); `mailto:` links are links.
+pub fn is_email(text: &str) -> bool {
+    let t = text.trim();
+    let Some((local, domain)) = t.split_once('@') else { return false };
+    let local_ok = !local.is_empty() && local.chars().all(|c| c.is_ascii_alphanumeric() || "._%+-".contains(c));
+    let labels: Vec<&str> = domain.split('.').collect();
+    let domain_ok = labels.len() >= 2 && labels.iter().all(|l| !l.is_empty() && !l.starts_with('-') && !l.ends_with('-') && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')) && labels.last().is_some_and(|tld| tld.len() >= 2);
+    local_ok && domain_ok
 }
 
 /// Text that is only a web or mail link.
@@ -136,7 +152,7 @@ pub fn title(e: &ClipEntry) -> String {
             }
         }
         ClipKind::Color => color(&e.content).unwrap_or_else(|| e.content.trim().to_string()),
-        ClipKind::Text | ClipKind::Link => {
+        ClipKind::Text | ClipKind::Link | ClipKind::Email => {
             let line = e.content.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
             const MAX: usize = 200;
             if line.chars().count() > MAX { format!("{}\u{2026}", line.chars().take(MAX).collect::<String>()) } else { line.to_string() }
@@ -180,6 +196,11 @@ mod tests {
         assert_eq!(classify("text", "https://example.com/a?b=1"), ClipKind::Link);
         assert_eq!(classify("text", "see https://example.com"), ClipKind::Text, "a sentence is text");
         assert_eq!(classify("text", "https://"), ClipKind::Text);
+        assert_eq!(classify("text", " me.name+tag@sub.example.com "), ClipKind::Email);
+        assert_eq!(classify("text", "mailto:me@example.com"), ClipKind::Link, "a mailto: link is a link");
+        for not in ["me@example", "@example.com", "me@.com", "me@example.c", "me @example.com", "a@b@example.com", "me@exa_mple.com"] {
+            assert_eq!(classify("text", not), ClipKind::Text, "{not}");
+        }
         assert_eq!(classify("image", "/x.png"), ClipKind::Image);
         assert_eq!(classify("files", "file:///a"), ClipKind::Files);
         assert_eq!(color("#fa0").as_deref(), Some("#FFAA00"));

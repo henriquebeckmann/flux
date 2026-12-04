@@ -187,7 +187,13 @@ impl Db {
         self.with(|c| {
             let mut st = c.prepare("SELECT id, kind, content, hash, info, app, times, first_at, used_at FROM clipboard_history ORDER BY used_at DESC LIMIT ?1")?;
             st.query_map(params![limit as i64], |r| {
-                Ok(ClipEntry { id: r.get(0)?, kind: ClipKind::parse(&r.get::<_, String>(1)?), content: r.get(2)?, hash: r.get(3)?, info: r.get(4)?, app: r.get(5)?, times: r.get(6)?, first_at: r.get(7)?, used_at: r.get(8)? })
+                let (kind, content): (String, String) = (r.get(1)?, r.get(2)?);
+                // text saved before a kind existed (e-mail addresses) is told apart again now
+                let kind = match ClipKind::parse(&kind) {
+                    ClipKind::Text => crate::clipboard::classify("text", &content),
+                    other => other,
+                };
+                Ok(ClipEntry { id: r.get(0)?, kind, content, hash: r.get(3)?, info: r.get(4)?, app: r.get(5)?, times: r.get(6)?, first_at: r.get(7)?, used_at: r.get(8)? })
             })?
             .collect()
         })
@@ -483,6 +489,9 @@ mod tests {
         assert_eq!(all.iter().map(|e| e.content.as_str()).collect::<Vec<_>>(), ["a", "/c/b.png"]);
         assert_eq!((all[0].times, all[0].app.as_str()), (2, "firefox"), "an unknown app keeps the known one");
         assert!(all[0].first_at <= all[0].used_at && all[1].times == 1);
+        db.record_clip(ClipKind::Text, "me@example.com", "he", "", "", CLIPBOARD_LIMIT); // saved as text before e-mail existed
+        assert_eq!(db.clip_history(1)[0].kind, ClipKind::Email, "old text rows are classified again on read");
+        db.delete_clip(db.clip_history(1)[0].id);
         assert_eq!(db.delete_clip(all[1].id), ["/c/b.png"], "the image to delete comes back");
         assert_eq!(db.clip_history(10).len(), 1);
 

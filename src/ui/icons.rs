@@ -15,6 +15,7 @@ const HEAD: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24
 const ICONS: &[(&str, &str)] = &[
     ("app", r#"<rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="3"/>"#),
     ("archive", r#"<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>"#),
+    ("at", r#"<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>"#),
     ("bell", r#"<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>"#),
     ("book", r#"<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>"#),
     ("bookmark", r#"<path d="M7 3h10v18l-5-4-5 4z"/>"#),
@@ -128,6 +129,12 @@ pub fn render_tile(icon: &Icon, size: f32, cx: &mut gpui::App) -> AnyElement {
         IconKind::Text(t) => (Some(t.chars().take(2).collect::<String>()), t.clone()),
     };
     let tile = div().size(px(size)).flex_none().flex().items_center().justify_center().rounded(px(theme::RADIUS_ICON));
+    // A text icon with no text but a tint is a colour sample: the tile itself is filled with it.
+    if let (Some(g), Some(tint)) = (&glyph, &icon.tint) {
+        if g.is_empty() {
+            return tile.bg(named_color(tint)).border_1().border_color(theme::divider()).into_any_element();
+        }
+    }
     match glyph {
         Some(g) => tile.bg(theme::chip()).text_size(px(size * 0.6)).child(g).into_any_element(),
         None => {

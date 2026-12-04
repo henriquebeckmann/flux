@@ -206,7 +206,9 @@ fn clip_icon(e: &ClipEntry) -> Icon {
     match e.kind {
         ClipKind::Text => icon("file-text", "gray"),
         ClipKind::Link => icon("link", "blue"),
-        ClipKind::Color => Icon { kind: IconKind::Text("\u{25cf}".into()), tint: clipboard::color(&e.content) },
+        // no text + a tint: the row draws a tile filled with the colour
+        ClipKind::Color => Icon { kind: IconKind::Text(String::new()), tint: clipboard::color(&e.content) },
+        ClipKind::Email => icon("at", "orange"),
         ClipKind::Files => icon("file", "gray"),
         ClipKind::Image => Icon {
             kind: IconKind::Image(Image { source: ImageSource::Path(e.content.clone()), mask: ImageMask::RoundedRectangle, fallback: Some("image".into()) }),
@@ -228,8 +230,9 @@ pub fn clipboard_screen(entries: &[ClipEntry], query: &str, now_micros: i64, utc
         .take(CLIPBOARD_ROWS)
         .map(|(_, e)| {
             let copy = ids.action("Copy to Clipboard", NativeAction::CopyClip { kind: e.kind, content: e.content.clone() });
-            let open = (e.kind == ClipKind::Link).then(|| {
-                let mut a = ids.action("Open Link", NativeAction::OpenLink(e.content.trim().to_string()));
+            let open = matches!(e.kind, ClipKind::Link | ClipKind::Email).then(|| {
+                let (title, url) = if e.kind == ClipKind::Email { ("Send Email", format!("mailto:{}", e.content.trim())) } else { ("Open Link", e.content.trim().to_string()) };
+                let mut a = ids.action(title, NativeAction::OpenLink(url));
                 a.shortcut = Some(Shortcut::new("o").ctrl());
                 a
             });
@@ -272,7 +275,7 @@ fn clipboard_detail(e: &ClipEntry, utc_offset: i64) -> ItemDetail {
         ClipKind::Color => DetailBlock::Swatch { color: clipboard::color(&e.content).unwrap_or_else(|| e.content.clone()), label: Some(clipboard::title(e)) },
         ClipKind::Image => DetailBlock::Image(Image { source: ImageSource::Path(e.content.clone()), mask: ImageMask::None, fallback: Some("image".into()) }),
         ClipKind::Files => DetailBlock::Markdown(fence(&clipboard::paths(&e.content).join("\n"))),
-        ClipKind::Text | ClipKind::Link => {
+        ClipKind::Text | ClipKind::Link | ClipKind::Email => {
             let text: String = e.content.chars().take(CLIPBOARD_PREVIEW_CHARS).collect();
             DetailBlock::Markdown(fence(&text))
         }
@@ -932,13 +935,13 @@ mod tests {
 
     #[test]
     fn clipboard_screen_lists_entries_with_their_icons_and_actions() {
-        let entries = [clip(1, ClipKind::Text, "hello", ""), clip(2, ClipKind::Link, "https://a.org", ""), clip(3, ClipKind::Color, "#ff6363", ""), clip(4, ClipKind::Image, "/c/1.png", "4\u{d7}4")];
+        let entries = [clip(1, ClipKind::Text, "hello", ""), clip(2, ClipKind::Link, "https://a.org", ""), clip(3, ClipKind::Color, "#ff6363", ""), clip(4, ClipKind::Image, "/c/1.png", "4\u{d7}4"), clip(5, ClipKind::Email, "me@a.org", "")];
         let n = clipboard_screen(&entries, "", 1_000_000_000 + 300_000_000, 0, false);
         let ViewNode::List(l) = &n.node else { panic!() };
         assert!(!l.filtering && !l.is_showing_detail);
         assert_eq!(l.sections[0].title.as_deref(), Some("Most recent"));
         let items = &l.sections[0].items;
-        assert_eq!(items.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["hello", "https://a.org", "#FF6363", "Image (4\u{d7}4)"]);
+        assert_eq!(items.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["hello", "https://a.org", "#FF6363", "Image (4\u{d7}4)", "me@a.org"]);
         assert_eq!(items[0].accessories[0].text.as_deref(), Some("3 min ago"), "how long ago while there is no detail");
         assert_eq!(items[2].icon.as_ref().unwrap().tint.as_deref(), Some("#FF6363"), "a colour is its own icon");
         assert!(matches!(items[3].icon.as_ref().unwrap().kind, IconKind::Image(_)), "an image is its own thumbnail");
@@ -953,8 +956,13 @@ mod tests {
         assert_eq!(link.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(), ["Copy to Clipboard", "Open Link", "Delete Entry", "Clear History"], "only links can be opened");
         assert_eq!(link[1].shortcut.as_ref().map(|s| s.pretty()).as_deref(), Some("Ctrl+O"));
         assert_eq!(n.actions[&link[1].id], NativeAction::OpenLink("https://a.org".into()));
+        assert!(matches!(&items[2].icon.as_ref().unwrap().kind, IconKind::Text(t) if t.is_empty()), "a colour is a swatch: no glyph, just the tint");
+        let mail: Vec<_> = items[4].actions.iter().flat_map(|s| s.actions.iter()).collect();
+        assert_eq!((mail[1].title.as_str(), mail[1].shortcut.as_ref().map(|s| s.pretty()).as_deref()), ("Send Email", Some("Ctrl+O")));
+        assert_eq!(n.actions[&mail[1].id], NativeAction::OpenLink("mailto:me@a.org".into()));
+        assert_eq!(items[4].icon, Some(icon("at", "orange")));
 
-        let ViewNode::List(l) = &clipboard_screen(&entries, "a.org", 0, 0, false).node else { panic!() };
+        let ViewNode::List(l) = &clipboard_screen(&entries, "https", 0, 0, false).node else { panic!() };
         assert_eq!(l.sections[0].items.iter().map(|i| i.key.as_str()).collect::<Vec<_>>(), ["clip:2"]);
     }
 

@@ -9,7 +9,7 @@ use crate::{ActionSection, Shortcut};
 
 /// Names of the icons shipped with the launcher (drawn as SVG). Any other icon string is text/emoji.
 pub const BUILTIN_ICONS: &[&str] = &[
-    "app", "archive", "bell", "book", "bookmark", "calculator", "calendar", "check", "chevron-right", "clipboard",
+    "app", "archive", "at", "bell", "book", "bookmark", "calculator", "calendar", "check", "chevron-right", "clipboard",
     "clock", "code", "copy", "cpu", "download", "external-link", "file", "file-text", "film", "folder", "folder-open",
     "gear", "git-branch", "globe", "hard-drive", "history", "image", "info", "key", "link", "list", "lock", "music",
     "package", "plus", "refresh", "search", "star", "tag", "terminal", "trash", "user", "warning", "x",
