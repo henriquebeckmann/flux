@@ -343,12 +343,8 @@ pub fn launch(app: &AppEntry, action: Option<usize>) -> Result<(), String> {
     spawn_detached(cmd).map_err(|e| format!("cannot start {}: {e}", app.name))
 }
 
-/// Runs `cmd` in its own session with no stdio, from `$HOME`, and reaps it in the background.
-pub(crate) fn spawn_detached(mut cmd: Command) -> std::io::Result<()> {
-    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    if let Some(home) = std::env::var_os("HOME") {
-        cmd.current_dir(home);
-    }
+/// Makes the child a session leader, so it outlives the launcher and can be signalled as a group.
+pub(crate) fn detach_session(cmd: &mut Command) {
     // SAFETY: `setsid` is async-signal-safe and touches no memory of this process.
     unsafe {
         cmd.pre_exec(|| {
@@ -358,6 +354,15 @@ pub(crate) fn spawn_detached(mut cmd: Command) -> std::io::Result<()> {
             Ok(())
         });
     }
+}
+
+/// Runs `cmd` in its own session with no stdio, from `$HOME`, and reaps it in the background.
+pub(crate) fn spawn_detached(mut cmd: Command) -> std::io::Result<()> {
+    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    if let Some(home) = std::env::var_os("HOME") {
+        cmd.current_dir(home);
+    }
+    detach_session(&mut cmd);
     let mut child = cmd.spawn()?;
     // Reap the child in the background so it does not stay a zombie while the launcher lives.
     std::thread::spawn(move || {

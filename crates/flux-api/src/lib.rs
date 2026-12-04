@@ -37,6 +37,19 @@ pub struct AppEntry {
     pub keywords: Vec<String>,
 }
 
+/// What a shell command printed and how it ended.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShellOutput {
+    /// Standard output followed by standard error, without the final newline.
+    pub text: String,
+    /// The exit code; `None` when the command was killed (timeout, signal) or never started.
+    pub code: Option<i32>,
+    /// The command ran past the time limit and was stopped.
+    pub timed_out: bool,
+    /// The output was longer than what is kept and was cut.
+    pub truncated: bool,
+}
+
 /// A `[Desktop Action …]` of an application, such as "New Private Window".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppAction {
