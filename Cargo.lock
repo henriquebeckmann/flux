@@ -1787,6 +1787,7 @@ dependencies = [
  "async-channel",
  "flux-api",
  "futures-util",
+ "image",
  "log",
  "oo7 0.7.0",
  "reqwest",

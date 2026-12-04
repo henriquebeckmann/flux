@@ -47,6 +47,9 @@ pub fn cached(url: &str, dir: &Path) -> Option<PathBuf> {
 
 /// Downloads `url` (or returns the cached copy). Blocks; run it on a background thread.
 pub fn fetch_blocking(url: &str, dir: &Path) -> Result<PathBuf, String> {
+    if url.starts_with(crate::favicon::SCHEME) {
+        return crate::favicon::fetch_blocking(url, dir);
+    }
     if let Some(p) = cached(url, dir) {
         return Ok(p);
     }

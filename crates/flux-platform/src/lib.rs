@@ -12,6 +12,7 @@ pub mod clipboard;
 pub mod desktop;
 pub mod files;
 pub mod hotkey;
+pub mod favicon;
 pub mod images;
 pub mod ipc;
 pub mod keyring;

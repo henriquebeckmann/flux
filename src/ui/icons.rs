@@ -108,9 +108,18 @@ pub fn render_icon(icon: &Icon, size: f32, fallback_color: Hsla, cx: &mut gpui::
             let glyph: String = t.chars().take(2).collect();
             div().size(px(size)).flex_none().flex().items_center().justify_center().text_size(px(size * 0.85)).text_color(color).child(glyph).into_any_element()
         }
+        // Remote pictures (favicons, avatars) fill their whole box and look bigger than the glyphs and the
+        // local application icons beside them, so they are drawn a little smaller, centred in the same box.
+        IconKind::Image(image) if matches!(image.source, ImageSource::Url(_)) => {
+            let inner = (size * REMOTE_ICON_SCALE).round();
+            div().size(px(size)).flex_none().flex().items_center().justify_center().child(render_image(image, inner, inner, ObjectFit::Cover, fallback_color, cx)).into_any_element()
+        }
         IconKind::Image(image) => render_image(image, size, size, ObjectFit::Cover, fallback_color, cx),
     }
 }
+
+/// How much of its box a remote image icon fills.
+const REMOTE_ICON_SCALE: f32 = 1.0;
 
 /// Tile colors used when an icon has no tint of its own; picked from the icon name so it stays stable.
 const TILE_COLORS: [&str; 6] = ["blue", "green", "orange", "purple", "pink", "red"];

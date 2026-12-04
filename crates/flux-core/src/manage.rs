@@ -334,7 +334,7 @@ pub fn quicklinks_screen(links: &[Quicklink]) -> Native {
                 key: format!("ql:{}", l.id),
                 title: l.name.clone(),
                 subtitle: Some(l.url.clone()),
-                icon: Some(if l.kind == Kind::Search { icon("search", "purple") } else { icon("link", "blue") }),
+                icon: Some(crate::quicklinks::icon(l)),
                 accessories: [
                     (l.kind == Kind::Search).then(|| Accessory { tag: Some(Tag { text: "Search".into(), color: Some("purple".into()) }), ..Default::default() }),
                     (!l.keyword.is_empty()).then(|| Accessory { tag: Some(Tag { text: l.keyword.clone(), color: None }), ..Default::default() }),

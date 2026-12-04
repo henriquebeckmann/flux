@@ -653,14 +653,7 @@ impl Core {
         let vi = *model.vis.items.get(index)?;
         match self.screen() {
             Screen::Root => self.root_results.get(vi.item).map(|c| {
-                // quicklinks also tint the icon
                 let quicklink = quicklinks::id_of(&c.id).and_then(|id| self.quicklinks.iter().find(|l| l.id == id));
-                let tint = |i: Icon| match quicklink {
-                    Some(l) if l.kind == quicklinks::Kind::Search => Icon { tint: Some("purple".into()), ..i },
-                    Some(_) => Icon { tint: Some("blue".into()), ..i },
-                    None if c.id == BUILTIN_SHELL || c.id == BUILTIN_SHELL_EXEC => Icon { tint: Some(manage::SHELL_TILE.into()), ..i },
-                    None => i,
-                };
                 // what a row is, as a plain word; applications and the calculator need none
                 let kind = match quicklink {
                     Some(l) if l.kind == quicklinks::Kind::Search => Some("Search"),
@@ -673,7 +666,10 @@ impl Core {
                     key: c.id.clone(),
                     title: c.title.clone(),
                     subtitle: c.subtitle.clone(),
-                    icon: c.icon.as_deref().map(command_icon).map(tint),
+                    icon: match quicklink {
+                        Some(l) => Some(quicklinks::icon(l)),
+                        None => c.icon.as_deref().map(command_icon).map(|i| if c.id == BUILTIN_SHELL || c.id == BUILTIN_SHELL_EXEC { Icon { tint: Some(manage::SHELL_TILE.into()), ..i } } else { i }),
+                    },
                     accessories,
                     card: c.id == CALC_RESULT,
                 }

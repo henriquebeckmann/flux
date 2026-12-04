@@ -52,6 +52,37 @@ impl Quicklink {
     }
 }
 
+/// The site the link points to as `scheme://host[:port]` (`None` for `mailto:` or anything that is not a plain host name).
+fn origin(url: &str) -> Option<String> {
+    let (scheme, rest) = url.split_once("://")?;
+    let scheme = scheme.to_ascii_lowercase();
+    let authority = rest.split(['/', '?', '#']).next()?;
+    let authority = authority.rsplit('@').next()?;
+    let (host, port) = match authority.split_once(':') {
+        Some((h, p)) => (h, Some(p)),
+        None => (authority, None),
+    };
+    let host_ok = !host.is_empty() && host.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.');
+    let port_ok = port.is_none_or(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+    (matches!(scheme.as_str(), "http" | "https") && host_ok && port_ok).then(|| format!("{scheme}://{}", authority.to_ascii_lowercase()))
+}
+
+/// The image-cache key of the site's favicon, which the platform layer fetches from the site itself (the page's
+/// `<link rel="icon">`, else `/favicon.ico`). Only the site is involved: no third party, no path, nothing typed.
+pub fn favicon_url(url: &str) -> Option<String> {
+    Some(format!("favicon:{}", origin(url)?))
+}
+
+/// The icon of a quicklink: its site's favicon, or a link/search symbol while that loads or when there is none.
+pub fn icon(link: &Quicklink) -> flux_api::Icon {
+    use flux_api::{Icon, IconKind, Image, ImageMask, ImageSource};
+    let fallback = if link.kind == Kind::Search { "search" } else { "link" };
+    match favicon_url(&link.url) {
+        Some(url) => Icon { kind: IconKind::Image(Image { source: ImageSource::Url(url), mask: ImageMask::RoundedRectangle, fallback: Some(fallback.into()) }), tint: None },
+        None => Icon { kind: IconKind::Named(fallback.into()), tint: None },
+    }
+}
+
 pub fn id_of(command_id: &str) -> Option<i64> {
     command_id.strip_prefix(ID_PREFIX)?.parse().ok()
 }
@@ -241,6 +272,18 @@ mod tests {
         assert!(validate("A", "https://a.b", "", Kind::Search, None, &others).unwrap_err().contains("{query}"));
         assert!(validate("S", "https://a.b/?q={query}", "", Kind::Search, None, &others).is_ok());
         assert!(validate("A", "https://a.b", "GH", Kind::Link, Some(1), &others).is_ok(), "a quicklink keeps its own keyword");
+    }
+
+    #[test]
+    fn the_favicon_comes_from_the_site_alone() {
+        let f = |u: &str| favicon_url(u);
+        assert_eq!(f("https://www.google.com/search?q={query}").as_deref(), Some("favicon:https://www.google.com"));
+        assert_eq!(f("HTTP://User:pw@Git.Example.org:8443/x#y").as_deref(), Some("favicon:http://git.example.org:8443"));
+        assert_eq!(f("http://localhost:3000/x").as_deref(), Some("favicon:http://localhost:3000"));
+        assert_eq!(f("https://10.1.2.3").as_deref(), Some("favicon:https://10.1.2.3"));
+        for none in ["mailto:me@x.dev", "https://{query}.dev", "https://a b.dev", "https://x.dev:{p}", "ftp://x.dev", "https://"] {
+            assert_eq!(f(none), None, "{none}");
+        }
     }
 
     #[test]
