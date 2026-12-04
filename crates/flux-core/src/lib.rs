@@ -16,6 +16,7 @@ pub mod markdown;
 mod navigator;
 mod panel;
 pub mod perms;
+pub mod quicklinks;
 mod search;
 pub mod shell;
 mod visible;
@@ -42,6 +43,7 @@ pub use logs::{ExtLogs, LogLine, fmt_ts, log_path, tail_file};
 pub use manage::NativeAction;
 pub use navigator::{Closed, Entry, Navigator, Outcome, Screen};
 pub use panel::{ActionPanelModel, PanelEntry, PanelRow, PanelTarget};
+pub use quicklinks::Quicklink;
 pub use search::{fuzzy_score, search};
 pub use visible::{DisplayRow, VItem, VSection, Visible};
 
@@ -54,6 +56,8 @@ const BUILTIN_EMOJIS: &str = "builtin:emojis";
 const BUILTIN_SHELL: &str = "builtin:shell";
 const BUILTIN_SHELL_EXEC: &str = "builtin:shell-exec";
 const BUILTIN_CLIPBOARD: &str = "builtin:clipboard";
+const BUILTIN_QUICKLINKS: &str = "builtin:quicklinks";
+const BUILTIN_QUICKLINK_CREATE: &str = "builtin:quicklink-create";
 const SETTING_HISTORY: &str = "usage_history";
 const SETTING_SHELL_DETAIL: &str = "shell_history_detail";
 const SETTING_CLIPBOARD_DETAIL: &str = "clipboard_history_detail";
@@ -75,6 +79,10 @@ fn app_command(app: &AppEntry) -> CommandInfo {
         mode: CommandMode::NoView,
         extension: None,
     }
+}
+
+fn quicklink_command(link: &Quicklink) -> CommandInfo {
+    CommandInfo { id: link.command_id(), title: link.name.clone(), subtitle: Some(link.url.clone()), icon: Some("link".into()), mode: CommandMode::NoView, extension: None }
 }
 
 /// A command's icon: an absolute path is an image file, anything else a builtin name or text.
@@ -114,11 +122,17 @@ fn builtins() -> Vec<CommandInfo> {
     shell_exec.mode = CommandMode::View;
     let mut clipboard = mk(BUILTIN_CLIPBOARD, "Clipboard History", "Find something you copied and copy it again", "clipboard");
     clipboard.mode = CommandMode::View;
+    let mut quicklinks = mk(BUILTIN_QUICKLINKS, "Search Quicklinks", "Find, edit and delete your saved links", "link");
+    quicklinks.mode = CommandMode::View;
+    let mut quicklink_create = mk(BUILTIN_QUICKLINK_CREATE, "Create Quicklink", "Save a link and open it from the launcher by name or keyword", "link");
+    quicklink_create.mode = CommandMode::View;
     vec![
         ext,
         settings,
         calc,
         clipboard,
+        quicklinks,
+        quicklink_create,
         emojis,
         shell,
         shell_exec,
@@ -156,6 +170,14 @@ pub enum Effect {
     LoadClipboard,
     /// Delete files the clipboard history no longer needs (saved images).
     DeleteFiles(Vec<String>),
+}
+
+/// What submitting a form built by the core does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NativeForm {
+    ClipboardLimit,
+    /// Create a quicklink (`None`) or change that one.
+    Quicklink(Option<i64>),
 }
 
 /// One visible list item, ready to draw.
@@ -281,7 +303,11 @@ pub struct Core {
     clip_detail: bool,
     /// How many clipboard-history entries are kept.
     clip_limit: usize,
-    limit_view: Option<u64>,
+    /// The open native forms and what submitting each one does.
+    native_forms: HashMap<u64, NativeForm>,
+    quicklinks: Vec<Quicklink>,
+    /// The open Quicklinks screen.
+    quicklinks_view: Option<u64>,
     /// Seconds the local time zone is ahead of UTC, for the times of the clipboard history.
     utc_offset: i64,
     /// The open Execute Shell Command screen (the one where the command is typed).
@@ -365,12 +391,15 @@ impl Core {
             clip_view: None,
             clip_detail: true,
             clip_limit: db::CLIPBOARD_LIMIT,
-            limit_view: None,
+            native_forms: HashMap::new(),
+            quicklinks: vec![],
+            quicklinks_view: None,
             utc_offset: 0,
             exec_view: None,
             singles: None,
         };
         core.hidden_apps = core.db.hidden_apps();
+        core.quicklinks = core.db.quicklinks();
         core.history_enabled = core.db.setting(SETTING_HISTORY).as_deref() != Some("off");
         core.shell_detail = core.db.setting(SETTING_SHELL_DETAIL).as_deref() == Some("on");
         core.clip_detail = core.db.setting(SETTING_CLIPBOARD_DETAIL).as_deref() != Some("off");
@@ -392,6 +421,7 @@ impl Core {
     pub fn commands(&self) -> Vec<CommandInfo> {
         let mut all = self.extension_commands.clone();
         all.extend(self.apps.iter().filter(|a| !self.hidden_apps.contains(&a.id)).map(app_command));
+        all.extend(self.quicklinks.iter().map(quicklink_command));
         all.extend(builtins());
         all
     }
@@ -407,7 +437,9 @@ impl Core {
     pub fn search(&self, query: &str) -> Vec<CommandInfo> {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
         let history = if self.history_enabled { self.db.history() } else { vec![] };
-        search::search(&self.commands(), query, &history, now)
+        let ids: Vec<String> = self.quicklinks.iter().map(Quicklink::command_id).collect();
+        let aliases: HashMap<&str, &str> = self.quicklinks.iter().zip(&ids).filter(|(l, _)| !l.keyword.is_empty()).map(|(l, id)| (id.as_str(), l.keyword.as_str())).collect();
+        search::search(&self.commands(), query, &history, &aliases, now)
     }
 
     fn app(&self, command_id: &str) -> Option<&AppEntry> {
@@ -429,6 +461,30 @@ impl Core {
     fn refresh_root(&mut self) {
         let q = if self.nav.is_root() { self.nav.top().query.clone() } else { String::new() };
         self.root_results = self.search(&q);
+        let typed = q.trim();
+        let mut at_top = None;
+        if let Some((link, rest)) = quicklinks::split_query(&q, &self.quicklinks).filter(|(l, rest)| l.takes_query() && !rest.is_empty()) {
+            // "gh rust": the keyword plus what goes into the link's {query}
+            let ctx = quicklinks::Context { query: rest, ..Default::default() };
+            let id = link.command_id();
+            self.root_results.retain(|c| c.id != id);
+            self.root_results.insert(0, CommandInfo { title: format!("{}: {rest}", link.name), subtitle: Some(quicklinks::expand(&link.url, &ctx)), ..quicklink_command(link) });
+            at_top = Some(link.id);
+        }
+        if !typed.is_empty() {
+            // Search quicklinks are offered for anything typed, after the matches
+            for link in self.quicklinks.iter().filter(|l| l.kind == quicklinks::Kind::Search && Some(l.id) != at_top) {
+                let ctx = quicklinks::Context { query: typed, ..Default::default() };
+                let id = link.command_id();
+                self.root_results.retain(|c| c.id != id);
+                self.root_results.push(CommandInfo {
+                    title: format!("Search {} for \"{typed}\"", link.name),
+                    subtitle: Some(quicklinks::expand(&link.url, &ctx)),
+                    icon: Some("search".into()),
+                    ..quicklink_command(link)
+                });
+            }
+        }
         self.calc_row = calc::evaluate_for_display(&q).map(|result| (q.trim().to_string(), result));
         if let Some((expr, result)) = &self.calc_row {
             let row = CommandInfo {
@@ -596,13 +652,31 @@ impl Core {
         let model = self.model();
         let vi = *model.vis.items.get(index)?;
         match self.screen() {
-            Screen::Root => self.root_results.get(vi.item).map(|c| ItemData {
-                key: c.id.clone(),
-                title: c.title.clone(),
-                subtitle: c.subtitle.clone(),
-                icon: c.icon.as_deref().map(command_icon).map(|i| if c.id == BUILTIN_SHELL || c.id == BUILTIN_SHELL_EXEC { Icon { tint: Some(manage::SHELL_TILE.into()), ..i } } else { i }),
-                accessories: vec![],
-                card: c.id == CALC_RESULT,
+            Screen::Root => self.root_results.get(vi.item).map(|c| {
+                // quicklinks also tint the icon
+                let quicklink = quicklinks::id_of(&c.id).and_then(|id| self.quicklinks.iter().find(|l| l.id == id));
+                let tint = |i: Icon| match quicklink {
+                    Some(l) if l.kind == quicklinks::Kind::Search => Icon { tint: Some("purple".into()), ..i },
+                    Some(_) => Icon { tint: Some("blue".into()), ..i },
+                    None if c.id == BUILTIN_SHELL || c.id == BUILTIN_SHELL_EXEC => Icon { tint: Some(manage::SHELL_TILE.into()), ..i },
+                    None => i,
+                };
+                // what a row is, as a plain word; applications and the calculator need none
+                let kind = match quicklink {
+                    Some(l) if l.kind == quicklinks::Kind::Search => Some("Search"),
+                    Some(_) => Some("Quicklink"),
+                    None if c.id == CALC_RESULT || c.id.starts_with(APP_PREFIX) => None,
+                    None => Some("Command"),
+                };
+                let accessories = kind.map(|text| vec![Accessory { text: Some(text.into()), ..Default::default() }]).unwrap_or_default();
+                ItemData {
+                    key: c.id.clone(),
+                    title: c.title.clone(),
+                    subtitle: c.subtitle.clone(),
+                    icon: c.icon.as_deref().map(command_icon).map(tint),
+                    accessories,
+                    card: c.id == CALC_RESULT,
+                }
             }),
             Screen::View { node: ViewNode::List(v), .. } => {
                 let it = v.sections.get(vi.section)?.items.get(vi.item)?;
@@ -915,9 +989,10 @@ impl Core {
                 if self.clip_view == Some(view_id) {
                     self.clip_view = None;
                 }
-                if self.limit_view == Some(view_id) {
-                    self.limit_view = None;
+                if self.quicklinks_view == Some(view_id) {
+                    self.quicklinks_view = None;
                 }
+                self.native_forms.remove(&view_id);
                 self.runtime.send(RuntimeRequest::ViewClosed { view_id });
             }
             Closed::Command(command_id) => self.runtime.send(RuntimeRequest::CancelCommand { command_id }),
@@ -936,6 +1011,18 @@ impl Core {
         };
         self.record_use(id);
         self.panel = None;
+        if let Some(link) = quicklinks::id_of(id).and_then(|i| self.quicklinks.iter().find(|l| l.id == i)).cloned() {
+            let typed = if self.nav.is_root() {
+                let query = self.query();
+                let after_keyword = quicklinks::split_query(query, &self.quicklinks).filter(|(l, _)| l.id == link.id).map(|(_, rest)| rest.to_string());
+                // a Search quicklink takes the whole search when it was not addressed by name or keyword
+                after_keyword.or_else(|| (link.kind == quicklinks::Kind::Search).then(|| query.trim().to_string()))
+            } else {
+                None
+            };
+            let effects = self.open_quicklink(&link, &typed.unwrap_or_default());
+            return self.finish(effects);
+        }
         if let Some(app) = self.app(id).cloned() {
             return self.finish(vec![Effect::LaunchApp { app: Box::new(app), action: None }, Effect::Hide]);
         }
@@ -963,6 +1050,14 @@ impl Core {
                 let id = self.push_native("Clipboard History", n);
                 self.clip_view = Some(id);
                 vec![Effect::LoadClipboard]
+            }
+            BUILTIN_QUICKLINKS => {
+                self.open_quicklinks();
+                vec![]
+            }
+            BUILTIN_QUICKLINK_CREATE => {
+                self.open_quicklink_form(None);
+                vec![]
             }
             BUILTIN_SHELL_EXEC => {
                 let id = self.push_native("Execute Shell Command", manage::shell_exec_screen(""));
@@ -1258,10 +1353,18 @@ impl Core {
         let view_id = *view_id;
         if st.validate_all(v).is_empty() {
             let values = st.submit_values(v);
-            if self.limit_view == Some(view_id) {
-                self.submit_clipboard_limit(&values);
-                self.dirty();
-                return vec![];
+            match self.native_forms.get(&view_id).copied() {
+                Some(NativeForm::ClipboardLimit) => {
+                    self.submit_clipboard_limit(&values);
+                    self.dirty();
+                    return vec![];
+                }
+                Some(NativeForm::Quicklink(id)) => {
+                    self.submit_quicklink(id, &values);
+                    self.dirty();
+                    return vec![];
+                }
+                None => {}
             }
             self.runtime.send(RuntimeRequest::FormSubmit { view_id, values });
         } else {
@@ -1668,6 +1771,57 @@ impl Core {
         if gone.is_empty() { vec![] } else { vec![Effect::DeleteFiles(gone)] }
     }
 
+    fn open_quicklinks(&mut self) {
+        let id = self.push_native("Quicklinks", manage::quicklinks_screen(&self.quicklinks));
+        self.quicklinks_view = Some(id);
+    }
+
+    fn open_quicklink_form(&mut self, link: Option<&Quicklink>) {
+        let title = if link.is_some() { "Edit Quicklink" } else { "Create Quicklink" };
+        let id = self.push_native(title, manage::quicklink_form(link));
+        self.native_forms.insert(id, NativeForm::Quicklink(link.map(|l| l.id)));
+    }
+
+    /// The quicklinks changed: read them again and patch the open screen and the root search.
+    fn reload_quicklinks(&mut self) {
+        self.quicklinks = self.db.quicklinks();
+        if let Some(id) = self.quicklinks_view {
+            self.replace_native(id, manage::quicklinks_screen(&self.quicklinks));
+        }
+        self.refresh_root();
+    }
+
+    /// The Create/Edit Quicklink form was submitted: save it and go back, or say what is wrong.
+    fn submit_quicklink(&mut self, id: Option<i64>, values: &[(String, FieldValue)]) {
+        let text = |key: &str| values.iter().find(|(k, _)| k == key).and_then(|(_, v)| v.as_text()).unwrap_or("").to_string();
+        let kind = quicklinks::Kind::parse(&text("kind"));
+        match quicklinks::validate(&text("name"), &text("url"), &text("keyword"), kind, id, &self.quicklinks) {
+            Ok(link) => {
+                self.db.save_quicklink(id, &link);
+                self.reload_quicklinks();
+                self.back();
+            }
+            Err(message) => self.error = Some(message),
+        }
+    }
+
+    /// Opens a quicklink in the browser with `typed` (what followed its keyword) in its `{query}`.
+    fn open_quicklink(&mut self, link: &Quicklink, typed: &str) -> Vec<Effect> {
+        self.panel = None;
+        let clipboard = if link.needs_clipboard() && self.history_enabled {
+            self.db.clip_history(20).into_iter().find(|e| e.kind.is_text()).map(|e| e.content).unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let date = shell::local_time(now_secs(), self.utc_offset);
+        let url = quicklinks::expand(&link.url, &quicklinks::Context { query: typed, clipboard: &clipboard, date: &date[..10.min(date.len())] });
+        let mut effects = self.open_url(&url);
+        if !effects.is_empty() {
+            effects.push(Effect::Hide);
+        }
+        effects
+    }
+
     /// Rebuild the Execute Shell Command screen for what is typed so far.
     fn refresh_exec_view(&mut self) {
         let Some(id) = self.exec_view else { return };
@@ -1695,7 +1849,8 @@ impl Core {
             NativeAction::OpenApplications => self.open_applications(),
             NativeAction::OpenClipboardLimit => {
                 let form = manage::clipboard_limit_form(&db::CLIPBOARD_LIMITS, db::CLIPBOARD_LIMIT, &db::CLIPBOARD_LIMIT_RANGE, self.clip_limit);
-                self.limit_view = Some(self.push_native("Clipboard History Limit", form));
+                let id = self.push_native("Clipboard History Limit", form);
+                self.native_forms.insert(id, NativeForm::ClipboardLimit);
             }
             NativeAction::SetClipboardLimit(n) => {
                 self.apply_clip_limit(n);
@@ -1746,6 +1901,30 @@ impl Core {
                 self.clip_detail = !self.clip_detail;
                 self.db.set_setting(SETTING_CLIPBOARD_DETAIL, if self.clip_detail { "on" } else { "off" });
                 self.refresh_clip_view();
+            }
+            NativeAction::OpenQuicklink(id) => {
+                if let Some(link) = self.quicklinks.iter().find(|l| l.id == id).cloned() {
+                    self.record_use(&link.command_id());
+                    let effects = self.open_quicklink(&link, "");
+                    self.pending.extend(effects);
+                }
+            }
+            NativeAction::CreateQuicklink => self.open_quicklink_form(None),
+            NativeAction::EditQuicklink(id) => {
+                if let Some(link) = self.quicklinks.iter().find(|l| l.id == id).cloned() {
+                    self.open_quicklink_form(Some(&link));
+                }
+            }
+            NativeAction::DuplicateQuicklink(id) => {
+                if let Some(link) = self.quicklinks.iter().find(|l| l.id == id).cloned() {
+                    let copy = Quicklink { name: format!("{} Copy", link.name), keyword: String::new(), ..link };
+                    self.db.save_quicklink(None, &copy);
+                    self.reload_quicklinks();
+                }
+            }
+            NativeAction::DeleteQuicklink(id) => {
+                self.db.delete_quicklink(id);
+                self.reload_quicklinks();
             }
             NativeAction::ExecShell(command) => {
                 let view = self.push_native("Output", manage::shell_output(&command, None));
@@ -1837,6 +2016,10 @@ impl Core {
 
 #[cfg(test)]
 impl Core {
+    pub(crate) fn set_history_enabled_for_test(&mut self, enabled: bool) {
+        self.history_enabled = enabled;
+    }
+
     pub(crate) fn push_native_for_test(&mut self, info: &ExtensionInfo) {
         self.push_native(&info.title.clone(), manage::info_detail(info));
     }

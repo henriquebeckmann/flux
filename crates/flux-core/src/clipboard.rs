@@ -37,6 +37,11 @@ impl ClipKind {
         }
     }
 
+    /// Whether the content is text a link or a search can use.
+    pub fn is_text(self) -> bool {
+        matches!(self, ClipKind::Text | ClipKind::Link | ClipKind::Email | ClipKind::Color)
+    }
+
     /// "Text", "Link"… as the detail names it.
     pub fn label(self) -> &'static str {
         match self {

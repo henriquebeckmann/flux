@@ -3,6 +3,7 @@ use std::{path::Path, sync::Mutex, time::{SystemTime, UNIX_EPOCH}};
 use flux_api::Storage;
 
 use crate::clipboard::{ClipEntry, ClipKind};
+use crate::quicklinks::{Kind, Quicklink};
 use rusqlite::{Connection, OptionalExtension, params};
 
 /// Flux's SQLite database: command history and extension storage
@@ -42,6 +43,9 @@ impl Db {
                  id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, content TEXT NOT NULL,
                  hash TEXT NOT NULL UNIQUE, info TEXT NOT NULL DEFAULT '', app TEXT NOT NULL DEFAULT '',
                  times INTEGER NOT NULL DEFAULT 1, first_at INTEGER NOT NULL, used_at INTEGER NOT NULL);
+             CREATE TABLE IF NOT EXISTS quicklinks (
+                 id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, url TEXT NOT NULL,
+                 keyword TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'link', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS hidden_apps (app_id TEXT PRIMARY KEY);
              CREATE TABLE IF NOT EXISTS kv (
@@ -57,6 +61,8 @@ impl Db {
                  ext TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, expires_at INTEGER NOT NULL,
                  PRIMARY KEY (ext, key));",
         )?;
+        // quicklinks saved before they had a kind
+        let _ = conn.execute("ALTER TABLE quicklinks ADD COLUMN kind TEXT NOT NULL DEFAULT 'link'", []);
         Ok(Self { conn: Mutex::new(conn) })
     }
 
@@ -220,6 +226,40 @@ impl Db {
         .unwrap_or_default()
     }
 
+    /// The quicklinks, in the order they were created.
+    pub fn quicklinks(&self) -> Vec<Quicklink> {
+        self.with(|c| {
+            let mut st = c.prepare("SELECT id, name, url, keyword, kind FROM quicklinks ORDER BY id")?;
+            st.query_map([], |r| Ok(Quicklink { id: r.get(0)?, name: r.get(1)?, url: r.get(2)?, keyword: r.get(3)?, kind: Kind::parse(&r.get::<_, String>(4)?) }))?.collect()
+        })
+        .unwrap_or_default()
+    }
+
+    /// Creates a quicklink (`link.id` is ignored) or, with `id`, changes that one. Returns its id.
+    pub fn save_quicklink(&self, id: Option<i64>, link: &Quicklink) -> Option<i64> {
+        let t = now();
+        self.with(|c| match id {
+            Some(id) => {
+                c.execute(
+                    "UPDATE quicklinks SET name = ?2, url = ?3, keyword = ?4, kind = ?6, updated_at = ?5 WHERE id = ?1",
+                    params![id, link.name, link.url, link.keyword, t, link.kind.as_str()],
+                )?;
+                Ok(id)
+            }
+            None => {
+                c.execute(
+                    "INSERT INTO quicklinks (name, url, keyword, kind, created_at, updated_at) VALUES (?1, ?2, ?3, ?5, ?4, ?4)",
+                    params![link.name, link.url, link.keyword, t, link.kind.as_str()],
+                )?;
+                Ok(c.last_insert_rowid())
+            }
+        })
+    }
+
+    pub fn delete_quicklink(&self, id: i64) {
+        self.with(|c| c.execute("DELETE FROM quicklinks WHERE id = ?1", params![id]));
+    }
+
     /// A launcher setting (not an extension's storage).
     pub fn setting(&self, key: &str) -> Option<String> {
         self.with(|c| c.query_row("SELECT value FROM settings WHERE key = ?1", params![key], |r| r.get(0)).optional()).flatten()
@@ -375,6 +415,26 @@ mod tests {
         db.local_clear("a");
         assert_eq!(db.local_get("a", "k"), None);
         assert_eq!(db.local_get("b", "k").as_deref(), Some("2"));
+    }
+
+    #[test]
+    fn quicklinks_are_created_changed_deleted_and_survive_a_reopen() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("flux.db");
+        let link = |name: &str, kw: &str| Quicklink { id: 0, name: name.into(), url: format!("https://{name}.dev"), keyword: kw.into(), kind: Kind::Link };
+        let (a, b) = {
+            let db = Db::open(&path).unwrap();
+            let a = db.save_quicklink(None, &link("a", "x")).unwrap();
+            let b = db.save_quicklink(None, &link("b", "")).unwrap();
+            db.save_quicklink(Some(a), &link("a2", "y"));
+            (a, b)
+        };
+        let db = Db::open(&path).unwrap();
+        let all = db.quicklinks();
+        assert_eq!(all.iter().map(|l| (l.id, l.name.as_str(), l.keyword.as_str())).collect::<Vec<_>>(), [(a, "a2", "y"), (b, "b", "")]);
+        db.delete_quicklink(a);
+        assert_eq!(db.quicklinks().len(), 1);
+        assert!(db.save_quicklink(None, &link("c", "")).unwrap() > b, "ids are not reused");
     }
 
     #[test]
