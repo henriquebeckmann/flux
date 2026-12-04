@@ -12,5 +12,5 @@ Ctrl+↑/↓ search history · Esc back / clear / hide · full text editing (Ctr
 
 On Wayland it uses layer-shell (centered overlay); elsewhere it falls back to a pop-up window.
 Authoring: `flux create my-ext && cd my-ext && flux dev` · `flux validate|package|install|list|remove` ([CLI](docs/cli.md)).
-Examples in `extensions/`: github, calculator, files, processes, demo.
+Examples in `extensions/`: github, calculator, files, processes, pass, demo.
 Docs: [extensions](docs/extensions.md) · [components](docs/ui-components.md) · [reactivity](docs/reactivity.md) · [http](docs/http.md) · [security](docs/security.md) · [permissions](docs/permissions.md) · [protocol](docs/protocol.md) · [lifecycle](docs/lifecycle.md) · [API versioning](docs/api-versioning.md) · [resources](docs/resources.md) · [installing](docs/distribution.md) · [daemon & global shortcut](docs/daemon.md) · [adding APIs](docs/adding-apis.md).

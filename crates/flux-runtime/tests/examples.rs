@@ -611,3 +611,43 @@ impl CountItems for GridView {
         self.items().count()
     }
 }
+
+// -------------------------------------------------------------- pass
+
+#[test]
+fn the_password_store_is_listed_and_entries_are_parsed() {
+    let d = tempfile::tempdir().unwrap();
+    install_example(d.path(), "pass");
+    let store = d.path().join("store");
+    for rel in ["b.gpg", "mail/work.gpg", "mail/personal.gpg", "a.gpg", ".git/objects.gpg", "notes.txt", ".gpg-id"] {
+        write(&store, rel, "x");
+    }
+    // the example may only read ~/.password-store; point the grant at the fake store
+    let manifest = d.path().join("pass/manifest.lua");
+    let m = std::fs::read_to_string(&manifest).unwrap().replace("~/.password-store", store.to_str().unwrap());
+    std::fs::write(&manifest, m).unwrap();
+    write(
+        &d.path().join("pass"),
+        "commands/driver.lua",
+        &format!(
+            r#"local store = require("store")
+function main()
+  local full = store.parse("hunter2\nuser: alice\nurl: https://x.test/a:b\nnote:\nnot a field\notpauth://totp/x?secret=ABC\nOTPAUTH: ignored\n")
+  local plain = store.parse("only-a-password")
+  flux.storage.set("out", {{ names = store.list("{}"), full = full, plain = plain }})
+end"#,
+            store.display()
+        ),
+    );
+    declare_driver(d.path(), "pass");
+    let h = start_root(d.path());
+    h.run("pass:driver");
+    let out: serde_json::Value = serde_json::from_str(&h.wait_local("pass", "out")).unwrap();
+    assert_eq!(out["names"], serde_json::json!(["a", "b", "mail/personal", "mail/work"]));
+    assert_eq!(out["full"]["password"], "hunter2");
+    assert_eq!(out["full"]["has_otp"], true);
+    let fields: Vec<(String, String)> = out["full"]["fields"].as_array().unwrap().iter().map(|f| (f["name"].as_str().unwrap().into(), f["value"].as_str().unwrap().into())).collect();
+    assert_eq!(fields, [("user".into(), "alice".into()), ("url".into(), "https://x.test/a:b".into()), ("note".into(), "".into())]);
+    assert_eq!(out["plain"]["password"], "only-a-password");
+    assert_eq!(out["plain"]["has_otp"], false);
+}

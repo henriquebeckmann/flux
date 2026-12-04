@@ -125,4 +125,4 @@ Still unimplemented (raise `"… is not implemented yet"`): `application, window
 
 ## Example extensions
 `extensions/`: **github** (HTTP, debounced search, README detail), **calculator** (safe expression parser, history),
-**files** (list/grid, previews, thumbnails), **processes** (live list, confirmed SIGTERM/SIGKILL), **demo** (every component).
+**files** (list/grid, previews, thumbnails), **processes** (live list, confirmed SIGTERM/SIGKILL), **pass** (`pass` password store: password, fields and OTP codes copied as sensitive, cleared after a delay; needs `pass`, `wl-clipboard` and the store in `~/.password-store`), **demo** (every component).
