@@ -12,6 +12,7 @@ pub mod hotkey;
 pub mod images;
 pub mod ipc;
 pub mod keyring;
+pub mod shell;
 
 pub use ipc::DaemonCommand;
 pub use keyring::KeyringStore;
