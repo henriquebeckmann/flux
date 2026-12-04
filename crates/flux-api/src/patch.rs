@@ -164,6 +164,7 @@ fn list_props(v: &ListView) -> ListView {
         search_bar_placeholder: v.search_bar_placeholder.clone(),
         filtering: v.filtering,
         is_loading: v.is_loading,
+        is_showing_detail: v.is_showing_detail,
         empty: v.empty.clone(),
         sections: vec![],
         actions: v.actions.clone(),
@@ -319,7 +320,7 @@ pub fn apply(view: &mut ViewNode, patch: &ViewPatch) -> Result<(), PatchError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ActionSection, FieldKind};
+    use crate::{ActionSection, DetailBlock, FieldKind, ItemDetail, MetaItem};
 
     fn item(key: &str, title: &str) -> ListItem {
         ListItem { key: key.into(), title: title.into(), ..Default::default() }
@@ -445,15 +446,54 @@ mod tests {
                 for i in (1..ikeys.len()).rev() {
                     ikeys.swap(i, rnd(i as u64 + 1) as usize);
                 }
-                let items: Vec<ListItem> = ikeys.into_iter().take(rnd(9) as usize).map(|k| item(&format!("i{}-{}", sk, k), &format!("t{}", rnd(3)))).collect();
+                let items: Vec<ListItem> = ikeys
+                    .into_iter()
+                    .take(rnd(9) as usize)
+                    .map(|k| {
+                        let mut it = item(&format!("i{}-{}", sk, k), &format!("t{}", rnd(3)));
+                        it.detail = match rnd(3) {
+                            0 => None,
+                            1 => Some(ItemDetail { blocks: vec![DetailBlock::Markdown(format!("m{}", rnd(3)))], metadata: vec![] }),
+                            _ => Some(ItemDetail { blocks: vec![DetailBlock::Markdown(format!("m{}", rnd(3))), DetailBlock::ProgressBar { value: Some(0.5), label: None }], metadata: vec![MetaItem::Label { title: "T".into(), text: format!("v{}", rnd(3)), icon: None }, MetaItem::Separator] }),
+                        };
+                        it
+                    })
+                    .collect();
                 sections.push((format!("s{sk}"), items));
             }
-            list(sections.iter().map(|(k, v)| (k.as_str(), v.clone())).collect())
+            let mut view = list(sections.iter().map(|(k, v)| (k.as_str(), v.clone())).collect());
+            if let ViewNode::List(l) = &mut view {
+                l.is_showing_detail = rnd(2) == 0;
+            }
+            view
         };
         for _ in 0..500 {
             let (a, b) = (gen_view(&mut rnd), gen_view(&mut rnd));
             roundtrip(&a, &b);
         }
+    }
+
+    #[test]
+    fn an_item_detail_change_replaces_just_that_item_and_the_split_toggle_is_not_an_item_change() {
+        let view = |markdown: &str, showing: bool| {
+            let mut a = item("a", "A");
+            a.detail = Some(ItemDetail { blocks: vec![DetailBlock::Markdown(markdown.into())], metadata: vec![MetaItem::Separator] });
+            ViewNode::List(ListView {
+                is_showing_detail: showing,
+                sections: vec![Section { key: "s".into(), title: None, subtitle: None, items: vec![a, item("b", "B")] }],
+                ..Default::default()
+            })
+        };
+        let p = roundtrip(&view("x", false), &view("y", false)).expect("the detail changed");
+        assert_eq!(p.op_count(), 1, "one item replaced, the other untouched: {p:?}");
+        let ViewPatch::List { props, sections } = &p else { panic!("{p:?}") };
+        assert!(props.is_none() && sections.len() == 1);
+
+        let p = roundtrip(&view("x", false), &view("x", true)).expect("the toggle changed");
+        let ViewPatch::List { props, sections } = &p else { panic!("{p:?}") };
+        assert!(props.as_ref().is_some_and(|v| v.is_showing_detail) && sections.is_empty(), "only the list's own props: {p:?}");
+
+        assert!(roundtrip(&view("x", true), &view("x", true)).is_none());
     }
 
     #[test]

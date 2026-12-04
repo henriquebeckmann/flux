@@ -91,6 +91,74 @@ end"#,
 }
 
 #[test]
+fn list_items_carry_a_detail_for_the_split_view() {
+    let (_d, h) = setup(&[], &[
+        (
+            "split",
+            r##"
+local ui = flux.ui
+function main()
+  return ui.List {
+    is_showing_detail = true,
+    ui.List.Item { key = "a", title = "A", detail = ui.List.Item.Detail {
+      markdown = "# Hello",
+      ui.ProgressBar { value = 0.4, label = "Copying" },
+      ui.Detail.Markdown { "more" },
+      ui.LoadingIndicator { label = "Loading" },
+      metadata = ui.Detail.Metadata {
+        ui.Detail.Metadata.Label { title = "Time", text = "now" },
+        ui.Detail.Metadata.TagList { title = "CLI", ui.Detail.Metadata.TagList.Item { text = "git" } },
+      },
+    } },
+    ui.List.Item { key = "b", title = "B" },
+  }
+end"##,
+        ),
+        ("plain", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a' } } end"),
+        ("badprop", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = flux.ui.List.Item.Detail { markdwn = 'x' } } } end"),
+        ("badtype", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = 'text' } } end"),
+        ("badchild", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = flux.ui.List.Item.Detail { flux.ui.Icon { name = 'star' } } } } end"),
+        ("badprogress", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = flux.ui.List.Item.Detail { flux.ui.ProgressBar { value = 2 } } } } end"),
+        ("wrongkind", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = flux.ui.Detail { markdown = 'x' } } } end"),
+        ("plain_detail", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = { markdown = 'x' } } } end"),
+    ]);
+    let (_, v) = push_of(&h, "split");
+    let l = list(v);
+    assert!(l.is_showing_detail);
+    let d = l.item(0).unwrap().detail.clone().expect("item a has a detail");
+    assert_eq!(
+        d.blocks,
+        [
+            DetailBlock::Markdown("# Hello".into()),
+            DetailBlock::ProgressBar { value: Some(0.4), label: Some("Copying".into()) },
+            DetailBlock::Markdown("more".into()),
+            DetailBlock::LoadingIndicator { label: Some("Loading".into()) },
+        ],
+        "the markdown prop first, then the children in order"
+    );
+    assert_eq!(d.metadata.len(), 2);
+    assert!(matches!(&d.metadata[0], MetaItem::Label { title, text, .. } if title == "Time" && text == "now"));
+    assert!(matches!(&d.metadata[1], MetaItem::TagList { title, tags } if title == "CLI" && tags[0].text == "git"));
+    assert!(l.item(1).unwrap().detail.is_none());
+
+    let (_, v) = push_of(&h, "plain");
+    let l = list(v);
+    assert!(!l.is_showing_detail && l.item(0).unwrap().detail.is_none(), "off by default");
+
+    let e = error_of(&h, "badprop");
+    assert!(e.contains("unknown prop 'markdwn'") && e.contains("did you mean 'markdown'"), "{e}");
+    assert!(error_of(&h, "badtype").contains("detail: expected a table"));
+    let e = error_of(&h, "badchild");
+    assert!(e.contains("'Icon' cannot be used inside ui.List.Item.Detail"), "{e}");
+    let e = error_of(&h, "badprogress");
+    assert!(e.contains("between 0 and 1"), "{e}");
+    let e = error_of(&h, "wrongkind");
+    assert!(e.contains("'Detail' cannot be used as an item detail") && e.contains("ui.List.Item.Detail"), "{e}");
+    let (_, v) = push_of(&h, "plain_detail");
+    assert_eq!(list(v).item(0).unwrap().detail.as_ref().map(|d| d.blocks.clone()), Some(vec![DetailBlock::Markdown("x".into())]), "a plain table works, like the other components");
+}
+
+#[test]
 fn legacy_flux_ui_list_still_works() {
     let (_d, h) = setup(&[], &[("old", r#"function main() return flux.ui.list { title = "Old", empty_title = "none", items = { { title = "a", subtitle = "b", icon = "?" } } } end"#)]);
     let (_, v) = push_of(&h, "old");

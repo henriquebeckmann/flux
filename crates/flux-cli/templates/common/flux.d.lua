@@ -23,6 +23,108 @@
 ---@field progress? number        0..1
 ---@field tooltip? string
 
+---@class FluxEmptyView
+---@field title? string
+---@field description? string
+---@field icon? string|FluxIcon
+
+---@class FluxDetailBlock           ui.Detail.Markdown { "…" }, ui.ProgressBar { … } or ui.LoadingIndicator { … }
+
+---@class FluxMetaItem              ui.Detail.Metadata.Label, TagList, Link or Separator
+---@class FluxMetaTag               ui.Detail.Metadata.TagList.Item
+---@class FluxMetadata              ui.Detail.Metadata { … }
+
+---@class FluxMetaLabelProps
+---@field title string
+---@field text? string
+---@field icon? string|FluxIcon
+
+---@class FluxMetaTagListProps
+---@field title string
+---@field tags? FluxMetaTag[]
+---@field [integer] FluxMetaTag     ui.Detail.Metadata.TagList.Item { text = "lua", color = "blue" }
+
+---@class FluxMetaLinkProps
+---@field title string
+---@field text? string              defaults to the url
+---@field url string                only http://, https:// and mailto:
+
+---@class FluxMetadataComponent
+---@overload fun(items: FluxMetaItem[]): FluxMetadata
+---@field Label fun(props: FluxMetaLabelProps): FluxMetaItem
+---@field TagList FluxMetaTagListComponent
+---@field Link fun(props: FluxMetaLinkProps): FluxMetaItem
+---@field Separator fun(props?: table): FluxMetaItem
+
+---@class FluxMetaTagListComponent
+---@overload fun(props: FluxMetaTagListProps): FluxMetaItem
+---@field Item fun(props: {text: string, color?: string}): FluxMetaTag
+
+---@class FluxProgressBarProps
+---@field value? number             0..1; leave it out for an indeterminate bar
+---@field label? string
+
+---@class FluxLoadingIndicatorProps
+---@field label? string
+
+---@class FluxDetailProps
+---@field title? string
+---@field markdown? string          shown first
+---@field is_loading? boolean
+---@field metadata? FluxMetadata
+---@field actions? FluxAction[]
+---@field on_key? table<string, fun()>
+---@field on_appear? fun()
+---@field on_disappear? fun()
+---@field [integer] FluxDetailBlock
+
+---@class FluxListItem
+---@class FluxListItemDetail        ui.List.Item.Detail { … }
+---@class FluxListSection
+---@class FluxList
+
+---@class FluxListItemDetailProps
+---@field markdown? string          shown first
+---@field metadata? FluxMetadata    shown under the content, one row per entry
+---@field [integer] FluxDetailBlock ui.Detail.Markdown, ui.ProgressBar and ui.LoadingIndicator, in order
+
+---@class FluxListItemProps
+---@field key? string               unique in the list; keeps selection and scroll across updates
+---@field title string
+---@field subtitle? string
+---@field icon? string|FluxIcon
+---@field accessories? (string|FluxAccessory)[]   hidden while the detail panel is shown
+---@field keywords? string[]        extra search terms
+---@field actions? FluxAction[]     the first is Enter, the second Ctrl+Enter
+---@field detail? FluxListItemDetail  drawn on the right when the list has `is_showing_detail`
+
+---@class FluxListSectionProps
+---@field key? string
+---@field title? string
+---@field subtitle? string
+---@field items? FluxListItem[]
+---@field [integer] FluxListItem
+
+---@class FluxListProps
+---@field title? string
+---@field search_bar_placeholder? string
+---@field filtering? boolean        false: show exactly what you send (remote search)
+---@field is_loading? boolean       thin progress bar under the search field
+---@field is_showing_detail? boolean  list on the left, the selected item's `detail` on the right
+---@field selected_key? string
+---@field empty? FluxEmptyView
+---@field actions? FluxAction[]     global actions, after the item's own
+---@field on_search_change? fun(text: string)
+---@field on_selection_change? fun(key: string?)
+---@field on_key? table<string, fun()>   view-scoped shortcuts, e.g. ["ctrl+d"]
+---@field on_appear? fun()
+---@field on_disappear? fun()
+---@field [integer] FluxListSection|FluxListItem|FluxEmptyView
+
+---@class FluxListItemComponent
+---@overload fun(props: FluxListItemProps): FluxListItem
+---@field Detail fun(props: FluxListItemDetailProps): FluxListItemDetail
+
 ---@class FluxView<S>
 ---@field state S                 read-only; change it with self:set
 local View = {}
@@ -77,20 +179,29 @@ flux = {}
 flux.ui = {}
 ---@param def {state?: table, init?: fun(self: FluxView), render: fun(self: FluxView): any}
 function flux.ui.view(def) end
----@param props table
+---@param props FluxListProps
+---@return FluxList
 function flux.ui.List(props) end
+---@param props FluxListSectionProps
+---@return FluxListSection
 flux.ui.List.Section = function(props) end
-flux.ui.List.Item = function(props) end
+---@type FluxListItemComponent
+flux.ui.List.Item = setmetatable({}, { __call = function(_, props) end })
+---@param props FluxEmptyView
+---@return FluxEmptyView
 flux.ui.List.EmptyView = function(props) end
 ---@param props table
 function flux.ui.Grid(props) end
 flux.ui.Grid.Section = function(props) end
 flux.ui.Grid.Item = function(props) end
 flux.ui.Grid.EmptyView = function(props) end
----@param props table
+---@param props FluxDetailProps
 function flux.ui.Detail(props) end
+---@param props string|{text: string}
+---@return FluxDetailBlock
 flux.ui.Detail.Markdown = function(props) end
-flux.ui.Detail.Metadata = function(props) end
+---@type FluxMetadataComponent
+flux.ui.Detail.Metadata = setmetatable({}, { __call = function(_, items) end })
 ---@param props table
 function flux.ui.Form(props) end
 flux.ui.Form.TextField = function(props) end
@@ -109,7 +220,11 @@ function flux.ui.ActionPanel(actions) end
 ---@param props FluxIcon
 function flux.ui.Icon(props) end
 function flux.ui.Image(props) end
+---@param props FluxProgressBarProps
+---@return FluxDetailBlock
 function flux.ui.ProgressBar(props) end
+---@param props FluxLoadingIndicatorProps
+---@return FluxDetailBlock
 function flux.ui.LoadingIndicator(props) end
 function flux.ui.close() end
 

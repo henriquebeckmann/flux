@@ -5,6 +5,7 @@ Additions since the first API 1 builds (all backwards compatible):
 * Permissions split into capabilities (`process.execute`, `clipboard.write`, …) and `grants`; old names still load with a warning.
 * `flux.filesystem.write_text`, `flux.process.exec` result field `truncated`, `flux.http` error kind `too_many_requests`.
 * `api_version` accepts a string; `min_flux_version`.
+* `ui.List`: `is_showing_detail` and, per item, `detail = ui.List.Item.Detail { markdown, ui.ProgressBar{…}, …, metadata }` split the screen into the list and a detail panel.
 
 Deprecated (still working): `flux.ui.list` → `flux.ui.List`, `flux.ui.input` → `flux.ui.Input`; legacy permission names.
 

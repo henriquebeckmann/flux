@@ -579,6 +579,30 @@ fn the_demo_covers_form_grid_and_detail() {
     h.wait_view(id, &mut detail, |v| matches!(v, ViewNode::Detail(d) if !d.is_loading));
 }
 
+/// The split view example: a `ui.view` whose action flips `is_showing_detail`, reaching the launcher as a patch.
+#[test]
+fn the_demo_split_view_toggles_its_detail_panel() {
+    let d = tempfile::tempdir().unwrap();
+    install_example(d.path(), "demo");
+    let h = start_root(d.path());
+    h.run("demo:split");
+    let (id, mut view) = h.next_push();
+    let ViewNode::List(l) = &view else { panic!("{view:?}") };
+    assert!(l.is_showing_detail && l.items().count() == 4);
+    assert!(l.items().all(|i| i.detail.as_ref().is_some_and(|d| matches!(&d.blocks[..], [DetailBlock::Markdown(m)] if m.starts_with("## ")) && d.metadata.len() >= 2)), "every file has a detail");
+    let toggle = l.actions[0].actions[0].clone();
+    assert_eq!((toggle.title.as_str(), toggle.shortcut.as_ref().map(|s| s.pretty()).as_deref()), ("Hide Detail", Some("Ctrl+D")));
+
+    h.handle.send(RuntimeRequest::InvokeAction { view_id: id, action_id: toggle.id });
+    h.wait_view(id, &mut view, |v| matches!(v, ViewNode::List(l) if !l.is_showing_detail && l.actions[0].actions[0].title == "Show Detail"));
+    let ViewNode::List(l) = &view else { unreachable!() };
+    assert!(l.items().all(|i| i.detail.is_some()), "the details stay in the tree, the launcher only stops drawing them");
+
+    let toggle = l.actions[0].actions[0].clone();
+    h.handle.send(RuntimeRequest::InvokeAction { view_id: id, action_id: toggle.id });
+    h.wait_view(id, &mut view, |v| matches!(v, ViewNode::List(l) if l.is_showing_detail));
+}
+
 trait CountItems {
     fn item_count_total(&self) -> usize;
 }

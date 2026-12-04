@@ -52,7 +52,7 @@ fn processes_runs_ps_through_the_broker() {
 
 #[test]
 fn the_demo_screens_open_in_a_host() {
-    for cmd in ["form", "grid", "detail"] {
+    for cmd in ["form", "grid", "detail", "split"] {
         run_example("demo", cmd);
     }
 }

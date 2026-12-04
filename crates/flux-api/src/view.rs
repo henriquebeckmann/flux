@@ -222,6 +222,8 @@ pub struct ListView {
     /// `false` = the extension filters (remote search): the launcher shows items as given.
     pub filtering: bool,
     pub is_loading: bool,
+    /// Split the screen: the list on the left, the selected item's `detail` on the right.
+    pub is_showing_detail: bool,
     pub empty: EmptyView,
     pub sections: Vec<Section<ListItem>>,
     /// Global actions: shown in the Action Panel for every item, after the item's own.
@@ -238,6 +240,7 @@ impl Default for ListView {
             search_bar_placeholder: None,
             filtering: true,
             is_loading: false,
+            is_showing_detail: false,
             empty: EmptyView::default(),
             sections: vec![],
             actions: vec![],
@@ -245,6 +248,14 @@ impl Default for ListView {
             events: Events::default(),
         }
     }
+}
+
+/// What the right-hand panel shows for a list item while the list is `is_showing_detail`.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct ItemDetail {
+    /// Markdown, progress bars and loading indicators, one under the other (the same blocks as a `Detail` screen).
+    pub blocks: Vec<DetailBlock>,
+    pub metadata: Vec<MetaItem>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -268,6 +279,8 @@ pub struct ListItem {
     pub keywords: Vec<String>,
     /// The first action of the first section is the primary one (Enter).
     pub actions: Vec<ActionSection>,
+    /// Shown on the right when the list `is_showing_detail`.
+    pub detail: Option<ItemDetail>,
 }
 
 impl Keyed for ListItem {

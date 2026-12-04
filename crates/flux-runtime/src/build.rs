@@ -479,8 +479,8 @@ fn claim_key(b: &mut Build, key: &str, path: &str) -> R<()> {
 // ------------------------------------------------------------------- List
 
 const LIST_PROPS: &[&str] = &[
-    "title", "search_bar_placeholder", "filtering", "is_loading", "empty", "empty_title", "items", "actions", "selected_key",
-    "on_search_change", "on_selection_change", "on_key", "on_appear", "on_disappear",
+    "title", "search_bar_placeholder", "filtering", "is_loading", "is_showing_detail", "empty", "empty_title", "items", "actions",
+    "selected_key", "on_search_change", "on_selection_change", "on_key", "on_appear", "on_disappear",
 ];
 
 fn list(b: &mut Build, t: &Table) -> R<ListView> {
@@ -490,6 +490,7 @@ fn list(b: &mut Build, t: &Table) -> R<ListView> {
         search_bar_placeholder: p.str("search_bar_placeholder")?,
         filtering: p.bool("filtering")?.unwrap_or(true),
         is_loading: p.bool("is_loading")?.unwrap_or(false),
+        is_showing_detail: p.bool("is_showing_detail")?.unwrap_or(false),
         selected_key: p.str("selected_key")?,
         ..Default::default()
     };
@@ -544,7 +545,7 @@ fn check_section_keys(keys: &[&str], what: &str) -> R<()> {
 }
 
 fn list_item(b: &mut Build, t: &Table, path: &str, flat: &mut usize) -> R<ListItem> {
-    let p = Props::new(t, path, &["key", "title", "subtitle", "icon", "accessories", "keywords", "actions"])?;
+    let p = Props::new(t, path, &["key", "title", "subtitle", "icon", "accessories", "keywords", "actions", "detail"])?;
     let title = p.str("title")?.ok_or_else(|| format!("{path}.title is required (string)"))?;
     let key = p.str("key")?.unwrap_or_else(|| format!("#{flat}"));
     *flat += 1;
@@ -556,8 +557,26 @@ fn list_item(b: &mut Build, t: &Table, path: &str, flat: &mut usize) -> R<ListIt
         accessories: accessories(b, &p)?,
         keywords: p.strings("keywords")?,
         actions: action_sections(b, p.raw("actions")?, &format!("item:{key}"), &p.at("actions"))?,
+        detail: match p.table("detail")? {
+            Some(d) => Some(item_detail(b, &d, &p.at("detail"))?),
+            None => None,
+        },
         key,
     })
+}
+
+/// `ui.List.Item.Detail { markdown = "…", ui.ProgressBar { … }, metadata = ui.Detail.Metadata { … } }`: the right-hand panel of one item.
+fn item_detail(b: &Build, t: &Table, path: &str) -> R<ItemDetail> {
+    match kind_of(t).as_deref() {
+        None | Some("ListItemDetail") => {}
+        Some(other) => return Err(format!("{path}: '{other}' cannot be used as an item detail (use ui.List.Item.Detail {{ … }})")),
+    }
+    let p = Props::new(t, path, &["markdown", "metadata"])?;
+    let metadata = match p.table("metadata")? {
+        Some(m) => metadata(b, &m)?,
+        None => vec![],
+    };
+    Ok(ItemDetail { blocks: detail_blocks(t, p.str("markdown")?, path, "ui.List.Item.Detail")?, metadata })
 }
 
 // ------------------------------------------------------------------- Grid
@@ -683,32 +702,37 @@ fn detail(b: &mut Build, t: &Table) -> R<DetailView> {
     let mut view = DetailView { title: p.str("title")?, is_loading: p.bool("is_loading")?.unwrap_or(false), ..Default::default() };
     view.events = events(b, &p)?;
     view.actions = action_sections(b, p.raw("actions")?, "global", "Detail.actions")?;
-    if let Some(md) = p.str("markdown")? {
-        view.blocks.push(DetailBlock::Markdown(md));
+    view.blocks = detail_blocks(t, p.str("markdown")?, "Detail", "ui.Detail")?;
+    if let Some(m) = p.table("metadata")? {
+        view.metadata = metadata(b, &m)?;
     }
-    for (i, c) in children(t, "Detail")?.into_iter().enumerate() {
-        let path = format!("Detail[{}]", i + 1);
+    Ok(view)
+}
+
+/// The content blocks of a `ui.Detail` or of a `ui.List.Item.Detail`: the `markdown` prop first, then the
+/// positional children (`ui.Detail.Markdown`, `ui.ProgressBar`, `ui.LoadingIndicator`) in order.
+fn detail_blocks(t: &Table, markdown: Option<String>, name: &str, inside: &str) -> R<Vec<DetailBlock>> {
+    let mut blocks: Vec<DetailBlock> = markdown.into_iter().map(DetailBlock::Markdown).collect();
+    for (i, c) in children(t, name)?.into_iter().enumerate() {
+        let path = format!("{name}[{}]", i + 1);
         match kind_of(&c).as_deref() {
             Some("DetailMarkdown") => {
                 let text = match c.get::<Value>(1).map_err(|e| e.to_string())? {
                     Value::String(s) => s.to_string_lossy().to_string(),
                     _ => Props::new(&c, &path, &["text"])?.require_str("text")?,
                 };
-                view.blocks.push(DetailBlock::Markdown(text));
+                blocks.push(DetailBlock::Markdown(text));
             }
-            Some("ProgressBar") => view.blocks.push(progress_block(&c, &path)?),
+            Some("ProgressBar") => blocks.push(progress_block(&c, &path)?),
             Some("LoadingIndicator") => {
                 let lp = Props::new(&c, &path, &["label"])?;
-                view.blocks.push(DetailBlock::LoadingIndicator { label: lp.str("label")? });
+                blocks.push(DetailBlock::LoadingIndicator { label: lp.str("label")? });
             }
-            Some(other) => return Err(format!("{path}: '{other}' cannot be used inside ui.Detail")),
+            Some(other) => return Err(format!("{path}: '{other}' cannot be used inside {inside}")),
             None => return Err(format!("{path}: expected a component")),
         }
     }
-    if let Some(m) = p.table("metadata")? {
-        view.metadata = metadata(b, &m)?;
-    }
-    Ok(view)
+    Ok(blocks)
 }
 
 fn progress_block(c: &Table, path: &str) -> R<DetailBlock> {

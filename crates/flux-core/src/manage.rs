@@ -117,6 +117,7 @@ pub fn extensions_list(infos: &[ExtensionInfo], can_remove: impl Fn(&ExtensionIn
             accessories,
             keywords: i.commands.clone(),
             actions: sections,
+            detail: None,
         });
     }
     let node = ViewNode::List(ListView {
@@ -162,6 +163,7 @@ pub fn calculator_history(entries: &[(String, String, i64)], now_micros: i64) ->
                     ActionSection { title: None, actions: vec![copy_result, copy_expr] },
                     ActionSection { title: None, actions: vec![delete, clear] },
                 ],
+                detail: None,
             }
         })
         .collect();
@@ -336,6 +338,7 @@ pub fn applications_list(apps: &[AppEntry], hidden: &std::collections::HashSet<S
                 accessories: if is_hidden { vec![Accessory { tag: Some(Tag { text: "Hidden".into(), color: Some("gray".into()) }), ..Default::default() }] } else { vec![] },
                 keywords: a.keywords.clone(),
                 actions: vec![ActionSection { title: None, actions: vec![toggle] }],
+                detail: None,
             }
         })
         .collect();

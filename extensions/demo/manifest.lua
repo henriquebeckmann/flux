@@ -10,6 +10,7 @@ return {
         { name = "form", title = "Demo: Form", description = "Every form field, with validation", icon = "file-text", mode = "view" },
         { name = "grid", title = "Demo: Grid", description = "Icons and images in a grid", icon = "image", mode = "view" },
         { name = "detail", title = "Demo: Detail", description = "Markdown, metadata, progress", icon = "info", mode = "view" },
+        { name = "split", title = "Demo: Split View", description = "A list with a detail panel you can toggle", icon = "file-text", mode = "view" },
     },
 
     permissions = { "clipboard.read", "clipboard.write", "process.execute", "browser.open" },

@@ -133,7 +133,8 @@ end
 function M.install_components(flux)
   local ui = flux.ui
   ui.List = component("List", {
-    Section = component("ListSection"), Item = component("ListItem"), EmptyView = component("ListEmpty"),
+    Section = component("ListSection"), Item = component("ListItem", { Detail = component("ListItemDetail") }),
+    EmptyView = component("ListEmpty"),
   })
   ui.Grid = component("Grid", {
     Section = component("GridSection"), Item = component("GridItem"), EmptyView = component("GridEmpty"),

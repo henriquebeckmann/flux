@@ -13,6 +13,7 @@ ui.List {
   title = "Things", search_bar_placeholder = "Search…",
   filtering = true,          -- false: show exactly what you send (remote search)
   is_loading = false,        -- thin progress bar under the search field
+  is_showing_detail = false, -- true: list on the left, the selected item's `detail` on the right
   selected_key = "b",
   on_search_change = function(text) end, on_selection_change = function(key) end,
   on_key = { ["ctrl+d"] = function() end },   -- view-scoped shortcuts
@@ -21,11 +22,20 @@ ui.List {
   ui.List.Item { key = "x", title = "…", subtitle = "…", icon = "folder", keywords = { "alias" },
                  accessories = { { text = "2m" }, { tag = { text = "new", color = "green" } },
                                  { icon = "star", progress = 0.4, tooltip = "…" }, "plain text" },
+                 detail = ui.List.Item.Detail { markdown = "```\nls -la\n```",
+                   ui.ProgressBar { value = 0.4, label = "Copying" },    -- blocks, in order, after the markdown
+                   metadata = ui.Detail.Metadata { ui.Detail.Metadata.Label { title = "Time", text = "12:29" } } },
                  actions = { … } },
   ui.List.EmptyView { title = "Nothing here", description = "…", icon = "search" },
 }
 ```
 Fuzzy filtering searches title, subtitle and `keywords` (title matches rank first); empty sections disappear.
+
+With `is_showing_detail = true` the list narrows to the left and the selected item's `detail` fills the right: its markdown on
+top (and any `ui.Detail.Markdown`, `ui.ProgressBar` or `ui.LoadingIndicator` children after it, in order) and, under a rule, its
+metadata, one row per entry with the title on the left and the value on the right (the same components as
+[`ui.Detail`](#detail), `ui.Detail.Metadata { … }`). Item accessories are hidden meanwhile. Whether to show it is the extension's call: keep it in `ui.view` state and flip it from an action
+(an item or list `actions` entry, e.g. "Show Detail" with `shortcut = "ctrl+d"`). Items without a `detail` leave the panel empty.
 
 ## Grid
 ```lua
