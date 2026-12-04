@@ -84,7 +84,7 @@ pub fn apply(effects: Vec<Effect>, cx: &mut App) {
 /// Effects that talk to the desktop rather than to the window.
 pub fn apply_one(effect: Effect, cx: &mut App) {
     match effect {
-        Effect::OpenUrl(url) => cx.open_url(&url),
+        Effect::OpenUrl(url) => open_url(url, cx),
         Effect::OpenPath(path) => cx.open_with_system(std::path::Path::new(&path)),
         Effect::CopyText(text) => cx.write_to_clipboard(gpui::ClipboardItem::new_string(text)),
         Effect::LaunchApp { app, action } => launch_app(*app, action, cx),
@@ -191,6 +191,20 @@ fn run_shell(command: String, cx: &mut App) {
 }
 
 /// Starts the application without blocking the UI; a failure brings the launcher back with the error.
+/// Opens a link in the browser that is already running; only when none is, the desktop's default handler starts one.
+fn open_url(url: String, cx: &mut App) {
+    let task = cx.background_executor().spawn({
+        let url = url.clone();
+        async move { flux_platform::browser::open_in_running(&url) }
+    });
+    cx.spawn(async move |cx| {
+        if !task.await {
+            let _ = cx.update(|cx| cx.open_url(&url));
+        }
+    })
+    .detach();
+}
+
 fn launch_app(app: flux_api::AppEntry, action: Option<usize>, cx: &mut App) {
     let core = cx.global::<Shell>().core.clone();
     let task = cx.background_executor().spawn(async move { flux_platform::apps::launch(&app, action) });

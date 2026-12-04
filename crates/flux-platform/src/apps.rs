@@ -174,7 +174,7 @@ fn parse(id: &str, path: &Path, text: &str, env: &Env, icons: &IconIndex) -> Opt
     })
 }
 
-fn executable_exists(cmd: &str) -> bool {
+pub(crate) fn executable_exists(cmd: &str) -> bool {
     if cmd.contains('/') {
         return Path::new(cmd).is_file();
     }

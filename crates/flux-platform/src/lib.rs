@@ -3,9 +3,11 @@
 //! * [`ipc`]: single-instance lock + control socket (`flux toggle|show|hide|quit`).
 //! * [`desktop`]: the desktop entry portals need to identify the app.
 //! * [`hotkey`]: global shortcut through the XDG GlobalShortcuts portal (Hyprland, KDE, GNOME…).
+//! * [`browser`]: open a link in the browser that is already running.
 //! * [`keyring`]: [`flux_api::SecretStore`] backed by the Secret Service (never plaintext).
 
 pub mod apps;
+pub mod browser;
 pub mod clipboard;
 pub mod desktop;
 pub mod files;
