@@ -1096,13 +1096,21 @@ fn shell_history_loads_filters_runs_and_copies_only_what_is_in_it() {
     assert_eq!(t.core.item_count(), 0, "a command that is not in the history cannot be run");
 
     t.core.set_query("git stat");
-    assert_eq!(t.core.activate(), [Effect::RunShell("git status".into()), Effect::Hide]);
+    let effects = t.core.activate();
+    assert!(matches!(effects.as_slice(), [Effect::ExecShell { command, .. }] if command == "git status"), "Enter runs it and shows the output: {effects:?}");
+    assert!(matches!(t.core.top_node(), Some(ViewNode::Detail(_))), "on the output screen");
+    t.core.back();
+
+    t.core.set_query("git stat");
+    assert!(t.core.trigger_shortcut(&KeyInput { key: "enter".into(), ctrl: true, ..Default::default() }));
+    assert_eq!(t.core.take_effects(), [Effect::RunShell("git status".into()), Effect::Hide], "Ctrl+Enter starts it detached");
 
     t.core.set_query("");
     t.core.set_selected(1);
     assert!(t.core.toggle_panel());
     let titles: Vec<_> = t.core.panel().unwrap().visible().iter().map(|e| e.title.clone()).collect();
-    assert_eq!(titles, ["Run Command", "Copy Command", "Show Detail"], "the item's own actions, then the screen's");
+    assert_eq!(titles, ["Run Command", "Run in Background", "Copy Command", "Show Detail"], "the item's own actions, then the screen's");
+    t.core.panel_mut().unwrap().select_next();
     t.core.panel_mut().unwrap().select_next();
     assert_eq!(t.core.run_panel_selected(), [Effect::CopyText("cargo test".into()), Effect::Hide]);
 }

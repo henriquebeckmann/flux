@@ -428,14 +428,16 @@ pub fn shell_screen(history: &crate::shell::History, query: &str, now: i64, show
         .into_iter()
         .take(SHELL_ROWS)
         .map(|(_, e)| {
-            let run = ids.action("Run Command", NativeAction::RunShell(e.command.clone()));
+            // Enter runs it and shows what it printed; Ctrl+Enter starts it detached (programs with a window, long-running ones)
+            let run = ids.action("Run Command", NativeAction::ExecShell(e.command.clone()));
+            let background = ids.action("Run in Background", NativeAction::RunShell(e.command.clone()));
             let copy = ids.action("Copy Command", NativeAction::CopyAndClose(e.command.clone()));
             ListItem {
                 key: format!("history:{}", e.command),
                 title: e.command.clone(),
                 icon: Some(icon("terminal", SHELL_TILE)),
                 accessories: e.at.map(|at| Accessory { text: Some(ago((now - at).max(0))), ..Default::default() }).into_iter().collect(),
-                actions: vec![ActionSection { title: None, actions: vec![run, copy] }],
+                actions: vec![ActionSection { title: None, actions: vec![run, background, copy] }],
                 detail: show_detail.then(|| shell_detail(history, e)),
                 ..Default::default()
             }
@@ -986,9 +988,10 @@ mod tests {
         assert_eq!(l.sections[0].title.as_deref(), Some("Zsh 2"), "the count follows the search");
         assert_eq!(l.sections[0].items.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["git status", "git stash"]);
         let acts = &l.sections[0].items[0].actions[0].actions;
-        assert_eq!((acts[0].title.as_str(), acts[1].title.as_str()), ("Run Command", "Copy Command"));
-        assert_eq!(n.actions[&acts[0].id], NativeAction::RunShell("git status".into()));
-        assert_eq!(n.actions[&acts[1].id], NativeAction::CopyAndClose("git status".into()));
+        assert_eq!(acts.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(), ["Run Command", "Run in Background", "Copy Command"]);
+        assert_eq!(n.actions[&acts[0].id], NativeAction::ExecShell("git status".into()));
+        assert_eq!(n.actions[&acts[1].id], NativeAction::RunShell("git status".into()));
+        assert_eq!(n.actions[&acts[2].id], NativeAction::CopyAndClose("git status".into()));
 
         let ViewNode::List(l) = &shell_screen(&crate::shell::History::default(), "", 1000, false).node else { panic!() };
         assert_eq!(l.sections[0].title, None, "no header before the history is read");
