@@ -339,7 +339,13 @@ pub fn launch(app: &AppEntry, action: Option<usize>) -> Result<(), String> {
     let argv = command_line(app, action).ok_or_else(|| format!("cannot start {}: no terminal emulator found", app.name))?;
     let (program, args) = argv.split_first().ok_or_else(|| format!("{} has no command", app.name))?;
     let mut cmd = Command::new(program);
-    cmd.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    cmd.args(args);
+    spawn_detached(cmd).map_err(|e| format!("cannot start {}: {e}", app.name))
+}
+
+/// Runs `cmd` in its own session with no stdio, from `$HOME`, and reaps it in the background.
+pub(crate) fn spawn_detached(mut cmd: Command) -> std::io::Result<()> {
+    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     if let Some(home) = std::env::var_os("HOME") {
         cmd.current_dir(home);
     }
@@ -352,7 +358,7 @@ pub fn launch(app: &AppEntry, action: Option<usize>) -> Result<(), String> {
             Ok(())
         });
     }
-    let mut child = cmd.spawn().map_err(|e| format!("cannot start {}: {e}", app.name))?;
+    let mut child = cmd.spawn()?;
     // Reap the child in the background so it does not stay a zombie while the launcher lives.
     std::thread::spawn(move || {
         let _ = child.wait();
