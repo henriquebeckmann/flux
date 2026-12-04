@@ -48,6 +48,7 @@ const BUILTIN_QUIT: &str = "builtin:quit";
 const BUILTIN_EXTENSIONS: &str = "builtin:extensions";
 const BUILTIN_SETTINGS: &str = "builtin:settings";
 const BUILTIN_CALCULATOR: &str = "builtin:calculator";
+const BUILTIN_EMOJIS: &str = "builtin:emojis";
 const SETTING_HISTORY: &str = "usage_history";
 /// The calculator's result row at the top of the root search.
 pub const CALC_RESULT: &str = "calc:result";
@@ -92,10 +93,13 @@ fn builtins() -> Vec<CommandInfo> {
     settings.mode = CommandMode::View;
     let mut calc = mk(BUILTIN_CALCULATOR, "Calculator History", "Calculations made in the search", "calculator");
     calc.mode = CommandMode::View;
+    let mut emojis = mk(BUILTIN_EMOJIS, "Search Emojis", "Browse emojis and copy one", "star");
+    emojis.mode = CommandMode::View;
     vec![
         ext,
         settings,
         calc,
+        emojis,
         mk(BUILTIN_RELOAD, "Reload Extensions", "Reloads the Lua extensions", "refresh"),
         mk(BUILTIN_QUIT, "Quit Flux", "Closes the launcher", "x"),
     ]
@@ -850,6 +854,10 @@ impl Core {
                 self.open_calc_history();
                 vec![]
             }
+            BUILTIN_EMOJIS => {
+                self.push_native("Emojis", manage::emoji_grid());
+                vec![]
+            }
             BUILTIN_SETTINGS => {
                 let id = self.push_native("Settings", manage::settings_list(self.history_enabled));
                 self.settings_view = Some(id);
@@ -1012,7 +1020,7 @@ impl Core {
                     }
                 }
                 // Applications and the Settings / Calculator History screens only list their own actions.
-                if app.is_none() && cmd.id != BUILTIN_SETTINGS && cmd.id != BUILTIN_CALCULATOR {
+                if app.is_none() && cmd.id != BUILTIN_SETTINGS && cmd.id != BUILTIN_CALCULATOR && cmd.id != BUILTIN_EMOJIS {
                     if let Some(ext) = &cmd.extension {
                         let prefs = format!("{ext}:__preferences");
                         if cmd.id != prefs && self.extension_commands.iter().any(|c| c.id == prefs) {

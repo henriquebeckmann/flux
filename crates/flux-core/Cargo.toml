@@ -16,6 +16,7 @@ tempfile = "3"
 pulldown-cmark = { version = "0.13", default-features = false }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 serde = { version = "1.0.229", features = ["derive"] }
+emojis = "0.9.1"
 
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["sync"] }

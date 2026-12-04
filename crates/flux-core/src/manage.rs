@@ -173,6 +173,60 @@ pub fn calculator_history(entries: &[(String, String, i64)], now_micros: i64) ->
     Native { node, actions: ids.map }
 }
 
+/// The emoji picker: a grid of every emoji, one section per Unicode group. Skin-tone variants are left out
+/// (they would multiply the grid by five); the default glyph is what gets copied. Cells are wide enough for
+/// the name to wrap onto two lines.
+pub fn emoji_grid() -> Native {
+    let mut ids = Ids::new();
+    let sections = emojis::Group::iter()
+        .map(|group| {
+            let items = group
+                .emojis()
+                .filter(|e| e.skin_tone().is_none())
+                .map(|e| {
+                    let mut actions = vec![ids.action("Copy Emoji", NativeAction::CopyAndClose(e.as_str().into()))];
+                    if let Some(code) = e.shortcode() {
+                        actions.push(ids.action("Copy Shortcode", NativeAction::CopyAndClose(format!(":{code}:"))));
+                    }
+                    GridItem {
+                        key: e.as_str().into(),
+                        content: GridContent::Text(e.as_str().into()),
+                        title: Some(e.name().into()),
+                        subtitle: None,
+                        keywords: e.shortcodes().map(|c| c.replace('_', " ")).collect(),
+                        actions: vec![ActionSection { title: None, actions }],
+                    }
+                })
+                .collect();
+            Section { key: format!("{group:?}"), title: Some(emoji_group_title(group).into()), items, ..Default::default() }
+        })
+        .collect();
+    let node = ViewNode::Grid(GridView {
+        title: Some("Emojis".into()),
+        search_bar_placeholder: Some("Search emojis…".into()),
+        size: GridSize::Custom { width: 120., height: 80. },
+        empty: EmptyView { title: Some("No emojis found".into()), description: Some("Try another word, such as smile or heart".into()), icon: Some(icon("star", "gray")) },
+        sections,
+        ..Default::default()
+    });
+    Native { node, actions: ids.map }
+}
+
+fn emoji_group_title(group: emojis::Group) -> &'static str {
+    use emojis::Group::*;
+    match group {
+        SmileysAndEmotion => "Smileys & Emotion",
+        PeopleAndBody => "People & Body",
+        AnimalsAndNature => "Animals & Nature",
+        FoodAndDrink => "Food & Drink",
+        TravelAndPlaces => "Travel & Places",
+        Activities => "Activities",
+        Objects => "Objects",
+        Symbols => "Symbols",
+        Flags => "Flags",
+    }
+}
+
 /// The Settings home: one row per section.
 pub fn settings_list(history_enabled: bool) -> Native {
     let mut ids = Ids::new();
@@ -391,6 +445,22 @@ mod tests {
         let all: Vec<u64> = items.iter().flat_map(|i| i.actions.iter().flat_map(|s| s.actions.iter().map(|a| a.id))).collect();
         assert!(all.iter().all(|id| n.actions.contains_key(id)) && all.len() == n.actions.len());
         assert_eq!(n.actions[&items[1].actions[0].actions[1].id], NativeAction::Toggle { name: "off".into(), enable: true });
+    }
+
+    #[test]
+    fn emoji_grid_groups_emojis_and_copies_glyph_and_shortcode() {
+        let n = emoji_grid();
+        let ViewNode::Grid(g) = &n.node else { panic!() };
+        assert_eq!(g.sections.len(), 9);
+        let smile = g.items().find(|i| i.key == "😄").expect("smile is listed");
+        assert_eq!(smile.title.as_deref(), Some("grinning face with smiling eyes"));
+        assert_eq!(n.actions[&smile.actions[0].actions[0].id], NativeAction::CopyAndClose("😄".into()));
+        assert_eq!(n.actions[&smile.actions[0].actions[1].id], NativeAction::CopyAndClose(":smile:".into()));
+        assert!(g.items().all(|i| i.key != "👍🏽"), "skin tone variants are not listed");
+        let mut keys: Vec<_> = g.items().map(|i| i.key.clone()).collect();
+        keys.sort();
+        keys.dedup();
+        assert_eq!(keys.len(), g.items().count(), "keys are unique");
     }
 
     #[test]

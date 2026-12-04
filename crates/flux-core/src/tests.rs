@@ -1053,6 +1053,25 @@ fn history_off_records_no_calculations() {
 }
 
 #[test]
+fn emoji_grid_opens_filters_and_copies() {
+    let mut t = T::new(60);
+    t.select("Search Emojis");
+    t.core.activate();
+    assert!(t.core.grid_geometry().is_some(), "the emoji picker is a grid");
+    let all = t.core.item_count();
+    assert!(all > 1000);
+    t.core.set_query("heart eyes");
+    assert!(t.core.item_count() < all);
+    let cell = t.core.cell(0).expect("a match");
+    assert!(cell.title.as_deref().unwrap_or_default().contains("heart"));
+    let glyph = match &cell.content {
+        GridContent::Text(g) => g.clone(),
+        other => panic!("emojis are text cells, got {other:?}"),
+    };
+    assert_eq!(t.core.activate(), [Effect::CopyText(glyph), Effect::Hide]);
+}
+
+#[test]
 fn calculator_history_lists_copies_deletes_and_clears() {
     let mut t = T::new(60);
     type_slowly(&mut t, "2+2");
