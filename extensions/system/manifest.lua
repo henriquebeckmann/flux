@@ -1,0 +1,25 @@
+return {
+    name = "system",
+    title = "System",
+    description = "Lock the screen, sleep, log out, restart or shut down",
+    version = "1.0.0",
+    api_version = 1,
+
+    commands = {
+        { name = "lock", title = "Lock Screen", description = "Lock the screen", icon = "lock", mode = "no-view" },
+        { name = "sleep", title = "Sleep", description = "Lock the screen and suspend the computer", icon = "clock", mode = "no-view" },
+        { name = "logout", title = "Log Out", description = "End the session", icon = "user", mode = "no-view",
+          confirm = { title = "Log out?", message = "The session ends and open programs are closed." } },
+        { name = "restart", title = "Restart", description = "Restart the computer", icon = "refresh", mode = "no-view",
+          confirm = { title = "Restart the computer?", message = "Open programs are closed." } },
+        { name = "shutdown", title = "Shut Down", description = "Turn the computer off", icon = "x", mode = "no-view",
+          confirm = { title = "Shut down the computer?", message = "Open programs are closed." } },
+    },
+    -- process.execute: runs hyprlock, hyprctl and systemctl (and only those). They are unconfined: they have to
+    -- reach the Wayland and Hyprland sockets and the systemd bus of the desktop session, which the sandbox hides.
+    permissions = { "process.execute" },
+    grants = {
+        exec = { "hyprlock", "hyprctl", "systemctl" },
+        exec_unconfined = { "hyprlock", "hyprctl", "systemctl" },
+    },
+}

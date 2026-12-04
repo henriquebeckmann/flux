@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use flux_api::{Capability, CommandMode, Grants, LEGACY, PermissionSet, RESERVED};
+use flux_api::{Capability, CommandMode, Confirm, Grants, LEGACY, PermissionSet, RESERVED};
 use mlua::{Lua, LuaSerdeExt, Table};
 use serde::{Deserialize, Serialize};
 
@@ -30,6 +30,13 @@ struct RawCommand {
     description: Option<String>,
     icon: Option<String>,
     mode: Option<String>,
+    confirm: Option<RawConfirm>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawConfirm {
+    title: String,
+    message: Option<String>,
 }
 
 /// `api_version = 1` and `api_version = "1"` both work.
@@ -78,6 +85,7 @@ pub struct ManifestCommand {
     pub description: Option<String>,
     pub icon: Option<String>,
     pub mode: CommandMode,
+    pub confirm: Option<Confirm>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -280,7 +288,7 @@ impl Manifest {
                     continue;
                 }
             };
-            commands.push(ManifestCommand { title: c.title.unwrap_or_else(|| c.name.clone()), name: c.name, description: c.description, icon: c.icon, mode });
+            commands.push(ManifestCommand { title: c.title.unwrap_or_else(|| c.name.clone()), name: c.name, description: c.description, icon: c.icon, mode, confirm: c.confirm.map(|k| Confirm { title: k.title, message: k.message }) });
         }
 
         if !errors.is_empty() {

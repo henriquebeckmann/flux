@@ -84,11 +84,12 @@ fn app_command(app: &AppEntry) -> CommandInfo {
         icon: Some(app.icon.clone().unwrap_or_else(|| "app".into())),
         mode: CommandMode::NoView,
         extension: None,
+        confirm: None,
     }
 }
 
 fn quicklink_command(link: &Quicklink) -> CommandInfo {
-    CommandInfo { id: link.command_id(), title: link.name.clone(), subtitle: Some(link.url.clone()), icon: Some("link".into()), mode: CommandMode::NoView, extension: None }
+    CommandInfo { id: link.command_id(), title: link.name.clone(), subtitle: Some(link.url.clone()), icon: Some("link".into()), mode: CommandMode::NoView, extension: None, confirm: None }
 }
 
 /// A command's icon: an absolute path is an image file, anything else a builtin name or text.
@@ -113,6 +114,7 @@ fn builtins() -> Vec<CommandInfo> {
         icon: Some(icon.into()),
         mode: CommandMode::NoView,
         extension: None,
+        confirm: None,
     };
     let mut ext = mk(BUILTIN_EXTENSIONS, "Manage Extensions", "Enable, disable, reload, inspect and remove extensions", "package");
     ext.mode = CommandMode::View;
@@ -254,6 +256,8 @@ pub struct Confirmation {
     pub destructive: bool,
     view_id: u64,
     action_id: u64,
+    /// A command waiting to run (its manifest asks first); then `view_id` and `action_id` are unused.
+    command: Option<String>,
 }
 
 pub struct Core {
@@ -513,6 +517,7 @@ impl Core {
                 icon: Some("calculator".into()),
                 mode: CommandMode::NoView,
                 extension: None,
+                confirm: None,
             };
             self.root_results.insert(0, row);
         }
@@ -1015,6 +1020,11 @@ impl Core {
     }
 
     pub fn run_command(&mut self, id: &str) -> Vec<Effect> {
+        self.start_command(id, true)
+    }
+
+    /// Runs a command; `ask` lets its manifest's `confirm` stop it first (the popup runs it again with `ask` off).
+    fn start_command(&mut self, id: &str, ask: bool) -> Vec<Effect> {
         if id == CALC_RESULT {
             let Some((_, result)) = self.calc_row.clone() else { return vec![] };
             self.panel = None;
@@ -1024,6 +1034,11 @@ impl Core {
             self.error = Some(format!("unknown command: {id}"));
             return vec![];
         };
+        if let Some(c) = cmd.confirm.as_ref().filter(|_| ask) {
+            self.panel = None;
+            self.confirm = Some(Confirmation { title: c.title.clone(), message: c.message.clone(), destructive: true, view_id: 0, action_id: 0, command: Some(id.to_string()) });
+            return vec![];
+        }
         self.record_use(id);
         self.panel = None;
         if let Some(link) = quicklinks::id_of(id).and_then(|i| self.quicklinks.iter().find(|l| l.id == i)).cloned() {
@@ -1169,6 +1184,7 @@ impl Core {
                 destructive: spec.style == ActionStyle::Destructive,
                 view_id,
                 action_id: spec.id,
+                command: None,
             });
             return vec![];
         }
@@ -1191,6 +1207,9 @@ impl Core {
 
     pub fn confirm_accept(&mut self) -> Vec<Effect> {
         let Some(c) = self.confirm.take() else { return vec![] };
+        if let Some(command) = c.command {
+            return self.start_command(&command, false);
+        }
         let e = self.invoke(c.view_id, c.action_id);
         self.finish(e)
     }
@@ -1294,7 +1313,7 @@ impl Core {
         let effects = match entry.target {
             PanelTarget::Runtime { view_id, action_id } => match entry.confirm {
                 Some(c) => {
-                    self.confirm = Some(Confirmation { title: c.title, message: c.message, destructive: entry.style == ActionStyle::Destructive, view_id, action_id });
+                    self.confirm = Some(Confirmation { title: c.title, message: c.message, destructive: entry.style == ActionStyle::Destructive, view_id, action_id, command: None });
                     vec![]
                 }
                 None => self.invoke(view_id, action_id),

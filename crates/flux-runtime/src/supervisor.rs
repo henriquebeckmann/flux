@@ -356,6 +356,7 @@ impl Supervisor {
                     icon: c.icon.clone().or_else(|| m.icon.clone()),
                     mode: c.mode,
                     extension: Some(m.name.clone()),
+                    confirm: c.confirm.clone(),
                 });
             }
             if !ext.prefs.is_empty() {
@@ -366,6 +367,7 @@ impl Supervisor {
                     icon: Some("gear".into()),
                     mode: CommandMode::View,
                     extension: Some(m.name.clone()),
+                    confirm: None,
                 });
             }
         }

@@ -651,3 +651,22 @@ end"#,
     assert_eq!(out["plain"]["password"], "only-a-password");
     assert_eq!(out["plain"]["has_otp"], false);
 }
+
+// -------------------------------------------------------------- system (lock, sleep, log out, restart, shut down)
+
+// Nothing here runs an entry: they would lock, log out or power off the machine running the tests.
+
+#[test]
+fn log_out_restart_and_shut_down_ask_in_the_launcher_before_they_run() {
+    let d = tempfile::tempdir().unwrap();
+    install_example(d.path(), "system");
+    let h = start_with(d.path(), Limits { slice_ms: 2000, ..Limits::default() }, Arc::new(MemSecretStore::default()));
+    let RuntimeEvent::CommandsRegistered(commands) = h.next() else { panic!("the commands come first") };
+    let ask = |id: &str| commands.iter().find(|c| c.id == id).unwrap_or_else(|| panic!("no {id}")).confirm.as_ref().map(|c| c.title.as_str());
+    assert_eq!(ask("system:logout"), Some("Log out?"));
+    assert_eq!(ask("system:restart"), Some("Restart the computer?"));
+    assert_eq!(ask("system:shutdown"), Some("Shut down the computer?"));
+    assert_eq!(ask("system:lock"), None);
+    assert_eq!(ask("system:sleep"), None);
+    assert!(commands.iter().filter(|c| c.id.starts_with("system:")).all(|c| c.mode == CommandMode::NoView), "no screen of their own");
+}

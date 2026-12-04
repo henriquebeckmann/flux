@@ -8,6 +8,7 @@ Additions since the first API 1 builds (all backwards compatible):
 * `ui.List`: `is_showing_detail` and, per item, `detail = ui.List.Item.Detail { markdown, ui.ProgressBar{…}, …, metadata }` split the screen into the list and a detail panel.
 * Native screens (not Lua yet) can also use `DetailBlock::Image` and `DetailBlock::Swatch` in a detail; the built-in Clipboard History uses them.
 * `flux.clipboard.setText(text, { sensitive, clear_after })` (and `flux.action.copy{ sensitive, clear_after }`): `sensitive` marks the copy so clipboard managers skip it; `clear_after` (seconds) empties the clipboard later unless something else was copied meanwhile.
+* `confirm = { title, message? }` on a command in `manifest.lua`: the launcher asks (the same popup as an action's `confirm`) before the command starts; only when confirmed is it run. For no-view commands that end the session or power the machine off (the System example).
 * `self:detach(fn)` on `ui.view`: background work that is not cancelled when the screen or the launcher closes (an action can `flux.ui.close()` and finish later).
 
 Deprecated (still working): `flux.ui.list` → `flux.ui.List`, `flux.ui.input` → `flux.ui.Input`; legacy permission names.

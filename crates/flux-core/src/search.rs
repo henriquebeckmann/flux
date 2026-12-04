@@ -65,7 +65,7 @@ mod tests {
     use flux_api::CommandMode;
 
     fn cmd(id: &str, title: &str) -> CommandInfo {
-        CommandInfo { id: id.into(), title: title.into(), subtitle: None, icon: None, mode: CommandMode::View, extension: None }
+        CommandInfo { id: id.into(), title: title.into(), subtitle: None, icon: None, mode: CommandMode::View, extension: None, confirm: None }
     }
 
     #[test]

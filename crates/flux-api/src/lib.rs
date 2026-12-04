@@ -92,6 +92,9 @@ pub struct CommandInfo {
     pub mode: CommandMode,
     /// `None` for built-in commands.
     pub extension: Option<String>,
+    /// Asked before the command runs (`confirm = { title, message }` in the manifest); only extensions set it.
+    #[serde(default)]
+    pub confirm: Option<Confirm>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

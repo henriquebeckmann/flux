@@ -46,7 +46,7 @@ impl T {
 }
 
 fn cmd(id: &str, title: &str, mode: CommandMode) -> CommandInfo {
-    CommandInfo { id: id.into(), title: title.into(), subtitle: None, icon: None, mode, extension: Some("demo".into()) }
+    CommandInfo { id: id.into(), title: title.into(), subtitle: None, icon: None, mode, extension: Some("demo".into()), confirm: None }
 }
 
 fn act(id: u64, title: &str, shortcut: Option<&str>) -> ActionSpec {
@@ -1730,4 +1730,32 @@ fn reset_to_root_is_chosen_in_settings_wins_over_the_config_and_is_remembered() 
     let mut again = Core::new(t.core.db.clone(), rt, Duration::from_secs(60));
     again.on_hide(Instant::now());
     assert!(!again.on_show(Instant::now() + Duration::from_secs(3600)), "remembered after a restart, over the config's 60 s");
+}
+
+#[test]
+fn a_command_whose_manifest_asks_shows_the_popup_first_and_runs_only_when_confirmed() {
+    let mut t = T::new(60);
+    let mut off = cmd("demo:poweroff", "Power Off", CommandMode::NoView);
+    off.confirm = Some(Confirm { title: "Power off?".into(), message: Some("Open programs are closed.".into()) });
+    t.core.on_event(RuntimeEvent::CommandsRegistered(vec![off, cmd("demo:sync", "Sync", CommandMode::NoView)]));
+    t.sent();
+
+    t.select("Power Off");
+    assert!(t.core.activate().is_empty());
+    let c = t.core.confirmation().expect("asks first");
+    assert_eq!((c.title.as_str(), c.message.as_deref(), c.destructive), ("Power off?", Some("Open programs are closed."), true));
+    assert!(t.sent().is_empty(), "nothing runs before the answer");
+    assert!(t.core.navigator().is_root(), "no screen in between");
+
+    t.core.confirm_cancel();
+    assert!(t.sent().is_empty());
+
+    t.core.activate();
+    t.core.confirm_accept();
+    assert!(matches!(t.sent().as_slice(), [RuntimeRequest::RunCommand { command_id }] if command_id == "demo:poweroff"));
+
+    t.core.back();
+    t.select("Sync");
+    t.core.activate();
+    assert!(t.core.confirmation().is_none(), "a command without confirm runs at once");
 }
