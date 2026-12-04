@@ -215,6 +215,12 @@ function M.new_instance(def, host)
     if type(fn) ~= "function" then error("self:task(name, fn) needs a function", 2) end
     host.task(name, fn)
   end
+  -- Runs `fn` in the background, NOT tied to this screen: it keeps going after the screen or the launcher
+  -- is closed (so an action can `flux.ui.close()` first and finish later). Ends when the extension unloads.
+  function self:detach(fn)
+    if type(fn) ~= "function" then error("self:detach(fn) needs a function", 2) end
+    host.detach(fn)
+  end
   -- Replaces the text of the search field (e.g. clear it after navigating into a folder).
   function self:set_search(text) host.set_search(text or "") end
   function self:cancel(name) host.cancel(name or "default") end
@@ -238,7 +244,7 @@ function M.extend(flux)
       title = spec.title or "Copy",
       shortcut = spec.shortcut,
       on_action = function()
-        flux.clipboard.setText(spec.text)
+        flux.clipboard.setText(spec.text, { sensitive = spec.sensitive, clear_after = spec.clear_after })
         flux.ui.close()
       end,
     }

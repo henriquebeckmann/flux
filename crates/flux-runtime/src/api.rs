@@ -211,13 +211,21 @@ fn clipboard(lua: &Lua, ctx: &Rc<CmdCtx>) -> R<Table> {
     })?)?;
 
     let c = ctx.clone();
-    t.set("setText", lua.create_async_function(move |_, text: String| {
+    t.set("setText", lua.create_async_function(move |_, (text, opts): (String, Option<Table>)| {
         let c = c.clone();
         async move {
             c.require(Capability::ClipboardWrite)?;
-            feed("wl-copy", &[], &text).await
+            let sensitive = opts.as_ref().and_then(|o| o.get::<Option<bool>>("sensitive").ok().flatten()).unwrap_or(false);
+            let clear_after = opts.as_ref().and_then(|o| o.get::<Option<f64>>("clear_after").ok().flatten()).filter(|s| *s > 0.0);
+            // `--sensitive` keeps clipboard managers (Flux's own history included) from recording it.
+            let args: &[&str] = if sensitive { &["--sensitive"] } else { &[] };
+            feed("wl-copy", args, &text).await
                 .or(feed("xclip", &["-selection", "clipboard"], &text).await)
-                .map_err(mlua::Error::runtime)
+                .map_err(mlua::Error::runtime)?;
+            if let Some(secs) = clear_after {
+                clear_later(text, Duration::from_secs_f64(secs.min(3600.0)));
+            }
+            Ok(())
         }
     })?)?;
 
@@ -236,6 +244,18 @@ fn clipboard(lua: &Lua, ctx: &Rc<CmdCtx>) -> R<Table> {
         })?)?;
     }
     Ok(t)
+}
+
+/// Empties the clipboard after `after`, but only if it still holds `text` (something copied meanwhile stays).
+/// A plain thread: it must outlive the screen and the command that asked for it.
+fn clear_later(text: String, after: Duration) {
+    std::thread::spawn(move || {
+        std::thread::sleep(after);
+        let current = std::process::Command::new("wl-paste").arg("--no-newline").stdin(Stdio::null()).stderr(Stdio::null()).output();
+        if matches!(current, Ok(o) if o.status.success() && o.stdout == text.as_bytes()) {
+            let _ = std::process::Command::new("wl-copy").arg("--clear").stdin(Stdio::null()).status();
+        }
+    });
 }
 
 async fn run_capture(bin: &str, args: &[&str]) -> Result<String, String> {

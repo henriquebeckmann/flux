@@ -15,6 +15,7 @@ return ui.view {
 |---|---|
 | `self.state` | read-only view of the state (`self.state.x = 1` raises) |
 | `self:set{ k = v }` / `self:unset("k")` / `self:update(fn)` | change state; `update`'s `fn(state)` returns a patch |
+| `self:detach(fn)` | run `fn` in the background **without tying it to the screen**: it keeps going after the screen or the launcher is closed (call `flux.ui.close()` first, finish the work later). Ends when the extension unloads |
 | `self:task(name, fn)` | run `fn` in the background. Starting a task with the same name **cancels the previous one** ("latest wins"); closing the screen cancels all of them. No wall-clock limit, but every stretch of Lua between two `await`s is CPU-limited |
 | `self:cancel(name)` | cancel a task |
 | `self:push(view)`, `self:pop()`, `self:close()` | navigate / hide the launcher |

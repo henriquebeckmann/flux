@@ -25,6 +25,8 @@ pub struct Hooks {
     pub schedule_render: Rc<dyn Fn()>,
     /// `self:task(name, fn)`.
     pub start_task: Rc<dyn Fn(u64, String, Function)>,
+    /// `self:detach(fn)`: work that is not tied to any screen.
+    pub detach: Rc<dyn Fn(Function)>,
     /// `self:cancel(name)`.
     pub cancel_task: Rc<dyn Fn(u64, String)>,
     /// The runtime itself closed a view (pop/replace): cancel what it was running.
@@ -323,6 +325,13 @@ impl Views {
         host.set("task", mk(self.lua.create_function(move |_, (name, f): (String, Function)| {
             if let Some(h) = w.upgrade().and_then(|v| v.hooks()) {
                 (h.start_task)(view_id, name, f);
+            }
+            Ok(())
+        }))?).map_err(|e| e.to_string())?;
+        let w = weak.clone();
+        host.set("detach", mk(self.lua.create_function(move |_, f: Function| {
+            if let Some(h) = w.upgrade().and_then(|v| v.hooks()) {
+                (h.detach)(f);
             }
             Ok(())
         }))?).map_err(|e| e.to_string())?;

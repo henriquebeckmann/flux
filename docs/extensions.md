@@ -109,7 +109,7 @@ return {
 | `flux.task` | `token()`, `sleep(seconds)` | – |
 | `flux.json` | `encode(v, pretty?)`, `decode(text)` | – |
 | `flux.navigation` | `push`, `replace`, `pop` | – |
-| `flux.clipboard` | `getText()`, `setText(s)`, `clear()` | `clipboard` |
+| `flux.clipboard` | `getText()`, `setText(s, { sensitive?, clear_after? })`, `clear()` | `clipboard` |
 | `flux.storage` | `get/set/remove/clear`, `cache.get/set(k, v, ttl)`, `secure.*` | – |
 | `flux.preferences` | `get`, `getAll`, `set` | – |
 | `flux.process` | `exec(cmd, args?, {cwd?, timeout?, signal?})`, `spawn(cmd, args?)`, `kill(pid, signal?)` | `process` |

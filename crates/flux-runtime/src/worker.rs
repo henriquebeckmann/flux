@@ -162,6 +162,8 @@ fn lower_priority() {
 enum Scope {
     Command(String),
     View(u64),
+    /// Started by `self:detach`: outlives the screen, ends with the extension.
+    Detached,
 }
 
 struct Worker {
@@ -346,6 +348,7 @@ impl Worker {
             let tag = match &scope {
                 Scope::Command(id) => id.clone(),
                 Scope::View(id) => self.views.tag_of(*id),
+                Scope::Detached => self.name().to_string(),
             };
             self.error(&tag, format!("too many things running at once (max {max}); wait for some to finish"));
             if let Scope::Command(command_id) = scope {
@@ -398,7 +401,7 @@ impl Worker {
 
     /// Wires the closures `Views` needs to start tasks, schedule renders and cancel work.
     fn install_hooks(self: &Rc<Self>) {
-        let (w1, w2, w3, w4, w5) = (Rc::downgrade(self), Rc::downgrade(self), Rc::downgrade(self), Rc::downgrade(self), Rc::downgrade(self));
+        let (w1, w2, w3, w4, w5, w6) = (Rc::downgrade(self), Rc::downgrade(self), Rc::downgrade(self), Rc::downgrade(self), Rc::downgrade(self), Rc::downgrade(self));
         self.views.set_hooks(Hooks {
             schedule_render: Rc::new(move || {
                 if let Some(w) = w1.upgrade() {
@@ -408,6 +411,11 @@ impl Worker {
             start_task: Rc::new(move |view_id, name, f| {
                 if let Some(w) = w2.upgrade() {
                     w.start_task(view_id, name, f);
+                }
+            }),
+            detach: Rc::new(move |f| {
+                if let Some(w) = w6.upgrade() {
+                    w.start_detached(f);
                 }
             }),
             cancel_task: Rc::new(move |view_id, name| {
@@ -451,6 +459,17 @@ impl Worker {
             let res = this.sb.guard.sliced(func.call_async::<()>(())).await;
             if let Err(e) = res {
                 this.error(&tag, format!("task '{label}': {e}"));
+            }
+        });
+    }
+
+    /// `self:detach(fn)`: background work that keeps going after the screen (or the launcher) is closed.
+    fn start_detached(self: &Rc<Self>, func: Function) {
+        let this = self.clone();
+        self.spawn_task(Scope::Detached, None, async move {
+            let res = this.sb.guard.sliced(func.call_async::<()>(())).await;
+            if let Err(e) = res {
+                this.error(this.name(), format!("detached task: {e}"));
             }
         });
     }

@@ -138,6 +138,9 @@ function View:update(fn) end
 ---@param name string
 ---@param fn fun()
 function View:task(name, fn) end
+---Runs `fn` in the background, not tied to the screen: it survives closing the screen or the launcher.
+---@param fn fun()
+function View:detach(fn) end
 ---@param name? string
 function View:cancel(name) end
 ---@param view any
@@ -266,7 +269,8 @@ function flux.preferences.set(name, value) end
 
 flux.clipboard = {}
 function flux.clipboard.getText() end
-function flux.clipboard.setText(text) end
+---@param opts? { sensitive?: boolean, clear_after?: number } `sensitive` keeps clipboard managers from recording it; `clear_after` (seconds) empties the clipboard later unless something else was copied.
+function flux.clipboard.setText(text, opts) end
 
 flux.process = {}
 function flux.process.exec(cmd, args, opts) end

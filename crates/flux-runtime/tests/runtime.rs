@@ -568,3 +568,37 @@ fn preferences_screen_survives_an_unavailable_secret_service() {
     assert!(h.next_error().contains("secure storage unavailable"));
     assert!(h.drain_for(Duration::from_millis(200)).is_empty(), "no Pop/Replace after a failed save");
 }
+
+#[test]
+fn clipboard_set_text_options_still_need_the_write_permission() {
+    let d = tempfile::tempdir().unwrap();
+    ext(d.path(), "cb", &[], &[("copy", "no-view")], &[("commands/copy.lua", "function main() flux.clipboard.setText('x', { sensitive = true, clear_after = 5 }) end")]);
+    let h = start(d.path());
+    let _ = h.next();
+    h.run("cb:copy");
+    assert!(h.next_error().contains("permission"));
+}
+
+#[test]
+fn a_detached_task_survives_the_screen_that_started_it() {
+    let d = tempfile::tempdir().unwrap();
+    ext(d.path(), "det", &[], &[("main", "view")], &[("commands/main.lua", r#"function main()
+  return flux.ui.view {
+    render = function(self)
+      return flux.ui.List { flux.ui.List.Section { key = "s", items = { flux.ui.List.Item { key = "a", title = "a", actions = { flux.ui.Action { title = "Go", on_action = function()
+        self:detach(function() flux.task.sleep(0.5); flux.storage.set("done", "yes") end)
+      end } } } } } }
+    end,
+  }
+end"#)]);
+    let h = start(d.path());
+    let _ = h.next();
+    h.run("det:main");
+    let (view_id, node) = h.next_push();
+    let action_id = list(node).item(0).unwrap().actions[0].actions[0].id;
+    h.handle.send(RuntimeRequest::InvokeAction { view_id, action_id });
+    // let the action run and start the detached task, then leave the screen
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    h.handle.send(RuntimeRequest::ViewClosed { view_id });
+    assert_eq!(h.wait_local("det", "done"), "\"yes\"");
+}
