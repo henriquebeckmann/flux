@@ -496,16 +496,18 @@ fn accessory(a: &Accessory, cx: &mut App) -> AnyElement {
     row.into_any_element()
 }
 
-/// A section title. Between sections the text sits low, so the space above separates the groups; the first one
-/// has nothing above it, so it is centred and the space is the same above and below.
+/// A section title. Between sections the text sits low, so the space above separates the groups. The first one
+/// has the list's own 8 px padding above it, so its text sits a little higher in the row: that padding plus the
+/// gap above the text then equals the gap below it.
 fn header_row(title: &Option<String>, subtitle: &Option<String>, first: bool) -> AnyElement {
     div()
         .h(px(HEADER_H))
         .px_5()
         .flex()
         .gap_2()
-        .when(first, |d| d.items_center())
-        .when(!first, |d| d.items_end().pb_1())
+        .items_end()
+        .when(first, |d| d.pb_3())
+        .when(!first, |d| d.pb_1())
         .text_size(px(11.))
         .text_color(theme::text_faint())
         .child(div().font_weight(FontWeight::BOLD).child(title.clone().unwrap_or_default().to_uppercase()))
