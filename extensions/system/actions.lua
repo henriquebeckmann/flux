@@ -23,6 +23,18 @@ local actions = {
     shutdown = function() run("systemctl", { "poweroff", "-i" }) end,
 }
 
+--- The entries of the Power menu, in order. Same text as the manifest `confirm` of the separate commands.
+M.menu = {
+    { key = "lock", title = "Lock Screen", subtitle = "Lock the screen", icon = "lock" },
+    { key = "sleep", title = "Sleep", subtitle = "Lock the screen and suspend the computer", icon = "clock" },
+    { key = "logout", title = "Log Out", subtitle = "End the session", icon = "user",
+      confirm = { title = "Log out?", message = "The session ends and open programs are closed." } },
+    { key = "restart", title = "Restart", subtitle = "Restart the computer", icon = "refresh",
+      confirm = { title = "Restart the computer?", message = "Open programs are closed." } },
+    { key = "shutdown", title = "Shut Down", subtitle = "Turn the computer off", icon = "x",
+      confirm = { title = "Shut down the computer?", message = "Open programs are closed." } },
+}
+
 --- The `main` of a command: closes the launcher first, then works on (sleep takes a moment and must not hold the screen).
 function M.command(key)
     local action = actions[key]

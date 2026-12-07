@@ -6,6 +6,7 @@ return {
     api_version = 1,
 
     commands = {
+        { name = "power", title = "Power Menu", description = "Lock, sleep, log out, restart or shut down", icon = "lock", mode = "view" },
         { name = "lock", title = "Lock Screen", description = "Lock the screen", icon = "lock", mode = "no-view" },
         { name = "sleep", title = "Sleep", description = "Lock the screen and suspend the computer", icon = "clock", mode = "no-view" },
         { name = "logout", title = "Log Out", description = "End the session", icon = "user", mode = "no-view",

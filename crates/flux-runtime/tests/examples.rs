@@ -668,5 +668,6 @@ fn log_out_restart_and_shut_down_ask_in_the_launcher_before_they_run() {
     assert_eq!(ask("system:shutdown"), Some("Shut down the computer?"));
     assert_eq!(ask("system:lock"), None);
     assert_eq!(ask("system:sleep"), None);
-    assert!(commands.iter().filter(|c| c.id.starts_with("system:")).all(|c| c.mode == CommandMode::NoView), "no screen of their own");
+    assert!(commands.iter().filter(|c| c.id.starts_with("system:") && c.id != "system:power").all(|c| c.mode == CommandMode::NoView), "no screen of their own");
+    assert_eq!(commands.iter().find(|c| c.id == "system:power").map(|c| c.mode), Some(CommandMode::View), "the menu has a screen");
 }
