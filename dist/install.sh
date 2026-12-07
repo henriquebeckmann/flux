@@ -18,7 +18,12 @@ install -Dm755 "$bin" "$prefix/bin/flux"
 install -Dm644 "$here/dist/dev.flux.Launcher.desktop" "$prefix/share/applications/dev.flux.Launcher.desktop"
 install -Dm644 "$here/dist/dev.flux.Launcher.svg" "$prefix/share/icons/hicolor/scalable/apps/dev.flux.Launcher.svg"
 mkdir -p "$prefix/share/flux/extensions"
-cp -r "$here"/extensions/. "$prefix/share/flux/extensions/"
+# demo and github are development examples; they only load from the repository with `flux daemon --dev`
+for d in "$here"/extensions/*/; do
+  name=$(basename "$d")
+  case "$name" in demo|github) continue;; esac
+  cp -r "$d" "$prefix/share/flux/extensions/"
+done
 if [ "$autostart" = 1 ]; then
   unit="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
   mkdir -p "$unit"
