@@ -342,7 +342,7 @@ fn icon_value(b: &Build, v: Value, path: &str) -> R<Option<Icon>> {
                 let tint = color(&p, "tint")?;
                 let kind = match (p.str("name")?, p.str("text")?, p.raw("image")?) {
                     (Some(n), None, Value::Nil) => {
-                        if !BUILTIN_ICONS.contains(&n.as_str()) {
+                        if !is_builtin_icon(n.as_str()) {
                             return Err(format!("{}: unknown icon '{n}' (see docs/ui-components.md for the list)", p.at("name")));
                         }
                         IconKind::Named(n)
@@ -674,7 +674,7 @@ fn grid_item(b: &mut Build, t: &Table, path: &str, flat: &mut usize) -> R<GridIt
             let file_like = s.starts_with("http://") || s.starts_with("https://") || s.contains('/') || (s.contains('.') && !s.contains(' '));
             if file_like {
                 GridContent::Image(string_source(b, &cpath, &s).map(|source| Image { source, mask: ImageMask::None, fallback: None })?)
-            } else if BUILTIN_ICONS.contains(&s.as_str()) {
+            } else if is_builtin_icon(s.as_str()) {
                 GridContent::Icon(Icon::from_str(&s))
             } else {
                 GridContent::Text(s)

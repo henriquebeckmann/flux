@@ -12,7 +12,6 @@ use gpui::{
 };
 
 use super::{
-    icons,
     text_area::TextArea,
     text_input::{TextInput, TextInputEvent},
     theme,
@@ -941,7 +940,6 @@ impl Render for FormUi {
         }
         let popup_open = self.open.is_some();
         let fields: Vec<AnyElement> = view.fields.iter().enumerate().map(|(i, f)| self.render_field(i, f, &state, i == focus, cx)).collect();
-        let _ = icons::available;
         div()
             .id("form-scroll")
             .size_full()

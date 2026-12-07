@@ -7,13 +7,28 @@ use serde::{Deserialize, Serialize};
 
 use crate::{ActionSection, Shortcut};
 
-/// Names of the icons shipped with the launcher (drawn as SVG). Any other icon string is text/emoji.
-pub const BUILTIN_ICONS: &[&str] = &[
-    "app", "archive", "at", "bell", "book", "bookmark", "calculator", "calendar", "check", "chevron-right", "clipboard",
-    "clock", "code", "copy", "cpu", "download", "external-link", "file", "file-text", "film", "folder", "folder-open",
-    "gear", "git-branch", "globe", "hard-drive", "history", "image", "info", "key", "link", "list", "lock", "music",
-    "package", "plus", "refresh", "search", "star", "tag", "terminal", "trash", "user", "warning", "x",
+include!(concat!(env!("OUT_DIR"), "/lucide_names.rs"));
+
+/// Names this launcher used before it bundled Lucide, kept working: (old name, Lucide icon).
+pub const ICON_ALIASES: &[(&str, &str)] = &[
+    ("app", "app-window"),
+    ("at", "at-sign"),
+    ("gear", "settings"),
+    ("refresh", "refresh-cw"),
+    ("trash", "trash-2"),
+    ("warning", "triangle-alert"),
 ];
+
+/// The Lucide icon a built-in name draws: itself, or what an old alias points to.
+pub fn builtin_icon_file(name: &str) -> Option<&str> {
+    let name = ICON_ALIASES.iter().find(|(old, _)| *old == name).map_or(name, |(_, new)| new);
+    LUCIDE_NAMES.binary_search(&name).ok().map(|i| LUCIDE_NAMES[i])
+}
+
+/// `true` for an icon the launcher draws as SVG (a Lucide name or an old alias). Any other icon string is text/emoji.
+pub fn is_builtin_icon(name: &str) -> bool {
+    builtin_icon_file(name).is_some()
+}
 
 // ---------------------------------------------------------------------------
 // Images and icons
@@ -57,7 +72,7 @@ pub struct Image {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum IconKind {
-    /// One of [`BUILTIN_ICONS`].
+    /// A Lucide icon name (or an old alias, see [`ICON_ALIASES`]).
     Named(String),
     /// A short text or emoji.
     Text(String),
@@ -74,7 +89,7 @@ pub struct Icon {
 impl Icon {
     /// A bare string: builtin icon name if it is one, otherwise text.
     pub fn from_str(s: &str) -> Icon {
-        let kind = if BUILTIN_ICONS.contains(&s) { IconKind::Named(s.into()) } else { IconKind::Text(s.into()) };
+        let kind = if is_builtin_icon(s) { IconKind::Named(s.into()) } else { IconKind::Text(s.into()) };
         Icon { kind, tint: None }
     }
 }
