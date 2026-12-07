@@ -219,6 +219,8 @@ pub enum RuntimeRequest {
     SearchChanged { view_id: u64, text: String },
     /// The selected item changed (only sent if the view declared `on_selection_change`).
     SelectionChanged { view_id: u64, key: Option<String> },
+    /// The header filter changed (only sent if the view declared `on_filter_change`); `None` = all.
+    FilterChanged { view_id: u64, value: Option<String> },
     /// A form field changed (only sent if the field declared `on_change`).
     FormChanged { view_id: u64, field: String, value: FieldValue },
     /// The user submitted a form whose declarative rules passed.

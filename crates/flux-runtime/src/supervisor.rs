@@ -714,6 +714,11 @@ impl Supervisor {
                     self.send(&ext, WorkerMsg::Selection { view_id, key });
                 }
             }
+            RuntimeRequest::FilterChanged { view_id, value } => {
+                if let Some(ext) = self.owner_of(view_id) {
+                    self.send(&ext, WorkerMsg::Filter { view_id, value });
+                }
+            }
             RuntimeRequest::FormChanged { view_id, field, value } => {
                 if let Some(ext) = self.owner_of(view_id) {
                     self.send(&ext, WorkerMsg::FormChanged { view_id, field, value });

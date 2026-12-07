@@ -302,6 +302,8 @@ pub struct Core {
     root_results: Vec<CommandInfo>,
     nav: Navigator,
     panel: Option<ActionPanelModel>,
+    /// Header filter menu: highlighted row (0 = all).
+    filter_menu: Option<usize>,
     confirm: Option<Confirmation>,
     error: Option<String>,
     history: Vec<String>,
@@ -402,6 +404,7 @@ impl Core {
             root_results: vec![],
             nav: Navigator::default(),
             panel: None,
+            filter_menu: None,
             confirm: None,
             error: None,
             history: vec![],
@@ -662,16 +665,21 @@ impl Core {
                 Model { rows, vis, layout: None }
             }
             Screen::View { node: ViewNode::List(v), .. } => {
-                let vis = visible::visible_list(v, q);
+                let vis = visible::visible_list(v, q, self.core_filter(v.events.filter_change));
                 Model { rows: visible::display_list(v, &vis), vis, layout: None }
             }
             Screen::View { node: ViewNode::Grid(v), .. } => {
-                let vis = visible::visible_grid(v, q);
+                let vis = visible::visible_grid(v, q, self.core_filter(v.events.filter_change));
                 let (layout, rows) = visible::display_grid(v, &vis, self.grid_columns(v));
                 Model { rows, vis, layout: Some(layout) }
             }
             _ => Model::default(),
         }
+    }
+
+    /// The filter the core applies itself (views without `on_filter_change`).
+    fn core_filter(&self, handled_by_extension: bool) -> Option<&str> {
+        if handled_by_extension { None } else { self.nav.top().filter.as_deref() }
     }
 
     fn grid_columns(&self, v: &GridView) -> usize {
@@ -1080,6 +1088,7 @@ impl Core {
         }
         self.history_idx = None;
         self.panel = None;
+        self.filter_menu = None;
         self.confirm = None;
         self.set_query("");
         self.run_command(id)
@@ -1094,6 +1103,7 @@ impl Core {
         if id == CALC_RESULT {
             let Some((_, result)) = self.calc_row.clone() else { return vec![] };
             self.panel = None;
+            self.filter_menu = None;
             return self.finish(vec![Effect::CopyText(result), Effect::Hide]);
         }
         let Some(cmd) = self.commands().into_iter().find(|c| c.id == id) else {
@@ -1102,11 +1112,13 @@ impl Core {
         };
         if let Some(c) = cmd.confirm.as_ref().filter(|_| ask) {
             self.panel = None;
+            self.filter_menu = None;
             self.confirm = Some(Confirmation { title: c.title.clone(), message: c.message.clone(), destructive: true, view_id: 0, action_id: 0, command: Some(id.to_string()) });
             return vec![];
         }
         self.record_use(id);
         self.panel = None;
+        self.filter_menu = None;
         if let Some(link) = quicklinks::id_of(id).and_then(|i| self.quicklinks.iter().find(|l| l.id == i)).cloned() {
             let typed = if self.nav.is_root() {
                 let query = self.query();
@@ -1294,8 +1306,97 @@ impl Core {
         self.panel.as_mut()
     }
 
+    // ------------------------------------------------------- header filter
+
+    /// The header filter of the current view, if it declares one.
+    pub fn view_filter(&self) -> Option<&flux_api::ViewFilter> {
+        self.screen().node().and_then(|n| n.filter())
+    }
+
+    /// Label of the chosen option (the "all" label when nothing is chosen).
+    pub fn filter_label(&self) -> Option<String> {
+        let f = self.view_filter()?;
+        let cur = self.nav.top().filter.as_deref();
+        Some(cur.and_then(|c| f.options.iter().find(|o| o.value == c)).map_or_else(|| f.all_label.clone(), |o| o.title.clone()))
+    }
+
+    /// Rows of the filter menu: `(label, chosen)`, "all" first.
+    pub fn filter_rows(&self) -> Vec<(String, bool)> {
+        let Some(f) = self.view_filter() else { return vec![] };
+        let cur = self.nav.top().filter.as_deref();
+        std::iter::once((f.all_label.clone(), cur.is_none()))
+            .chain(f.options.iter().map(|o| (o.title.clone(), cur == Some(o.value.as_str()))))
+            .collect()
+    }
+
+    /// Highlighted row of the open filter menu.
+    pub fn filter_menu(&self) -> Option<usize> {
+        self.filter_menu
+    }
+
+    /// Opens (or closes) the filter menu. Returns whether it is open.
+    pub fn toggle_filter_menu(&mut self) -> bool {
+        if self.filter_menu.take().is_some() {
+            return false;
+        }
+        if self.view_filter().is_none() || self.confirm.is_some() {
+            return false;
+        }
+        self.panel = None;
+        let at = self.filter_rows().iter().position(|(_, on)| *on).unwrap_or(0);
+        self.filter_menu = Some(at);
+        true
+    }
+
+    pub fn close_filter_menu(&mut self) {
+    self.filter_menu = None;
+    }
+
+    pub fn filter_menu_move(&mut self, delta: isize) {
+        let n = self.filter_rows().len() as isize;
+        if let (Some(at), true) = (self.filter_menu.as_mut(), n > 0) {
+            *at = (*at as isize + delta).rem_euclid(n) as usize;
+        }
+    }
+
+    /// Highlights a row (mouse).
+    pub fn filter_menu_set(&mut self, row: usize) {
+        if let Some(at) = self.filter_menu.as_mut() {
+            *at = row;
+        }
+    }
+
+    /// Chooses the highlighted row and closes the menu.
+    pub fn filter_menu_select(&mut self) {
+        let Some(at) = self.filter_menu.take() else { return };
+        let value = match (at, self.view_filter()) {
+            (0, _) | (_, None) => None,
+            (i, Some(f)) => f.options.get(i - 1).map(|o| o.value.clone()),
+        };
+        self.set_filter(value);
+    }
+
+    /// Picks an option of the header filter (`None` = all). The query is kept; the selection restarts.
+    pub fn set_filter(&mut self, value: Option<String>) {
+        if self.view_filter().is_none() || self.nav.top().filter == value {
+            return;
+        }
+        let top = self.nav_mut().top_mut();
+        top.filter = value.clone();
+        top.selected = 0;
+        top.selected_key = None;
+        self.resync_selection();
+        if let Screen::View { view_id, node, .. } = self.screen() {
+            if node.events().is_some_and(|e| e.filter_change) {
+                let view_id = *view_id;
+                self.runtime.send(RuntimeRequest::FilterChanged { view_id, value });
+            }
+        }
+    }
+
     /// Ctrl+K. Returns whether a panel is now open.
     pub fn toggle_panel(&mut self) -> bool {
+    self.filter_menu = None;
         if self.panel.take().is_some() {
             return false;
         }
@@ -1370,12 +1471,14 @@ impl Core {
 
     pub fn close_panel(&mut self) {
         self.panel = None;
+        self.filter_menu = None;
     }
 
     /// Executes the panel's selected entry and closes the panel.
     pub fn run_panel_selected(&mut self) -> Vec<Effect> {
         let Some(entry) = self.panel.as_ref().and_then(|p| p.current()).cloned() else { return vec![] };
         self.panel = None;
+        self.filter_menu = None;
         let effects = match entry.target {
             PanelTarget::Runtime { view_id, action_id } => match entry.confirm {
                 Some(c) => {
@@ -1482,6 +1585,9 @@ impl Core {
         if self.confirm.take().is_some() {
             return vec![];
         }
+        if self.filter_menu.take().is_some() {
+            return vec![];
+        }
         if self.panel.take().is_some() {
             return vec![];
         }
@@ -1531,6 +1637,7 @@ impl Core {
                 let live = matches!(&nav, NavEvent::Update { .. } | NavEvent::FormErrors { .. } | NavEvent::SetSearch { .. });
                 if !live {
                     self.panel = None;
+                    self.filter_menu = None;
                     self.confirm = None;
                     self.error = None;
                 }
@@ -1600,6 +1707,7 @@ impl Core {
     fn extension_gone(&mut self, extension: &str, views: &[u64], what: &str) {
         if self.nav_mut().close_extension(views, extension) {
             self.panel = None;
+            self.filter_menu = None;
             self.confirm = None;
             self.error = Some(format!("{extension} {what}; its screen was closed"));
             self.resync_selection();
@@ -1614,6 +1722,7 @@ impl Core {
         self.hidden_since = Some(now);
         self.flush_calc();
         self.panel = None;
+        self.filter_menu = None;
         self.confirm = None;
         self.error = None;
     }
@@ -1692,6 +1801,7 @@ impl Core {
         self.native.insert(id, native.actions);
         self.nav_mut().push_view(id, title, native.node);
         self.panel = None;
+        self.filter_menu = None;
         self.resync_selection();
         self.bump();
         id
@@ -1916,6 +2026,7 @@ impl Core {
     /// Opens a quicklink in the browser with `typed` (what followed its keyword) in its `{query}`.
     fn open_quicklink(&mut self, link: &Quicklink, typed: &str) -> Vec<Effect> {
         self.panel = None;
+        self.filter_menu = None;
         let clipboard = if link.needs_clipboard() && self.history_enabled {
             self.db.clip_history(20).into_iter().find(|e| e.kind.is_text()).map(|e| e.content).unwrap_or_default()
         } else {

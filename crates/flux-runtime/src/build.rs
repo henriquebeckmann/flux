@@ -239,6 +239,10 @@ fn events(b: &mut Build, p: &Props) -> R<Events> {
         b.callback("on_search_change", f);
         e.search_change = true;
     }
+    if let Some(f) = p.func("on_filter_change")? {
+        b.callback("on_filter_change", f);
+        e.filter_change = true;
+    }
     if let Some(f) = p.func("on_selection_change")? {
         b.callback("on_selection_change", f);
         e.selection_change = true;
@@ -263,6 +267,12 @@ fn events(b: &mut Build, p: &Props) -> R<Events> {
         }
     }
     Ok(e)
+}
+
+fn view_filter(b: &Build, p: &Props, path: &str) -> R<Option<ViewFilter>> {
+    let Some(t) = p.table("filter")? else { return Ok(None) };
+    let fp = Props::new(&t, path, &["all_label", "options"])?;
+    Ok(Some(ViewFilter { all_label: fp.str("all_label")?.unwrap_or_else(|| "All".into()), options: options(&t, path, b)? }))
 }
 
 fn color(p: &Props, key: &str) -> R<Option<String>> {
@@ -480,7 +490,7 @@ fn claim_key(b: &mut Build, key: &str, path: &str) -> R<()> {
 
 const LIST_PROPS: &[&str] = &[
     "title", "search_bar_placeholder", "filtering", "is_loading", "is_showing_detail", "empty", "empty_title", "items", "actions",
-    "selected_key", "on_search_change", "on_selection_change", "on_key", "on_appear", "on_disappear",
+    "selected_key", "filter", "on_search_change", "on_selection_change", "on_filter_change", "on_key", "on_appear", "on_disappear",
 ];
 
 fn list(b: &mut Build, t: &Table) -> R<ListView> {
@@ -495,6 +505,7 @@ fn list(b: &mut Build, t: &Table) -> R<ListView> {
         ..Default::default()
     };
     view.events = events(b, &p)?;
+    view.filter = view_filter(b, &p, "List.filter")?;
     view.actions = action_sections(b, p.raw("actions")?, "global", "List.actions")?;
     if let Some(e) = p.table("empty")? {
         view.empty = empty_view(b, &e, "List.empty")?;
@@ -587,7 +598,7 @@ fn grid(b: &mut Build, t: &Table) -> R<GridView> {
         "Grid",
         &[
             "title", "search_bar_placeholder", "filtering", "is_loading", "size", "columns", "fit", "title_in_footer", "empty", "items", "actions",
-            "selected_key", "on_search_change", "on_selection_change", "on_key", "on_appear", "on_disappear",
+            "selected_key", "filter", "on_search_change", "on_selection_change", "on_filter_change", "on_key", "on_appear", "on_disappear",
         ],
     )?;
     let size = match p.raw("size")? {
@@ -625,6 +636,7 @@ fn grid(b: &mut Build, t: &Table) -> R<GridView> {
         ..Default::default()
     };
     view.events = events(b, &p)?;
+    view.filter = view_filter(b, &p, "Grid.filter")?;
     view.actions = action_sections(b, p.raw("actions")?, "global", "Grid.actions")?;
     if let Some(e) = p.table("empty")? {
         view.empty = empty_view(b, &e, "Grid.empty")?;

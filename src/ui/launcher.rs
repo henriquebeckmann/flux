@@ -19,7 +19,7 @@ use super::{
 
 actions!(
     flux_launcher,
-    [Confirm, Back, SelectNext, SelectPrev, SelectLeft, SelectRight, ToggleActions, HistoryPrev, HistoryNext, FocusNext, FocusPrev, PageUp, PageDown]
+    [Confirm, Back, SelectNext, SelectPrev, SelectLeft, SelectRight, ToggleActions, ToggleFilter, HistoryPrev, HistoryNext, FocusNext, FocusPrev, PageUp, PageDown]
 );
 
 const KEY_CONTEXT: &str = "Launcher";
@@ -45,6 +45,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-n", SelectNext, c),
         KeyBinding::new("ctrl-p", SelectPrev, c),
         KeyBinding::new("ctrl-k", ToggleActions, c),
+        KeyBinding::new("ctrl-shift-f", ToggleFilter, c),
         KeyBinding::new("ctrl-up", HistoryPrev, c),
         KeyBinding::new("ctrl-down", HistoryNext, c),
         KeyBinding::new("tab", FocusNext, c),
@@ -264,10 +265,17 @@ impl Launcher {
     // ------------------------------------------------------------ actions
 
     fn confirm(&mut self, _: &Confirm, window: &mut Window, cx: &mut Context<Self>) {
-        let (panel, confirming) = {
+        let (panel, confirming, filtering) = {
             let c = self.core.read(cx);
-            (c.panel().is_some(), c.confirmation().is_some())
+            (c.panel().is_some(), c.confirmation().is_some(), c.filter_menu().is_some())
         };
+        if filtering {
+            self.run(window, cx, |c| {
+                c.filter_menu_select();
+                vec![]
+            });
+            return;
+        }
         if !panel && !confirming {
             if let Some(f) = self.form_ui(cx) {
                 if f.update(cx, |f, cx| f.key(FormKey::Enter, window, cx)) {
@@ -282,7 +290,7 @@ impl Launcher {
     fn back(&mut self, _: &Back, window: &mut Window, cx: &mut Context<Self>) {
         let blocked = {
             let c = self.core.read(cx);
-            c.panel().is_some() || c.confirmation().is_some()
+            c.panel().is_some() || c.confirmation().is_some() || c.filter_menu().is_some()
         };
         if !blocked {
             if let Some(f) = self.form_ui(cx) {
@@ -300,6 +308,13 @@ impl Launcher {
             (c.panel().is_some(), c.confirmation().is_some(), c.form().is_some(), c.detail().is_some())
         };
         if confirming {
+            return;
+        }
+        if self.core.read(cx).filter_menu().is_some() {
+            self.run(window, cx, |c| {
+                c.filter_menu_move(if up { -1 } else { 1 });
+                vec![]
+            });
             return;
         }
         if panel {
@@ -412,6 +427,13 @@ impl Launcher {
             });
             self.sync(window, cx);
         }
+    }
+
+    fn toggle_filter(&mut self, _: &ToggleFilter, window: &mut Window, cx: &mut Context<Self>) {
+        self.run(window, cx, |c| {
+            c.toggle_filter_menu();
+            vec![]
+        });
     }
 
     fn toggle_actions(&mut self, _: &ToggleActions, window: &mut Window, cx: &mut Context<Self>) {
@@ -806,6 +828,8 @@ impl Render for Launcher {
         };
         let has_actions = !matches!(screen, Screen::Loading { .. } | Screen::View { node: flux_api::ViewNode::Input(_), .. }) && (primary.is_some() || is_form);
 
+        let filter_label = self.core.read(cx).filter_label();
+        let filter_open = self.core.read(cx).filter_menu().is_some();
         let panel = self.core.read(cx).panel().map(|p| {
             let rows = p.rows();
             let selected = p.selected_index();
@@ -865,6 +889,51 @@ impl Render for Launcher {
                 )
         });
 
+        let filter_menu = self.core.read(cx).filter_menu().map(|selected| {
+            let rows = self.core.read(cx).filter_rows();
+            div()
+                .absolute()
+                .top(px(56.))
+                .right(px(16.))
+                .occlude()
+                .w(px(240.))
+                .max_h(px(320.))
+                .flex()
+                .flex_col()
+                .rounded_lg()
+                .border_1()
+                .border_color(theme::border())
+                .bg(theme::panel_background())
+                .shadow_lg()
+                .overflow_hidden()
+                .child(
+                    div().id("filter-rows").flex_1().overflow_y_scroll().py_1().children(rows.into_iter().enumerate().map(|(i, (label, on))| {
+                        div()
+                            .id(("filter-row", i))
+                            .mx_1()
+                            .px_2()
+                            .h(px(32.))
+                            .rounded_md()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .cursor_pointer()
+                            .text_size(px(13.))
+                            .when(i == selected, |d| d.bg(theme::selected()))
+                            .hover(|h| h.bg(theme::hover()))
+                            .child(div().flex_1().truncate().child(label))
+                            .when(on, |d| d.child(svg().path("icons/check.svg").size(px(14.)).flex_none().text_color(theme::text_dim())))
+                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                                this.run(window, cx, |c| {
+                                    c.filter_menu_set(i);
+                                    c.filter_menu_select();
+                                    vec![]
+                                })
+                            }))
+                    })),
+                )
+        });
+
         let confirm_overlay = confirmation.map(|c| {
             div()
                 .absolute()
@@ -903,6 +972,7 @@ impl Render for Launcher {
             .on_action(cx.listener(Self::select_left))
             .on_action(cx.listener(Self::select_right))
             .on_action(cx.listener(Self::toggle_actions))
+            .on_action(cx.listener(Self::toggle_filter))
             .on_action(cx.listener(Self::history_prev))
             .on_action(cx.listener(Self::history_next))
             .on_action(cx.listener(Self::focus_next))
@@ -945,7 +1015,30 @@ impl Render for Launcher {
                     })
                     .when(shows_search && depth <= 1, |d| d.child(svg().path("icons/search.svg").size(px(22.)).flex_none().text_color(theme::text_faint())))
                     .when(shows_search, |d| d.child(self.input.clone()))
-                    .when(!shows_search, |d| d.child(div().text_color(theme::text()).child(screen_title(&screen)))),
+                    .when(!shows_search, |d| d.child(div().text_color(theme::text()).child(screen_title(&screen))))
+                    .when_some(filter_label, |d, label| {
+                        d.child(
+                            div()
+                                .id("filter-button")
+                                .flex_none()
+                                .h(px(28.))
+                                .px_2()
+                                .rounded_md()
+                                .cursor_pointer()
+                                .flex()
+                                .items_center()
+                                .gap_1p5()
+                                .text_size(px(13.))
+                                .text_color(theme::text_dim())
+                                .bg(theme::chip())
+                                .when(filter_open, |d| d.bg(theme::hover()).text_color(theme::text()))
+                                .hover(|h| h.bg(theme::hover()).text_color(theme::text()))
+                                .child(svg().path("icons/layout-grid.svg").size(px(14.)).flex_none().text_color(theme::text_dim()))
+                                .child(label)
+                                .child(svg().path(if filter_open { "icons/chevron-up.svg" } else { "icons/chevron-down.svg" }).size(px(14.)).flex_none().text_color(if filter_open { theme::text() } else { theme::text_dim() }))
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.toggle_filter(&ToggleFilter, window, cx))),
+                        )
+                    }),
             )
             .child(loading_bar(loading))
             .child(div().flex_1().min_h_0().py_2().child(body))
@@ -973,6 +1066,7 @@ impl Render for Launcher {
                     ),
             )
             .children(panel)
+            .children(filter_menu)
             .children(confirm_overlay)
     }
 }

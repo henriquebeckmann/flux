@@ -113,11 +113,21 @@ pub struct Tag {
 // Shared pieces
 // ---------------------------------------------------------------------------
 
+/// Header dropdown of a list/grid ("All Categories"): narrows the results to one option.
+/// The current choice lives in the core; `None` means "all".
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ViewFilter {
+    pub all_label: String,
+    pub options: Vec<FieldOption>,
+}
+
 /// Which events the view's author listens to, so the core only forwards what is used.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Events {
     pub search_change: bool,
     pub selection_change: bool,
+    /// `on_filter_change`: the user picked another option of the header filter.
+    pub filter_change: bool,
     /// View-scoped shortcuts (`on_key`), matched by the core before the text field.
     pub key_bindings: Vec<KeyBinding>,
 }
@@ -206,6 +216,14 @@ impl ViewNode {
         }
     }
 
+    pub fn filter(&self) -> Option<&ViewFilter> {
+        match self {
+            ViewNode::List(v) => v.filter.as_ref(),
+            ViewNode::Grid(v) => v.filter.as_ref(),
+            _ => None,
+        }
+    }
+
     pub fn events(&self) -> Option<&Events> {
         match self {
             ViewNode::List(v) => Some(&v.events),
@@ -245,6 +263,7 @@ pub struct ListView {
     pub actions: Vec<ActionSection>,
     /// Select this item when the view is shown/refreshed.
     pub selected_key: Option<String>,
+    pub filter: Option<ViewFilter>,
     pub events: Events,
 }
 
@@ -260,6 +279,7 @@ impl Default for ListView {
             sections: vec![],
             actions: vec![],
             selected_key: None,
+            filter: None,
             events: Events::default(),
         }
     }
@@ -382,6 +402,7 @@ pub struct GridView {
     pub sections: Vec<Section<GridItem>>,
     pub actions: Vec<ActionSection>,
     pub selected_key: Option<String>,
+    pub filter: Option<ViewFilter>,
     pub events: Events,
 }
 
@@ -400,6 +421,7 @@ impl Default for GridView {
             sections: vec![],
             actions: vec![],
             selected_key: None,
+            filter: None,
             events: Events::default(),
         }
     }

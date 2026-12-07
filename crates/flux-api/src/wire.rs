@@ -44,6 +44,7 @@ pub enum ToHost {
     Invoke { view_id: u64, action_id: u64 },
     Submit { view_id: u64, text: String },
     Search { view_id: u64, text: String },
+    Filter { view_id: u64, value: Option<String> },
     Selection { view_id: u64, key: Option<String> },
     FormChanged { view_id: u64, field: String, value: FieldValue },
     FormSubmit { view_id: u64, values: Vec<(String, FieldValue)> },

@@ -40,6 +40,8 @@ pub struct Entry {
     /// Identity of the selected item: survives re-renders that move/insert items.
     pub selected_key: Option<String>,
     pub form: Option<FormState>,
+    /// Chosen option of the header filter (`None` = all).
+    pub filter: Option<String>,
     /// Last key reported with `on_selection_change`, to avoid repeating events.
     pub reported_key: Option<Option<String>>,
 }
@@ -59,7 +61,7 @@ impl Entry {
             Some(ViewNode::Grid(g)) => g.selected_key.clone(),
             _ => None,
         };
-        Self { screen, query, selected: 0, selected_key, form, reported_key: None }
+        Self { screen, query, selected: 0, selected_key, form, filter: None, reported_key: None }
     }
 }
 

@@ -169,6 +169,7 @@ fn list_props(v: &ListView) -> ListView {
         sections: vec![],
         actions: v.actions.clone(),
         selected_key: v.selected_key.clone(),
+        filter: v.filter.clone(),
         events: v.events.clone(),
     }
 }
@@ -187,6 +188,7 @@ fn grid_props(v: &GridView) -> GridView {
         sections: vec![],
         actions: v.actions.clone(),
         selected_key: v.selected_key.clone(),
+        filter: v.filter.clone(),
         events: v.events.clone(),
     }
 }

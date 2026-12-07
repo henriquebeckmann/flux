@@ -140,6 +140,7 @@ fn run(stream: UnixStream) -> Result<(), i32> {
                     ToHost::Invoke { view_id, action_id } => WorkerMsg::Invoke { view_id, action_id },
                     ToHost::Submit { view_id, text } => WorkerMsg::Submit { view_id, text },
                     ToHost::Search { view_id, text } => WorkerMsg::Search { view_id, text },
+                    ToHost::Filter { view_id, value } => WorkerMsg::Filter { view_id, value },
                     ToHost::Selection { view_id, key } => WorkerMsg::Selection { view_id, key },
                     ToHost::FormChanged { view_id, field, value } => WorkerMsg::FormChanged { view_id, field, value },
                     ToHost::FormSubmit { view_id, values } => WorkerMsg::FormSubmit { view_id, values },

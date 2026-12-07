@@ -549,15 +549,22 @@ pub fn shell_output(command: &str, output: Option<&ShellOutput>) -> Native {
 }
 
 /// The emoji picker: a grid of every emoji, one section per Unicode group. Skin-tone variants are left out
-/// (they would multiply the grid by five); the default glyph is what gets copied. Cells are wide enough for
+/// (they would multiply the grid by five); the default glyph is what gets copied. (The crate reports
+/// that default as `SkinTone::Default`, not `None`, for every emoji that accepts a tone.) Cells are wide enough for
 /// the name to wrap onto two lines.
 pub fn emoji_grid() -> Native {
     let mut ids = Ids::new();
+    let filter = ViewFilter {
+        all_label: "All Categories".into(),
+        options: emojis::Group::iter()
+            .map(|g| FieldOption { value: format!("{g:?}"), title: emoji_group_title(g).into(), icon: None, section: None })
+            .collect(),
+    };
     let sections = emojis::Group::iter()
         .map(|group| {
             let items = group
                 .emojis()
-                .filter(|e| e.skin_tone().is_none())
+                .filter(|e| matches!(e.skin_tone(), None | Some(emojis::SkinTone::Default)))
                 .map(|e| {
                     let mut actions = vec![ids.action("Copy Emoji", NativeAction::CopyAndClose(e.as_str().into()))];
                     if let Some(code) = e.shortcode() {
@@ -583,6 +590,7 @@ pub fn emoji_grid() -> Native {
         title_in_footer: true,
         empty: EmptyView { title: Some("No emojis found".into()), description: Some("Try another word, such as smile or heart".into()), icon: Some(icon("star", "gray")) },
         sections,
+        filter: Some(filter),
         ..Default::default()
     });
     Native { node, actions: ids.map }

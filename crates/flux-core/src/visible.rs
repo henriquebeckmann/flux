@@ -91,13 +91,17 @@ fn build<T: Searchable>(sections: &[(usize, &[T])], q: &str, filtering: bool) ->
     v
 }
 
-pub fn visible_list(view: &ListView, query: &str) -> Visible {
-    let secs: Vec<(usize, &[ListItem])> = view.sections.iter().enumerate().map(|(i, s)| (i, s.items.as_slice())).collect();
+/// Sections left out by the header filter (`section_filter` = the chosen option, matched against
+/// the section keys). Views that handle `on_filter_change` pass `None`: the extension filters.
+pub fn visible_list(view: &ListView, query: &str, section_filter: Option<&str>) -> Visible {
+    let secs: Vec<(usize, &[ListItem])> =
+        view.sections.iter().enumerate().map(|(i, s)| (i, if section_filter.is_none_or(|f| f == s.key) { s.items.as_slice() } else { &[] })).collect();
     build(&secs, query, view.filtering)
 }
 
-pub fn visible_grid(view: &GridView, query: &str) -> Visible {
-    let secs: Vec<(usize, &[GridItem])> = view.sections.iter().enumerate().map(|(i, s)| (i, s.items.as_slice())).collect();
+pub fn visible_grid(view: &GridView, query: &str, section_filter: Option<&str>) -> Visible {
+    let secs: Vec<(usize, &[GridItem])> =
+        view.sections.iter().enumerate().map(|(i, s)| (i, if section_filter.is_none_or(|f| f == s.key) { s.items.as_slice() } else { &[] })).collect();
     build(&secs, query, view.filtering)
 }
 
@@ -151,7 +155,7 @@ mod tests {
 
     #[test]
     fn no_query_shows_everything_in_order() {
-        let v = visible_list(&view(true), "");
+        let v = visible_list(&view(true), "", None);
         assert_eq!(v.items.len(), 4);
         assert_eq!(v.sections, vec![VSection { section: 0, start: 0, len: 3 }, VSection { section: 1, start: 3, len: 1 }]);
     }
@@ -159,27 +163,27 @@ mod tests {
     #[test]
     fn fuzzy_filtering_drops_empty_sections_and_matches_keywords() {
         let vw = view(true);
-        let v = visible_list(&vw, "brow");
+        let v = visible_list(&vw, "brow", None);
         assert_eq!(v.items, vec![VItem { section: 0, item: 0 }], "matched through a keyword");
         assert_eq!(v.sections.len(), 1, "the other section is hidden");
-        let none = visible_list(&vw, "zzzz");
+        let none = visible_list(&vw, "zzzz", None);
         assert!(none.is_empty() && none.sections.is_empty());
         // title matches outrank keyword matches
-        let t = visible_list(&vw, "term");
+        let t = visible_list(&vw, "term", None);
         assert_eq!(t.items[0], VItem { section: 0, item: 2 });
         assert_eq!(t.items[1], VItem { section: 1, item: 0 });
     }
 
     #[test]
     fn filtering_false_leaves_the_items_exactly_as_given() {
-        let v = visible_list(&view(false), "zzzz");
+        let v = visible_list(&view(false), "zzzz", None);
         assert_eq!(v.items.len(), 4);
     }
 
     #[test]
     fn display_rows_interleave_headers_only_for_titled_sections() {
         let vw = view(true);
-        let vis = visible_list(&vw, "");
+        let vis = visible_list(&vw, "", None);
         let rows = display_list(&vw, &vis);
         assert_eq!(rows[0], DisplayRow::Header { title: Some("Apps".into()), subtitle: None });
         assert_eq!(rows.len(), 1 + 3 + 1, "the untitled section has no header");
@@ -197,12 +201,12 @@ mod tests {
             }],
             ..Default::default()
         };
-        let vis = visible_grid(&g, "");
+        let vis = visible_grid(&g, "", None);
         let (layout, rows) = display_grid(&g, &vis, 2);
         assert_eq!(layout.rows.len(), 3);
         assert_eq!(rows[0], DisplayRow::Header { title: Some("T".into()), subtitle: None });
         assert_eq!(rows[3], DisplayRow::GridRow { start: 4, len: 1 });
-        let q = visible_grid(&g, "n3");
+        let q = visible_grid(&g, "n3", None);
         assert_eq!(q.items, vec![VItem { section: 0, item: 3 }]);
     }
 }

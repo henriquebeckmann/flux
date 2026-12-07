@@ -1071,6 +1071,35 @@ fn emoji_grid_opens_filters_and_copies() {
     assert_eq!(t.core.activate(), [Effect::CopyText(glyph), Effect::Hide]);
 }
 
+#[test]
+fn emoji_header_filter_narrows_to_a_category_and_keeps_the_query() {
+    let mut t = T::new(60);
+    t.select("Search Emojis");
+    t.core.activate();
+    let all = t.core.item_count();
+    assert_eq!(t.core.filter_label().as_deref(), Some("All Categories"));
+    assert_eq!(t.core.filter_rows().len(), 10, "all + the nine groups");
+
+    assert!(t.core.toggle_filter_menu());
+    t.core.filter_menu_move(1); // Smileys & Emotion
+    t.core.filter_menu_select();
+    assert!(t.core.filter_menu().is_none(), "choosing closes the menu");
+    assert_eq!(t.core.filter_label().as_deref(), Some("Smileys & Emotion"));
+    let smileys = t.core.item_count();
+    assert!(smileys > 0 && smileys < all);
+
+    t.core.set_query("heart");
+    let hearts = t.core.item_count();
+    t.core.set_filter(None);
+    assert!(t.core.item_count() > hearts, "query kept; the other categories are back");
+    assert_eq!(t.core.query(), "heart");
+
+    assert!(t.core.toggle_filter_menu());
+    t.core.back();
+    assert!(t.core.filter_menu().is_none(), "Esc closes only the menu");
+    assert!(!t.core.navigator().is_root());
+}
+
 fn shell_titles(t: &T) -> Vec<String> {
     (0..t.core.item_count()).filter_map(|i| t.core.item(i)).map(|i| i.title).collect()
 }
@@ -1839,4 +1868,14 @@ fn the_settings_row_on_the_root_is_a_gear_on_a_gray_tile() {
     let row = (0..t.core.item_count()).filter_map(|i| t.core.item(i)).find(|i| i.title == "Settings").expect("the command is listed");
     let icon = row.icon.expect("has an icon");
     assert_eq!((icon.kind, icon.tint.as_deref()), (flux_api::IconKind::Named("gear".into()), Some("blue")));
+}
+
+#[test]
+fn emoji_grid_lists_people_emojis_by_their_default_tone() {
+    let mut t = T::new(60);
+    t.select("Search Emojis");
+    t.core.activate();
+    t.core.set_query("man technologist");
+    assert!(t.core.item_count() > 0, "👨‍💻 is findable");
+    assert_eq!(t.core.cell(0).map(|c| c.key), Some("👨‍💻".to_string()));
 }
