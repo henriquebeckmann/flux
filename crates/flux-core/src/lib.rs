@@ -102,6 +102,25 @@ fn command_icon(icon: &str) -> Icon {
     Icon::from_str(icon)
 }
 
+/// The tile colour of a command by what it is for: settings blue, clipboard and emojis green, links orange,
+/// secrets purple, power red, shell dark grey. Extension commands are matched by their icon name; anything
+/// else keeps the colour the launcher picks from its name.
+fn category_tint(id: &str, icon: &str) -> Option<&'static str> {
+    Some(match id {
+        BUILTIN_SETTINGS | BUILTIN_EXTENSIONS => "blue",
+        BUILTIN_CLIPBOARD | BUILTIN_EMOJIS => "green",
+        BUILTIN_QUICKLINKS | BUILTIN_QUICKLINK_CREATE | BUILTIN_CALCULATOR => "orange",
+        BUILTIN_SHELL | BUILTIN_SHELL_EXEC => manage::SHELL_TILE,
+        BUILTIN_RELOAD => "gray",
+        BUILTIN_QUIT => "red",
+        _ => match icon {
+            "key" => "purple",
+            "lock" | "clock" | "user" | "refresh" | "x" => "red",
+            _ => return None,
+        },
+    })
+}
+
 /// Now, in Unix seconds.
 fn now_secs() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
@@ -707,9 +726,8 @@ impl Core {
                     subtitle: c.subtitle.clone(),
                     icon: match quicklink {
                         Some(l) => Some(quicklinks::icon(l)),
-                        None => c.icon.as_deref().map(command_icon).map(|i| match c.id.as_str() {
-                            BUILTIN_SHELL | BUILTIN_SHELL_EXEC => Icon { tint: Some(manage::SHELL_TILE.into()), ..i },
-                            BUILTIN_SETTINGS => Icon { tint: Some("gray".into()), ..i },
+                        None => c.icon.as_deref().map(command_icon).map(|i| match category_tint(&c.id, c.icon.as_deref().unwrap_or("")) {
+                            Some(tint) if !matches!(i.kind, IconKind::Image(_)) => Icon { tint: Some(tint.into()), ..i },
                             _ => i,
                         }),
                     },

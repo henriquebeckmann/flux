@@ -1838,5 +1838,5 @@ fn the_settings_row_on_the_root_is_a_gear_on_a_gray_tile() {
     t.core.set_query("settings");
     let row = (0..t.core.item_count()).filter_map(|i| t.core.item(i)).find(|i| i.title == "Settings").expect("the command is listed");
     let icon = row.icon.expect("has an icon");
-    assert_eq!((icon.kind, icon.tint.as_deref()), (flux_api::IconKind::Named("gear".into()), Some("gray")));
+    assert_eq!((icon.kind, icon.tint.as_deref()), (flux_api::IconKind::Named("gear".into()), Some("blue")));
 }

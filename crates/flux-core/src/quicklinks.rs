@@ -79,7 +79,7 @@ pub fn icon(link: &Quicklink) -> flux_api::Icon {
     let fallback = if link.kind == Kind::Search { "search" } else { "link" };
     match favicon_url(&link.url) {
         Some(url) => Icon { kind: IconKind::Image(Image { source: ImageSource::Url(url), mask: ImageMask::RoundedRectangle, fallback: Some(fallback.into()) }), tint: None },
-        None => Icon { kind: IconKind::Named(fallback.into()), tint: None },
+        None => Icon { kind: IconKind::Named(fallback.into()), tint: Some("orange".into()) },
     }
 }
 

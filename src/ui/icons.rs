@@ -6,7 +6,7 @@ use std::{borrow::Cow, collections::HashMap, path::PathBuf};
 
 use anyhow::Result;
 use flux_api::{COLOR_NAMES, Icon, IconKind, Image, ImageMask, ImageSource};
-use gpui::{AnyElement, AssetSource, Hsla, IntoElement, ObjectFit, Rgba, SharedString, StyledImage, div, img, prelude::*, px, rgb, svg};
+use gpui::{AnyElement, AssetSource, Div, Hsla, IntoElement, ObjectFit, Rgba, SharedString, StyledImage, div, img, linear_color_stop, linear_gradient, prelude::*, px, relative, rgb, svg};
 
 use super::{images::Images, theme};
 
@@ -97,14 +97,30 @@ pub fn render_tile(icon: &Icon, size: f32, cx: &mut gpui::App) -> AnyElement {
             return tile.bg(named_color(tint)).border_1().border_color(theme::divider()).into_any_element();
         }
     }
+    let base = icon.tint.as_deref().map(named_color).unwrap_or_else(|| tile_color(&key));
     match glyph {
-        Some(g) => tile.bg(theme::chip()).text_size(px(size * 0.75)).child(g).into_any_element(),
-        None => {
-            let fill = icon.tint.as_deref().map(named_color).unwrap_or_else(|| tile_color(&key));
-            let white = Hsla::from(gpui::white());
-            tile.bg(fill).child(render_icon(&Icon { kind: icon.kind.clone(), tint: None }, size * 0.62, white, cx)).into_any_element()
-        }
+        Some(g) => apple_tile(tile, size, base, div().text_size(px(size * 0.75)).text_color(gpui::white()).child(g).into_any_element()),
+        None => apple_tile(tile, size, base, render_icon(&Icon { kind: icon.kind.clone(), tint: None }, size * 0.60, gpui::white().into(), cx)),
     }
+}
+
+/// iOS/macOS app-icon look: a squircle-ish rounded square (corner radius ≈ 22% of the side) filled with a
+/// vertical gradient of the colour (lighter on top), a hairline inner edge and a faint top sheen.
+fn apple_tile(tile: Div, size: f32, base: Hsla, content: AnyElement) -> AnyElement {
+    let white = Hsla::from(gpui::white());
+    let radius = px(size * 0.2237);
+    let top = Hsla { l: (base.l + 0.07).min(1.), s: base.s, ..base };
+    let bottom = Hsla { l: (base.l - 0.06).max(0.), ..base };
+    let sheen = div().absolute().top_0().left_0().right_0().h(relative(0.5)).rounded_t(radius).bg(linear_gradient(180., linear_color_stop(white.opacity(0.16), 0.), linear_color_stop(white.opacity(0.0), 1.)));
+    tile.relative()
+        .rounded(radius)
+        .bg(linear_gradient(180., linear_color_stop(top, 0.), linear_color_stop(bottom, 1.)))
+        .border_1()
+        .border_color(white.opacity(0.14))
+        .shadow(vec![gpui::BoxShadow { color: gpui::black().opacity(0.25), offset: gpui::point(px(0.), px(0.5)), blur_radius: px(1.5), spread_radius: px(0.), inset: false }])
+        .child(sheen)
+        .child(content)
+        .into_any_element()
 }
 
 fn local_or_cached(source: &ImageSource, cx: &mut gpui::App) -> Option<PathBuf> {
