@@ -455,10 +455,10 @@ fn key_badge(key: &str) -> Div {
     div().h(px(18.)).min_w(px(18.)).px_1p5().flex().items_center().justify_center().rounded(px(5.)).bg(theme::chip()).text_size(px(11.)).text_color(theme::text_dim()).child(key.to_string())
 }
 
-/// A footer hint: a key badge followed by what it does (just the text when there is no key).
+/// A footer hint: what it does followed by its key badge (just the text when there is no key).
 fn hint_item(key: &str, label: String) -> Div {
-    let item = div().flex().flex_none().items_center().gap_1p5();
-    if key.is_empty() { item.child(label) } else { item.child(key_badge(key)).child(label) }
+    let item = div().flex().flex_none().items_center().gap_1p5().child(label);
+    if key.is_empty() { item } else { item.child(key_badge(key)) }
 }
 
 fn accessory(a: &Accessory, cx: &mut App) -> AnyElement {
@@ -761,21 +761,21 @@ impl Render for Launcher {
             None => body,
         };
 
-        let hint = match (&screen, &primary) {
-            (Screen::Loading { title, .. }, _) => vec![("", format!("Running {title}…")), ("esc", "Cancel".into())],
-            (Screen::Root, p) => vec![("↵", p.clone().unwrap_or_else(|| "Run".into())), ("↑↓", "Navigate".into()), ("esc", "Close".into())],
-            (_, _) if is_form => vec![("tab", "Next field".into()), ("ctrl+↵", "Submit".into()), ("esc", "Back".into())],
-            (Screen::View { node: flux_api::ViewNode::Grid(_), .. }, Some(p)) => vec![("↵", p.to_string()), ("←↑↓→", "Navigate".into()), ("esc", "Back".into())],
-            (Screen::View { node: flux_api::ViewNode::Detail(_), .. }, p) => match p {
-                Some(p) => vec![("↵", p.to_string()), ("↑↓", "Scroll".into()), ("esc", "Back".into())],
-                None => vec![("↑↓", "Scroll".into()), ("esc", "Back".into())],
-            },
-            (_, Some(p)) => vec![("↵", p.to_string()), ("↑↓", "Navigate".into()), ("esc", "Back".into())],
-            _ => vec![("↑↓", "Navigate".into()), ("esc", "Back".into())],
+        // left: the name of the menu we are in; right: what Enter does, then the actions shortcut
+        let menu_name = match &screen {
+            Screen::Root => "Flux".to_string(),
+            Screen::Loading { title, .. } | Screen::View { title, .. } => title.clone(),
+        };
+        let enter_hint = match (&screen, &primary) {
+            (Screen::Loading { .. }, _) => None,
+            (_, _) if is_form => Some(("ctrl+↵", "Submit".to_string())),
+            (Screen::Root, p) => Some(("↵", p.clone().unwrap_or_else(|| "Run".into()))),
+            (_, Some(p)) => Some(("↵", p.to_string())),
+            _ => None,
         };
         let footer_content = match &error {
             Some(e) => div().flex_1().truncate().text_color(theme::error()).child(e.clone()).into_any_element(),
-            None => div().flex_1().flex().items_center().gap_4().overflow_hidden().children(hint.into_iter().map(|(key, label)| hint_item(key, label))).into_any_element(),
+            None => div().flex_1().truncate().child(menu_name).into_any_element(),
         };
         let has_actions = !matches!(screen, Screen::Loading { .. } | Screen::View { node: flux_api::ViewNode::Input(_), .. }) && (primary.is_some() || is_form);
 
@@ -935,7 +935,15 @@ impl Render for Launcher {
                     .text_color(theme::text_faint())
                     .bg(theme::footer_background())
                     .child(footer_content)
-                    .when(has_actions, |d| d.child(hint_item("Ctrl+K", "Actions".into()))),
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap_4()
+                            .when_some(enter_hint, |d, (key, label)| d.child(hint_item(key, label)))
+                            .when(has_actions, |d| d.child(hint_item("Ctrl+K", "Actions".into()))),
+                    ),
             )
             .children(panel)
             .children(confirm_overlay)
