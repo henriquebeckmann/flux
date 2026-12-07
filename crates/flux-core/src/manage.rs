@@ -487,13 +487,15 @@ pub fn shell_exec_screen(query: &str) -> Native {
         vec![]
     } else {
         let run = ids.action("Execute", NativeAction::ExecShell(query.into()));
+        // Ctrl+Enter starts it detached and without the 30 s limit (a bar, a wallpaper daemon, anything that stays running)
+        let background = ids.action("Run in Background", NativeAction::RunShell(query.into()));
         let copy = ids.action("Copy Command", NativeAction::CopyAndClose(query.into()));
         vec![ListItem {
             key: "exec".into(),
             title: format!("Execute \u{201c}{query}\u{201d}"),
             subtitle: Some("Runs with your shell and shows the output".into()),
             icon: Some(icon("terminal", SHELL_TILE)),
-            actions: vec![ActionSection { title: None, actions: vec![run, copy] }],
+            actions: vec![ActionSection { title: None, actions: vec![run, background, copy] }],
             ..Default::default()
         }]
     };
@@ -537,7 +539,10 @@ pub fn shell_output(command: &str, output: Option<&ShellOutput>) -> Native {
         }
         first.push(ids.action("Copy Command", NativeAction::CopyAndClose(command.into())));
         sections.push(ActionSection { title: None, actions: first });
-        sections.push(ActionSection { title: None, actions: vec![ids.action("Run Again", NativeAction::RerunShell(command.into()))] });
+        sections.push(ActionSection {
+            title: None,
+            actions: vec![ids.action("Run Again", NativeAction::RerunShell(command.into())), ids.action("Run in Background", NativeAction::RunShell(command.into()))],
+        });
     }
     let node = ViewNode::Detail(DetailView { title: Some("Output".into()), is_loading: output.is_none(), blocks: vec![DetailBlock::Markdown(md)], actions: sections, ..Default::default() });
     Native { node, actions: ids.map }
@@ -1058,7 +1063,8 @@ mod tests {
         let item = &l.sections[0].items[0];
         assert_eq!(item.title, "Execute \u{201c}ps aux | grep flux\u{201d}");
         assert_eq!(n.actions[&item.actions[0].actions[0].id], NativeAction::ExecShell("ps aux | grep flux".into()));
-        assert_eq!(n.actions[&item.actions[0].actions[1].id], NativeAction::CopyAndClose("ps aux | grep flux".into()));
+        assert_eq!(n.actions[&item.actions[0].actions[1].id], NativeAction::RunShell("ps aux | grep flux".into()), "Ctrl+Enter starts it detached");
+        assert_eq!(n.actions[&item.actions[0].actions[2].id], NativeAction::CopyAndClose("ps aux | grep flux".into()));
     }
 
     #[test]
@@ -1081,7 +1087,7 @@ mod tests {
         assert!(!d.is_loading);
         assert_eq!(md(&done), "```\n$ echo hi\nhi\n```");
         let titles: Vec<_> = d.actions.iter().flat_map(|s| s.actions.iter().map(|a| a.title.as_str())).collect();
-        assert_eq!(titles, ["Copy to Clipboard", "Copy Command", "Run Again"]);
+        assert_eq!(titles, ["Copy to Clipboard", "Copy Command", "Run Again", "Run in Background"]);
         assert_eq!(done.actions[&d.actions[0].actions[0].id], NativeAction::CopyAndClose("hi".into()));
         assert_eq!(done.actions[&d.actions[1].actions[0].id], NativeAction::RerunShell("echo hi".into()));
 

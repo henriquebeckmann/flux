@@ -1153,7 +1153,7 @@ fn execute_shell_command_runs_what_is_typed_and_shows_the_output() {
     // Run Again redoes it on the same screen
     assert!(t.core.toggle_panel());
     let titles: Vec<_> = t.core.panel().unwrap().visible().iter().map(|e| e.title.clone()).collect();
-    assert_eq!(titles, ["Copy to Clipboard", "Copy Command", "Run Again"]);
+    assert_eq!(titles, ["Copy to Clipboard", "Copy Command", "Run Again", "Run in Background"]);
     t.core.panel_mut().unwrap().select_next();
     t.core.panel_mut().unwrap().select_next();
     assert_eq!(t.core.run_panel_selected(), [Effect::ExecShell { view: *view, command: "echo hi".into() }]);
