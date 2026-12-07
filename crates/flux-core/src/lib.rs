@@ -123,7 +123,7 @@ fn builtins() -> Vec<CommandInfo> {
     settings.mode = CommandMode::View;
     let mut calc = mk(BUILTIN_CALCULATOR, "Calculator History", "Calculations made in the search", "calculator");
     calc.mode = CommandMode::View;
-    let mut emojis = mk(BUILTIN_EMOJIS, "Search Emojis", "Browse emojis and copy one", "star");
+    let mut emojis = mk(BUILTIN_EMOJIS, "Search Emojis", "Browse emojis and copy one", "🥳");
     emojis.mode = CommandMode::View;
     let mut shell = mk(BUILTIN_SHELL, "Search Shell History", "Find a command you ran and run or copy it", "terminal");
     shell.mode = CommandMode::View;
@@ -707,7 +707,11 @@ impl Core {
                     subtitle: c.subtitle.clone(),
                     icon: match quicklink {
                         Some(l) => Some(quicklinks::icon(l)),
-                        None => c.icon.as_deref().map(command_icon).map(|i| if c.id == BUILTIN_SHELL || c.id == BUILTIN_SHELL_EXEC { Icon { tint: Some(manage::SHELL_TILE.into()), ..i } } else { i }),
+                        None => c.icon.as_deref().map(command_icon).map(|i| match c.id.as_str() {
+                            BUILTIN_SHELL | BUILTIN_SHELL_EXEC => Icon { tint: Some(manage::SHELL_TILE.into()), ..i },
+                            BUILTIN_SETTINGS => Icon { tint: Some("gray".into()), ..i },
+                            _ => i,
+                        }),
                     },
                     accessories,
                     card: c.id == CALC_RESULT,

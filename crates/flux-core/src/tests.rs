@@ -1831,3 +1831,12 @@ fn going_back_clears_the_root_search_but_submenus_keep_theirs() {
     assert!(t.core.navigator().is_root());
     assert_eq!(t.core.query(), "", "the root search that led here is gone");
 }
+
+#[test]
+fn the_settings_row_on_the_root_is_a_gear_on_a_gray_tile() {
+    let mut t = T::new(60);
+    t.core.set_query("settings");
+    let row = (0..t.core.item_count()).filter_map(|i| t.core.item(i)).find(|i| i.title == "Settings").expect("the command is listed");
+    let icon = row.icon.expect("has an icon");
+    assert_eq!((icon.kind, icon.tint.as_deref()), (flux_api::IconKind::Named("gear".into()), Some("gray")));
+}

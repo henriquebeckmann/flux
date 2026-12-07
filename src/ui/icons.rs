@@ -145,7 +145,7 @@ pub fn render_tile(icon: &Icon, size: f32, cx: &mut gpui::App) -> AnyElement {
         }
     }
     match glyph {
-        Some(g) => tile.bg(theme::chip()).text_size(px(size * 0.6)).child(g).into_any_element(),
+        Some(g) => tile.bg(theme::chip()).text_size(px(size * 0.75)).child(g).into_any_element(),
         None => {
             let fill = icon.tint.as_deref().map(named_color).unwrap_or_else(|| tile_color(&key));
             let white = Hsla::from(gpui::white());
