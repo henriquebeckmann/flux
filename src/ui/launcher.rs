@@ -79,7 +79,14 @@ impl Launcher {
         let panel_input = cx.new(|cx| TextInput::new("Search actions…", cx));
 
         let mut subs = Vec::new();
-        subs.push(cx.subscribe_in(&input, window, |this, input, _: &TextInputEvent, _, cx| {
+        subs.push(cx.subscribe_in(&input, window, |this, input, event: &TextInputEvent, window, cx| {
+            if matches!(event, TextInputEvent::BackspaceOnEmpty) {
+                // like Esc, but never closes the launcher from the root
+                if this.core.read(cx).navigator().depth() > 1 {
+                    this.back(&Back, window, cx);
+                }
+                return;
+            }
             let text = input.read(cx).text().to_string();
             this.core.update(cx, |core, cx| {
                 core.set_query(&text);
@@ -558,6 +565,7 @@ impl Render for Launcher {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let core_entity = self.core.clone();
         let core = self.core.read(cx);
+        super::text_input::set_error_sound(core.error_sound());
         let screen = core.screen().clone();
         let model = core.model();
         let error = core.error().map(str::to_string);

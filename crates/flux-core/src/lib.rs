@@ -68,6 +68,7 @@ const SETTING_CLIPBOARD_DETAIL: &str = "clipboard_history_detail";
 const SETTING_CLIPBOARD_LIMIT: &str = "clipboard_history_limit";
 const SETTING_LAUNCHER_SIZE: &str = "launcher_size";
 const SETTING_RESET_POLICY: &str = "reset_to_root";
+const SETTING_ERROR_SOUND: &str = "error_sound";
 /// The calculator's result row at the top of the root search.
 pub const CALC_RESULT: &str = "calc:result";
 /// Prefix of the command ids of installed applications (`app:firefox.desktop`).
@@ -278,6 +279,7 @@ pub struct Core {
     calc_pending: Option<(String, String)>,
     /// Whether launches and searches are remembered (and used to rank). Off in Settings.
     history_enabled: bool,
+    error_sound: bool,
     root_results: Vec<CommandInfo>,
     nav: Navigator,
     panel: Option<ActionPanelModel>,
@@ -377,6 +379,7 @@ impl Core {
             calc_row: None,
             calc_pending: None,
             history_enabled: true,
+            error_sound: true,
             root_results: vec![],
             nav: Navigator::default(),
             panel: None,
@@ -421,6 +424,7 @@ impl Core {
         core.hidden_apps = core.db.hidden_apps();
         core.quicklinks = core.db.quicklinks();
         core.history_enabled = core.db.setting(SETTING_HISTORY).as_deref() != Some("off");
+        core.error_sound = core.db.setting(SETTING_ERROR_SOUND).as_deref() != Some("off");
         core.shell_detail = core.db.setting(SETTING_SHELL_DETAIL).as_deref() == Some("on");
         core.clip_detail = core.db.setting(SETTING_CLIPBOARD_DETAIL).as_deref() != Some("off");
         core.clip_limit = core.db.setting(SETTING_CLIPBOARD_LIMIT).and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(db::CLIPBOARD_LIMIT);
@@ -433,6 +437,11 @@ impl Core {
     }
 
     /// The size the launcher window opens with.
+    /// Whether a failed edit (e.g. Backspace on a field that cannot delete more) plays the system bell.
+    pub fn error_sound(&self) -> bool {
+        self.error_sound
+    }
+
     pub fn launcher_size(&self) -> LauncherSize {
         self.launcher_size
     }
@@ -1134,7 +1143,7 @@ impl Core {
                 vec![]
             }
             BUILTIN_SETTINGS => {
-                let id = self.push_native("Settings", manage::settings_list(self.history_enabled, self.clip_limit, self.launcher_size, self.reset_after));
+                let id = self.push_native("Settings", manage::settings_list(self.history_enabled, self.error_sound, self.clip_limit, self.launcher_size, self.reset_after));
                 self.settings_view = Some(id);
                 vec![]
             }
@@ -1457,6 +1466,10 @@ impl Core {
         if let Some(closed) = self.nav_mut().back() {
             self.notify_closed(closed);
             self.error = None;
+            if self.navigator().is_root() {
+                // the search only got us into the command; submenus keep theirs
+                self.set_query("");
+            }
             self.refresh_root();
             self.bump();
             return vec![];
@@ -1751,7 +1764,7 @@ impl Core {
 
     fn refresh_settings(&mut self) {
         let Some(id) = self.settings_view else { return };
-        let fresh = manage::settings_list(self.history_enabled, self.clip_limit, self.launcher_size, self.reset_after);
+        let fresh = manage::settings_list(self.history_enabled, self.error_sound, self.clip_limit, self.launcher_size, self.reset_after);
         self.replace_native(id, fresh);
     }
 
@@ -2046,6 +2059,11 @@ impl Core {
                 self.history_idx = None;
                 self.refresh_settings();
                 self.refresh_root();
+            }
+            NativeAction::SetErrorSound(on) => {
+                self.error_sound = on;
+                self.db.set_setting(SETTING_ERROR_SOUND, if on { "on" } else { "off" });
+                self.refresh_settings();
             }
             NativeAction::ResetHistory => {
                 self.db.clear_history();

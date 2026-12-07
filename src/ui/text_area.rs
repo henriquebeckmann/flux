@@ -132,7 +132,7 @@ impl TextArea {
     }
 
     fn edit(&mut self, ok: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if ok { self.changed(window, cx) } else { window.play_system_bell() }
+        if ok { self.changed(window, cx) } else { super::text_input::ring_bell(window) }
     }
 
     /// Position of byte `offset` relative to the text origin (scroll not applied).

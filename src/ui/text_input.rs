@@ -3,7 +3,10 @@
 //! IME composition, dead keys and the platform's text services work. Editing logic lives in
 //! [`TextBuffer`]; this file is the GPUI glue: actions, mouse, painting.
 
-use std::ops::Range;
+use std::{
+    ops::Range,
+    sync::atomic::{AtomicBool, Ordering},
+};
 
 use gpui::{
     App, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, ElementId, ElementInputHandler,
@@ -84,6 +87,21 @@ pub fn bind_keys(cx: &mut App) {
 pub enum TextInputEvent {
     /// The user changed the text (typing, IME, paste, delete…). Not emitted for `set_text`.
     Changed,
+    /// Backspace was pressed with nothing written.
+    BackspaceOnEmpty,
+}
+
+/// Whether a failed edit (nothing left to delete) plays the system bell (Settings > Error Sound).
+static ERROR_SOUND: AtomicBool = AtomicBool::new(true);
+
+pub fn set_error_sound(on: bool) {
+    ERROR_SOUND.store(on, Ordering::Relaxed);
+}
+
+pub fn ring_bell(window: &mut Window) {
+    if ERROR_SOUND.load(Ordering::Relaxed) {
+        window.play_system_bell();
+    }
 }
 
 pub struct TextInput {
@@ -171,7 +189,7 @@ impl TextInput {
         if ok {
             self.changed(window, cx);
         } else {
-            window.play_system_bell();
+            ring_bell(window);
         }
     }
 
@@ -200,7 +218,14 @@ impl TextInput {
     fn select_end(&mut self, _: &SelectEnd, w: &mut Window, cx: &mut Context<Self>) { self.buffer.end(true); self.selection_moved(w, cx) }
     fn select_all(&mut self, _: &SelectAll, w: &mut Window, cx: &mut Context<Self>) { self.buffer.select_all(); self.selection_moved(w, cx) }
 
-    fn backspace(&mut self, _: &Backspace, w: &mut Window, cx: &mut Context<Self>) { let ok = self.buffer.backspace(); self.edit(ok, w, cx) }
+    fn backspace(&mut self, _: &Backspace, w: &mut Window, cx: &mut Context<Self>) {
+        if self.buffer.is_empty() {
+            cx.emit(TextInputEvent::BackspaceOnEmpty);
+            return;
+        }
+        let ok = self.buffer.backspace();
+        self.edit(ok, w, cx)
+    }
     fn delete(&mut self, _: &Delete, w: &mut Window, cx: &mut Context<Self>) { let ok = self.buffer.delete(); self.edit(ok, w, cx) }
     fn delete_word_left(&mut self, _: &DeleteWordLeft, w: &mut Window, cx: &mut Context<Self>) { let ok = self.buffer.delete_word_left(); self.edit(ok, w, cx) }
     fn delete_word_right(&mut self, _: &DeleteWordRight, w: &mut Window, cx: &mut Context<Self>) { let ok = self.buffer.delete_word_right(); self.edit(ok, w, cx) }

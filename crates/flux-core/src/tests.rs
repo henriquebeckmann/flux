@@ -1797,3 +1797,37 @@ fn flux_run_before_the_extensions_are_loaded_waits_for_them() {
     core.on_event(RuntimeEvent::CommandsRegistered(vec![cmd("demo:hello", "Hello", CommandMode::View)]));
     assert!(matches!(rx.try_recv(), Ok(RuntimeRequest::RunCommand { .. })));
 }
+
+#[test]
+fn error_sound_is_on_by_default_toggled_in_settings_and_remembered() {
+    let mut t = T::new(60);
+    let tag = |t: &T| t.core.item(t.core.selected()).unwrap().accessories[0].tag.as_ref().map(|g| g.text.clone());
+    assert!(t.core.error_sound());
+    t.select("Settings");
+    t.core.activate();
+    t.select("Error Sound");
+    assert_eq!(tag(&t).as_deref(), Some("On"));
+    t.core.activate();
+    assert!(!t.core.error_sound());
+    assert_eq!(tag(&t).as_deref(), Some("Off"), "Settings shows it");
+
+    let (rt, _rx) = RuntimeHandle::detached();
+    let again = Core::new(t.core.db.clone(), rt, Duration::from_secs(60));
+    assert!(!again.error_sound(), "remembered after a restart");
+}
+
+#[test]
+fn going_back_clears_the_root_search_but_submenus_keep_theirs() {
+    let mut t = T::new(60);
+    t.core.set_query("settings");
+    t.select("Settings");
+    t.core.activate();
+    t.core.set_query("reset");
+    t.select("Reset to Root");
+    t.core.activate();
+    t.core.back();
+    assert_eq!(t.core.query(), "reset", "the Settings filter is still there");
+    t.core.back();
+    assert!(t.core.navigator().is_root());
+    assert_eq!(t.core.query(), "", "the root search that led here is gone");
+}

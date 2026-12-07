@@ -36,6 +36,7 @@ pub enum NativeAction {
     ResetHistory,
     /// Turn the remembering of launches and searches (and the ranking built on it) on or off.
     SetHistoryEnabled(bool),
+    SetErrorSound(bool),
     /// Copy the text and close the launcher.
     CopyAndClose(String),
     /// Run a command with the user's shell, detached, and close the launcher.
@@ -598,10 +599,11 @@ fn emoji_group_title(group: emojis::Group) -> &'static str {
 }
 
 /// The Settings home: one row per section.
-pub fn settings_list(history_enabled: bool, clip_limit: usize, size: crate::LauncherSize, reset_after: std::time::Duration) -> Native {
+pub fn settings_list(history_enabled: bool, error_sound: bool, clip_limit: usize, size: crate::LauncherSize, reset_after: std::time::Duration) -> Native {
     let mut ids = Ids::new();
     let open = ids.action("Open", NativeAction::OpenApplications);
     let toggle = ids.action(if history_enabled { "Disable" } else { "Enable" }, NativeAction::SetHistoryEnabled(!history_enabled));
+    let sound = ids.action(if error_sound { "Disable" } else { "Enable" }, NativeAction::SetErrorSound(!error_sound));
     let mut reset = ids.action("Reset", NativeAction::ResetHistory);
     reset.style = ActionStyle::Destructive;
     reset.confirm = Some(Confirm { title: "Reset usage history?".into(), message: Some("The ranking of applications and commands starts from scratch. Hidden applications stay hidden.".into()) });
@@ -624,6 +626,15 @@ pub fn settings_list(history_enabled: bool, clip_limit: usize, size: crate::Laun
             icon: Some(icon("clock", "orange")),
             accessories: vec![Accessory { tag: Some(Tag { text: if history_enabled { "On" } else { "Off" }.into(), color: Some(if history_enabled { "green" } else { "gray" }.into()) }), ..Default::default() }],
             actions: vec![ActionSection { title: None, actions: vec![toggle] }],
+            ..Default::default()
+        },
+        ListItem {
+            key: "error-sound".into(),
+            title: "Error Sound".into(),
+            subtitle: Some("Play the system sound when a key has nothing to do, like Backspace on a field with no text".into()),
+            icon: Some(icon("bell", "pink")),
+            accessories: vec![Accessory { tag: Some(Tag { text: if error_sound { "On" } else { "Off" }.into(), color: Some(if error_sound { "green" } else { "gray" }.into()) }), ..Default::default() }],
+            actions: vec![ActionSection { title: None, actions: vec![sound] }],
             ..Default::default()
         },
         ListItem {
