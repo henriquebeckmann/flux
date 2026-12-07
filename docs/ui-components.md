@@ -39,13 +39,13 @@ metadata, one row per entry with the title on the left and the value on the righ
 
 ## Grid
 ```lua
-ui.Grid { size = "small"|"medium"|"large"|{ width = 120, height = 80 }, columns = 4, fit = "contain"|"fill",
+ui.Grid { size = "small"|"medium"|"large"|{ width = 120, height = 80 }, columns = 4, fit = "contain"|"fill", title_in_footer = true,
   ui.Grid.Section { title = "Pictures", items = { ui.Grid.Item { key = "a", title = "A", subtitle = "…",
       content = ui.Image { path = "assets/a.png", mask = "circle" } | ui.Icon { name = "folder" } | "text", actions = { … } } } },
   ui.Grid.EmptyView { … } }
 ```
 Arrow keys move in two dimensions (a shorter row clamps to its last cell), sections start on a new row, columns follow the
-window width unless forced. A string `content` is an image when it looks like a path/URL, an icon if it is a built-in name,
+window width unless forced. With `title_in_footer`, cells show no title; the selected item's title appears in the launcher footer next to the menu name. A string `content` is an image when it looks like a path/URL, an icon if it is a built-in name,
 else text.
 
 ## Detail

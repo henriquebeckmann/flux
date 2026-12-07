@@ -573,7 +573,8 @@ pub fn emoji_grid() -> Native {
     let node = ViewNode::Grid(GridView {
         title: Some("Emojis".into()),
         search_bar_placeholder: Some("Search emojis…".into()),
-        size: GridSize::Custom { width: 120., height: 80. },
+        size: GridSize::Custom { width: 76., height: 76. },
+        title_in_footer: true,
         empty: EmptyView { title: Some("No emojis found".into()), description: Some("Try another word, such as smile or heart".into()), icon: Some(icon("star", "gray")) },
         sections,
         ..Default::default()

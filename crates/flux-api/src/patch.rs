@@ -182,6 +182,7 @@ fn grid_props(v: &GridView) -> GridView {
         size: v.size,
         columns: v.columns,
         fit: v.fit,
+        title_in_footer: v.title_in_footer,
         empty: v.empty.clone(),
         sections: vec![],
         actions: v.actions.clone(),

@@ -63,6 +63,8 @@ pub struct Launcher {
     list_sig: (Option<u64>, usize, usize),
     forms: HashMap<u64, Entity<FormUi>>,
     detail_scroll: ScrollHandle,
+    /// Cell side that makes the columns fill the row exactly (grids that show titles in the footer).
+    grid_fill: Option<f32>,
     /// Focus target for screens without a text field (detail pages), so keys still reach the launcher.
     root_focus: FocusHandle,
     seen_epoch: u64,
@@ -108,6 +110,7 @@ impl Launcher {
             list_sig: (None, 0, 0),
             forms: HashMap::new(),
             detail_scroll: ScrollHandle::new(),
+            grid_fill: None,
             root_focus: cx.focus_handle(),
             seen_epoch: u64::MAX,
             seen_selected: usize::MAX,
@@ -148,7 +151,9 @@ impl Launcher {
         };
 
         if let Some((cell_w, _, forced, _)) = cols_cell {
-            let cols = columns_for(f32::from(window.viewport_size().width) - GRID_MARGIN, cell_w, GRID_GAP, forced);
+            let avail = f32::from(window.viewport_size().width) - GRID_MARGIN;
+            let cols = columns_for(avail, cell_w, GRID_GAP, forced);
+            self.grid_fill = Some(((avail - GRID_GAP * (cols as f32 - 1.)) / cols as f32).floor());
             self.core.update(cx, |c, _| c.set_grid_columns(cols));
         }
 
@@ -566,6 +571,8 @@ impl Render for Launcher {
         let item_count = model.vis.len();
         let detail = core.detail();
         let grid = core.grid_geometry();
+        let titles_in_footer = core.grid_titles_in_footer();
+        let footer_title = core.footer_title();
         let calc_preview = core.calc_preview();
         let split = core.shows_item_detail();
         let item_detail = core.item_detail();
@@ -612,6 +619,7 @@ impl Render for Launcher {
                 let this = cx.entity();
                 let model2 = model.clone();
                 let core_e = core_entity.clone();
+                let grid_fill = self.grid_fill;
                 let grid_cell = grid.map(|(w, h, _, fit)| (w, h, fit));
                 let rows: AnyElement = list(self.list_state.clone(), move |ix, _window, cx| match &model2.rows[ix] {
                     DisplayRow::Header { title, subtitle } => header_row(title, subtitle, ix == 0),
@@ -691,6 +699,10 @@ impl Render for Launcher {
                     }
                     DisplayRow::GridRow { start, len } => {
                         let (cw, ch, fit) = grid_cell.unwrap_or((112., 112., GridFit::Contain));
+                        let (cw, ch) = match grid_fill {
+                            Some(w) if titles_in_footer => (w, w),
+                            _ => (cw, ch),
+                        };
                         let mut row = div().px_4().py(px(GRID_GAP / 2.)).flex().gap(px(GRID_GAP));
                         for i in *start..start + len {
                             let Some(cell) = core_e.read(cx).cell(i) else { continue };
@@ -700,7 +712,7 @@ impl Render for Launcher {
                             let content: AnyElement = match &cell.content {
                                 GridContent::Image(img) => render_image(img, cw, ch, fit, theme::text_dim().into(), cx),
                                 GridContent::Icon(ic) => div().w(px(cw)).h(px(ch)).flex().items_center().justify_center().child(render_icon(ic, (cw.min(ch) * 0.5).clamp(16., 64.), theme::text_dim().into(), cx)).into_any_element(),
-                                GridContent::Text(t) => div().w(px(cw)).h(px(ch)).flex().items_center().justify_center().text_size(px((cw.min(ch) * 0.4).clamp(14., 48.))).text_color(theme::text()).child(t.clone()).into_any_element(),
+                                GridContent::Text(t) => div().w(px(cw)).h(px(ch)).flex().items_center().justify_center().text_size(px((cw.min(ch) * if titles_in_footer { 0.5 } else { 0.4 }).clamp(14., 48.))).text_color(theme::text()).child(t.clone()).into_any_element(),
                             };
                             row = row.child(
                                 div()
@@ -709,15 +721,14 @@ impl Render for Launcher {
                                     .flex_none()
                                     .flex()
                                     .flex_col()
-                                    .gap_1()
-                                    .p_1()
+                                    .when(!titles_in_footer, |d| d.gap_1().p_1())
                                     .rounded_lg()
                                     .border_1()
                                     .border_color(if is_selected { theme::accent() } else { gpui::Rgba { r: 0., g: 0., b: 0., a: 0. } })
                                     .when(is_selected, |d| d.bg(theme::selected()))
                                     .when(!is_selected, |d| d.hover(|h| h.bg(theme::hover())))
                                     .child(div().rounded_md().overflow_hidden().bg(theme::chip()).child(content))
-                                    .when_some(cell.title.clone(), |d, t| d.child(div().text_size(px(12.)).text_color(theme::text()).line_clamp(2).child(t)))
+                                    .when_some(cell.title.clone().filter(|_| !titles_in_footer), |d, t| d.child(div().text_size(px(12.)).text_color(theme::text()).line_clamp(2).child(t)))
                                     .when_some(cell.subtitle.clone(), |d, t| d.child(div().text_size(px(11.)).text_color(theme::text_dim()).truncate().child(t)))
                                     .on_click(move |_: &ClickEvent, window, cx| {
                                         this.update(cx, |this, cx| {
@@ -775,7 +786,15 @@ impl Render for Launcher {
         };
         let footer_content = match &error {
             Some(e) => div().flex_1().truncate().text_color(theme::error()).child(e.clone()).into_any_element(),
-            None => div().flex_1().truncate().child(menu_name).into_any_element(),
+            None => div()
+                .flex_1()
+                .flex()
+                .items_center()
+                .gap_2()
+                .overflow_hidden()
+                .child(div().flex_none().child(menu_name))
+                .when_some(footer_title, |d, t| d.child(div().text_color(theme::text_dim()).truncate().child(t)))
+                .into_any_element(),
         };
         let has_actions = !matches!(screen, Screen::Loading { .. } | Screen::View { node: flux_api::ViewNode::Input(_), .. }) && (primary.is_some() || is_form);
 

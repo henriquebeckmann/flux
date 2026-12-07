@@ -361,6 +361,8 @@ pub struct GridView {
     /// Forces the number of columns (otherwise derived from the width and `size`).
     pub columns: Option<u32>,
     pub fit: GridFit,
+    /// Shows the selected item's title in the launcher footer instead of under every cell.
+    pub title_in_footer: bool,
     pub empty: EmptyView,
     pub sections: Vec<Section<GridItem>>,
     pub actions: Vec<ActionSection>,
@@ -378,6 +380,7 @@ impl Default for GridView {
             size: GridSize::Medium,
             columns: None,
             fit: GridFit::Contain,
+            title_in_footer: false,
             empty: EmptyView::default(),
             sections: vec![],
             actions: vec![],

@@ -761,6 +761,18 @@ impl Core {
         }
     }
 
+    /// For grids that ask for it, the title of the selected cell (shown in the footer, not under the cells).
+    pub fn footer_title(&self) -> Option<String> {
+        match self.top_node() {
+            Some(ViewNode::Grid(v)) if v.title_in_footer => self.cell(self.selected()).and_then(|c| c.title),
+            _ => None,
+        }
+    }
+
+    pub fn grid_titles_in_footer(&self) -> bool {
+        matches!(self.top_node(), Some(ViewNode::Grid(v)) if v.title_in_footer)
+    }
+
     /// The UI reports how many columns fit; the model re-lays out when it changes.
     pub fn set_grid_columns(&mut self, cols: usize) {
         let cols = cols.max(1);

@@ -586,7 +586,7 @@ fn grid(b: &mut Build, t: &Table) -> R<GridView> {
         t,
         "Grid",
         &[
-            "title", "search_bar_placeholder", "filtering", "is_loading", "size", "columns", "fit", "empty", "items", "actions",
+            "title", "search_bar_placeholder", "filtering", "is_loading", "size", "columns", "fit", "title_in_footer", "empty", "items", "actions",
             "selected_key", "on_search_change", "on_selection_change", "on_key", "on_appear", "on_disappear",
         ],
     )?;
@@ -621,6 +621,7 @@ fn grid(b: &mut Build, t: &Table) -> R<GridView> {
         size,
         columns,
         fit,
+        title_in_footer: p.bool("title_in_footer")?.unwrap_or(false),
         ..Default::default()
     };
     view.events = events(b, &p)?;
