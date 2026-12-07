@@ -26,12 +26,12 @@ local actions = {
 --- The entries of the Power menu, in order. Same text as the manifest `confirm` of the separate commands.
 M.menu = {
     { key = "lock", title = "Lock Screen", subtitle = "Lock the screen", icon = "lock" },
-    { key = "sleep", title = "Sleep", subtitle = "Lock the screen and suspend the computer", icon = "clock" },
-    { key = "logout", title = "Log Out", subtitle = "End the session", icon = "user",
+    { key = "sleep", title = "Sleep", subtitle = "Lock the screen and suspend the computer", icon = "moon" },
+    { key = "logout", title = "Log Out", subtitle = "End the session", icon = "log-out",
       confirm = { title = "Log out?", message = "The session ends and open programs are closed." } },
-    { key = "restart", title = "Restart", subtitle = "Restart the computer", icon = "refresh",
+    { key = "restart", title = "Restart", subtitle = "Restart the computer", icon = "rotate-cw",
       confirm = { title = "Restart the computer?", message = "Open programs are closed." } },
-    { key = "shutdown", title = "Shut Down", subtitle = "Turn the computer off", icon = "x",
+    { key = "shutdown", title = "Shut Down", subtitle = "Turn the computer off", icon = "power",
       confirm = { title = "Shut down the computer?", message = "Open programs are closed." } },
 }
 

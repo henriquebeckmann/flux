@@ -114,8 +114,8 @@ fn category_tint(id: &str, icon: &str) -> Option<&'static str> {
         BUILTIN_RELOAD => "gray",
         BUILTIN_QUIT => "red",
         _ => match icon {
-            "key" => "purple",
-            "lock" | "clock" | "user" | "refresh" | "x" => "red",
+            "key" | "key-round" => "purple",
+            "lock" | "circle-power" | "power" | "moon" | "log-out" | "rotate-cw" => "red",
             _ => return None,
         },
     })
@@ -136,23 +136,23 @@ fn builtins() -> Vec<CommandInfo> {
         extension: None,
         confirm: None,
     };
-    let mut ext = mk(BUILTIN_EXTENSIONS, "Manage Extensions", "Enable, disable, reload, inspect and remove extensions", "package");
+    let mut ext = mk(BUILTIN_EXTENSIONS, "Manage Extensions", "Enable, disable, reload, inspect and remove extensions", "puzzle");
     ext.mode = CommandMode::View;
     let mut settings = mk(BUILTIN_SETTINGS, "Settings", "Applications and other launcher preferences", "gear");
     settings.mode = CommandMode::View;
     let mut calc = mk(BUILTIN_CALCULATOR, "Calculator History", "Calculations made in the search", "calculator");
     calc.mode = CommandMode::View;
-    let mut emojis = mk(BUILTIN_EMOJIS, "Search Emojis", "Browse emojis and copy one", "🥳");
+    let mut emojis = mk(BUILTIN_EMOJIS, "Search Emojis", "Browse emojis and copy one", "smile");
     emojis.mode = CommandMode::View;
-    let mut shell = mk(BUILTIN_SHELL, "Search Shell History", "Find a command you ran and run or copy it", "terminal");
+    let mut shell = mk(BUILTIN_SHELL, "Search Shell History", "Find a command you ran and run or copy it", "square-terminal");
     shell.mode = CommandMode::View;
     let mut shell_exec = mk(BUILTIN_SHELL_EXEC, "Execute Shell Command", "Run a command and see its output", "terminal");
     shell_exec.mode = CommandMode::View;
-    let mut clipboard = mk(BUILTIN_CLIPBOARD, "Clipboard History", "Find something you copied and copy it again", "clipboard");
+    let mut clipboard = mk(BUILTIN_CLIPBOARD, "Clipboard History", "Find something you copied and copy it again", "clipboard-list");
     clipboard.mode = CommandMode::View;
     let mut quicklinks = mk(BUILTIN_QUICKLINKS, "Search Quicklinks", "Find, edit and delete your saved links", "link");
     quicklinks.mode = CommandMode::View;
-    let mut quicklink_create = mk(BUILTIN_QUICKLINK_CREATE, "Create Quicklink", "Save a link and open it from the launcher by name or keyword", "link");
+    let mut quicklink_create = mk(BUILTIN_QUICKLINK_CREATE, "Create Quicklink", "Save a link and open it from the launcher by name or keyword", "bookmark-plus");
     quicklink_create.mode = CommandMode::View;
     vec![
         ext,
@@ -165,7 +165,7 @@ fn builtins() -> Vec<CommandInfo> {
         shell,
         shell_exec,
         mk(BUILTIN_RELOAD, "Reload Extensions", "Reloads the Lua extensions", "refresh"),
-        mk(BUILTIN_QUIT, "Quit Flux", "Closes the launcher", "x"),
+        mk(BUILTIN_QUIT, "Quit Flux", "Closes the launcher", "circle-x"),
     ]
 }
 

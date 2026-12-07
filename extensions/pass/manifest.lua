@@ -6,7 +6,7 @@ return {
     api_version = 1,
 
     commands = {
-        { name = "search", title = "Search Passwords", description = "Find an entry of ~/.password-store and copy its password, a field or its OTP code", icon = "key", mode = "view" },
+        { name = "search", title = "Search Passwords", description = "Find an entry of ~/.password-store and copy its password, a field or its OTP code", icon = "key-round", mode = "view" },
     },
     -- process.execute: runs `pass` (and only `pass`). It must be unconfined: gpg needs the gpg-agent
     -- socket and the pinentry window of the desktop session, which the sandbox hides.
