@@ -23,12 +23,22 @@ pub fn set_blurred(blurred: bool) {
 }
 
 static FONT: OnceLock<Option<&'static str>> = OnceLock::new();
+static EMOJI_BASE: OnceLock<Option<&'static str>> = OnceLock::new();
+
+/// Primary fonts for emoji cells: none of them has a glyph for ❤ & co., so the color emoji font (a
+/// fallback; the toolkit refuses it as primary) is used instead of a monochrome glyph from the UI font.
+const EMOJI_BASE_CANDIDATES: [&str; 7] = ["Noto Sans", "Roboto", "Ubuntu", "Cantarell", "Verdana", "Arial", "Liberation Sans"];
 
 const FONT_CANDIDATES: [&str; 6] = ["Inter", "Cantarell", "Noto Sans", "Roboto", "Ubuntu", "DejaVu Sans"];
 
 /// Picks the first installed UI font; with none of them installed the toolkit default stays.
 pub fn detect_font(installed: &[String]) {
     let _ = FONT.set(FONT_CANDIDATES.into_iter().find(|c| installed.iter().any(|n| n == c)));
+    let _ = EMOJI_BASE.set(EMOJI_BASE_CANDIDATES.into_iter().find(|c| installed.iter().any(|n| n == c)));
+}
+
+pub fn emoji_base_font() -> Option<&'static str> {
+    EMOJI_BASE.get().copied().flatten()
 }
 
 pub fn font() -> Option<&'static str> {

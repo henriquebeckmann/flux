@@ -23,6 +23,24 @@ actions!(
 );
 
 const KEY_CONTEXT: &str = "Launcher";
+fn emoji_font(base: &'static str) -> gpui::Font {
+    gpui::Font {
+        family: base.into(),
+        features: gpui::FontFeatures::default(),
+        fallbacks: Some(gpui::FontFallbacks::from_fonts(vec![EMOJI_FONT.to_string()])),
+        weight: FontWeight::NORMAL,
+        style: gpui::FontStyle::Normal,
+    }
+}
+
+/// Text cells are emojis. The UI font has monochrome glyphs for some of them (❤ turns white), so the cell
+/// uses a base font without those and the color emoji font as its fallback.
+#[cfg(target_os = "macos")]
+const EMOJI_FONT: &str = "Apple Color Emoji";
+#[cfg(target_os = "windows")]
+const EMOJI_FONT: &str = "Segoe UI Emoji";
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+const EMOJI_FONT: &str = "Noto Color Emoji";
 const ROW_H: f32 = 52.;
 const HEADER_H: f32 = 30.;
 const CALC_CARD_H: f32 = 112.;
@@ -42,6 +60,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("up", SelectPrev, c),
         KeyBinding::new("left", SelectLeft, c),
         KeyBinding::new("right", SelectRight, c),
+        KeyBinding::new("ctrl-h", SelectLeft, c),
+        KeyBinding::new("ctrl-l", SelectRight, c),
         KeyBinding::new("ctrl-n", SelectNext, c),
         KeyBinding::new("ctrl-p", SelectPrev, c),
         KeyBinding::new("ctrl-k", ToggleActions, c),
@@ -742,7 +762,7 @@ impl Render for Launcher {
                             let content: AnyElement = match &cell.content {
                                 GridContent::Image(img) => render_image(img, cw, ch, fit, theme::text_dim().into(), cx),
                                 GridContent::Icon(ic) => div().w(px(cw)).h(px(ch)).flex().items_center().justify_center().child(render_icon(ic, (cw.min(ch) * 0.5).clamp(16., 64.), theme::text_dim().into(), cx)).into_any_element(),
-                                GridContent::Text(t) => div().w(px(cw)).h(px(ch)).flex().items_center().justify_center().text_size(px((cw.min(ch) * if titles_in_footer { 0.5 } else { 0.4 }).clamp(14., 48.))).text_color(theme::text()).child(t.clone()).into_any_element(),
+                                GridContent::Text(t) => div().w(px(cw)).h(px(ch)).flex().items_center().justify_center().when_some(theme::emoji_base_font(), |d, base| d.font(emoji_font(base))).text_size(px((cw.min(ch) * if titles_in_footer { 0.5 } else { 0.4 }).clamp(14., 48.))).text_color(theme::text()).child(t.clone()).into_any_element(),
                             };
                             row = row.child(
                                 div()
