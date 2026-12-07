@@ -264,6 +264,10 @@ pub struct Core {
     db: Arc<Db>,
     runtime: RuntimeHandle,
     extension_commands: Vec<CommandInfo>,
+    /// Whether the extensions have announced their commands yet.
+    extensions_ready: bool,
+    /// A `flux run` that arrived before the extensions did.
+    pending_run: Option<String>,
     apps: Vec<AppEntry>,
     /// Desktop-file ids the user hid in Settings.
     hidden_apps: HashSet<String>,
@@ -366,6 +370,8 @@ impl Core {
             db,
             runtime,
             extension_commands: vec![],
+            extensions_ready: false,
+            pending_run: None,
             apps: vec![],
             hidden_apps: HashSet::new(),
             calc_row: None,
@@ -1019,6 +1025,23 @@ impl Core {
         }
     }
 
+    /// `flux run <id>`: back to a blank root, then the command as if Enter was pressed on it. A command of an
+    /// extension that is not loaded yet waits for the extensions instead of failing.
+    pub fn open_command(&mut self, id: &str) -> Vec<Effect> {
+        if !self.extensions_ready && !self.commands().iter().any(|c| c.id == id) {
+            self.pending_run = Some(id.to_string());
+            return vec![];
+        }
+        for closed in self.nav_mut().reset() {
+            self.notify_closed(closed);
+        }
+        self.history_idx = None;
+        self.panel = None;
+        self.confirm = None;
+        self.set_query("");
+        self.run_command(id)
+    }
+
     pub fn run_command(&mut self, id: &str) -> Vec<Effect> {
         self.start_command(id, true)
     }
@@ -1449,7 +1472,11 @@ impl Core {
         match event {
             RuntimeEvent::CommandsRegistered(cmds) => {
                 self.extension_commands = cmds;
+                self.extensions_ready = true;
                 self.refresh_root();
+                if let Some(id) = self.pending_run.take() {
+                    return self.open_command(&id);
+                }
             }
             RuntimeEvent::Nav(nav) => {
                 // Live refreshes (a process list updating every 2 s) must not close what the user

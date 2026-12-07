@@ -3,6 +3,7 @@
 ```
 flux              # toggle: show/hide (starts the daemon if it is not running)
 flux show | hide | toggle
+flux run <id>     # open a command straight away, e.g. flux run system:power
 flux daemon       # start in the background without showing the window
 flux quit         # stop the daemon (also: "Quit Flux" in the launcher)
 flux --dev ...    # reload extensions when their files change
@@ -30,6 +31,11 @@ Wayland compositors do not let applications grab keys, and not every compositor 
    * Hyprland: `hl.bind("ALT + SPACE", hl.dsp.exec_cmd("flux toggle"))` / `bind = ALT, space, exec, flux toggle`
    * sway/i3: `bindsym Mod1+space exec flux toggle`
    * KDE/GNOME: add a custom shortcut running `flux toggle`.
+
+A shortcut can open one command instead of the launcher: `flux run system:power` (Hyprland:
+`hl.bind("SUPER + X", hl.dsp.exec_cmd("flux run system:power"))`). The launcher goes to a blank root and runs the command as if
+Enter was pressed on it, so a manifest `confirm` still asks first. The ids are the extension and command names
+(`flux list`), plus `builtin:clipboard`, `builtin:shell`, `builtin:quicklinks`, `builtin:settings`… An unknown id shows an error in the launcher.
 
 If the portal is missing, Flux logs one warning and keeps working through the CLI.
 

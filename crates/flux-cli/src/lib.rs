@@ -124,6 +124,8 @@ pub enum Cmd {
     Daemon,
     /// Stop the daemon
     Quit,
+    /// Open a command straight away, e.g. `flux run system:power` (ids: `flux list`); for a keyboard shortcut
+    Run { command: String },
     /// Create the desktop entry the global-shortcut portal needs
     InstallDesktop,
 }
@@ -144,6 +146,8 @@ pub enum Gui {
     Daemon,
     Quit,
     InstallDesktop,
+    /// `flux run <id>`: shows the launcher on that command; the caller starts or joins the daemon.
+    Run { id: String },
     /// `flux dev <path>`: the folder is validated; the caller starts or joins the daemon.
     Dev { dir: PathBuf },
 }
@@ -238,6 +242,7 @@ pub fn dispatch(cmd: Option<Cmd>, env: &mut Env) -> Outcome {
         Some(Cmd::Hide) => return Outcome::Gui(Gui::Hide),
         Some(Cmd::Daemon) => return Outcome::Gui(Gui::Daemon),
         Some(Cmd::Quit) => return Outcome::Gui(Gui::Quit),
+        Some(Cmd::Run { command }) => return Outcome::Gui(Gui::Run { id: command }),
         Some(Cmd::InstallDesktop) => return Outcome::Gui(Gui::InstallDesktop),
         Some(Cmd::Dev { path }) => match commands::dev_prepare(env, &path) {
             Ok(dir) => return Outcome::Gui(Gui::Dev { dir }),

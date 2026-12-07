@@ -46,6 +46,7 @@ fn run_gui(gui: Gui, dev: bool, env: Env) -> anyhow::Result<()> {
         Gui::Toggle => (DaemonCommand::Toggle, true, true, false),
         Gui::Show => (DaemonCommand::Show, true, true, false),
         Gui::Daemon => (DaemonCommand::Show, true, false, true),
+        Gui::Run { id } => (DaemonCommand::Run(id.clone()), true, true, false),
         Gui::Hide => (DaemonCommand::Hide, false, false, false),
         Gui::Quit => (DaemonCommand::Quit, false, false, false),
         Gui::Dev { dir } => (DaemonCommand::Attach(dir.clone()), true, true, false),
@@ -81,7 +82,12 @@ fn run_gui(gui: Gui, dev: bool, env: Env) -> anyhow::Result<()> {
             if let Some(dir) = &attach {
                 spawn_dev_helpers(dir.clone(), &env);
             }
-            run_daemon(server, dev || attach.is_some(), show_on_start, attach)
+            // a daemon started by `flux run` has to run that command too
+            let first = match &gui {
+                Gui::Run { id } => Some(id.clone()),
+                _ => None,
+            };
+            run_daemon(server, dev || attach.is_some(), show_on_start, attach, first)
         }
     }
 }
@@ -114,7 +120,7 @@ fn dev_attached(dir: PathBuf, socket: &std::path::Path, env: &Env) {
     println!("Detached.");
 }
 
-fn run_daemon(server: ipc::Server, dev: bool, show_on_start: bool, attach: Option<PathBuf>) -> anyhow::Result<()> {
+fn run_daemon(server: ipc::Server, dev: bool, show_on_start: bool, attach: Option<PathBuf>, first: Option<String>) -> anyhow::Result<()> {
     let config = Config::from_env(dev);
     log::info!("extensions in {:?} (dev: {dev})", config.extension_dirs);
 
@@ -126,6 +132,9 @@ fn run_daemon(server: ipc::Server, dev: bool, show_on_start: bool, attach: Optio
     let (mut core, events) = Core::start(&config, secrets)?;
     if let Some(dir) = attach {
         core.attach_dir(dir);
+    }
+    if let Some(id) = first {
+        core.open_command(&id); // waits for the extensions' commands if it is one of theirs
     }
 
     let (daemon_tx, daemon_rx) = async_channel::unbounded::<DaemonCommand>();
@@ -200,6 +209,7 @@ fn run_daemon(server: ipc::Server, dev: bool, show_on_start: bool, attach: Optio
                         core.update(cx, |c, _| c.attach_dir(dir));
                         ui::shell::show(cx);
                     }
+                    DaemonCommand::Run(id) => ui::shell::run(cx, &id),
                     DaemonCommand::Detach(dir) => core.update(cx, |c, _| c.detach_dir(dir)),
                 });
             }

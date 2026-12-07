@@ -39,6 +39,8 @@ pub enum DaemonCommand {
     /// Load an extension folder from outside the usual directories (`flux dev`).
     Attach(PathBuf),
     Detach(PathBuf),
+    /// Show the launcher on the root and run a command by id (`flux run system:power`).
+    Run(String),
 }
 
 /// Names and paths travel on one line: refuse anything that could break the framing.
@@ -61,6 +63,7 @@ impl DaemonCommand {
             Self::Disable(n) => format!("disable {n}"),
             Self::Attach(p) => format!("attach {}", p.display()),
             Self::Detach(p) => format!("detach {}", p.display()),
+            Self::Run(id) => format!("run {id}"),
         }
     }
 
@@ -83,6 +86,7 @@ impl DaemonCommand {
             ("disable", a) => Self::Disable(name(a)?),
             ("attach", a) => Self::Attach(path(a)?),
             ("detach", a) => Self::Detach(path(a)?),
+            ("run", a) => Self::Run(a.filter(|id| !id.contains(char::is_whitespace)).map(String::from)?),
             _ => return None,
         })
     }
@@ -226,13 +230,14 @@ mod tests {
             DaemonCommand::Disable("x".into()),
             DaemonCommand::Attach("/home/u/dev/ext with space".into()),
             DaemonCommand::Detach("/tmp/x".into()),
+            DaemonCommand::Run("system:power".into()),
         ] {
             assert_eq!(DaemonCommand::parse(&c.to_line()), Some(c.clone()), "{c:?}");
         }
         assert_eq!(DaemonCommand::parse("  toggle\n"), Some(DaemonCommand::Toggle));
         assert_eq!(DaemonCommand::parse("reboot"), None);
         // framing and traversal tricks are refused
-        for bad in ["attach relative/path", "attach", "reload ../x", "enable a/b", "disable .hidden", "show extra", "quit now", "reload \0"] {
+        for bad in ["attach relative/path", "attach", "reload ../x", "enable a/b", "disable .hidden", "show extra", "quit now", "reload \0", "run", "run two words"] {
             assert_eq!(DaemonCommand::parse(bad), None, "{bad:?}");
         }
     }

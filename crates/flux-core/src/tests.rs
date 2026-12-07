@@ -1759,3 +1759,41 @@ fn a_command_whose_manifest_asks_shows_the_popup_first_and_runs_only_when_confir
     t.core.activate();
     assert!(t.core.confirmation().is_none(), "a command without confirm runs at once");
 }
+
+#[test]
+fn flux_run_goes_back_to_the_root_and_opens_the_command() {
+    let mut t = T::new(60);
+    t.core.run_command("demo:hello");
+    t.sent();
+    t.core.set_query("hel");
+    t.core.open_command("builtin:clipboard");
+    assert_eq!(t.core.query(), "", "the search is blank");
+    assert_eq!(t.core.navigator().depth(), 2, "the old screen was closed and the new one opened");
+    // a command of the extensions runs as if Enter was pressed on it
+    t.core.open_command("demo:hello");
+    assert!(t.sent().iter().any(|r| matches!(r, RuntimeRequest::RunCommand { .. })));
+}
+
+#[test]
+fn flux_run_asks_for_the_confirmation_of_the_command_and_reports_unknown_ids() {
+    let mut t = T::new(60);
+    let mut off = cmd("sys:off", "Off", CommandMode::NoView);
+    off.confirm = Some(Confirm { title: "Off?".into(), message: None });
+    let mut all = vec![cmd("demo:hello", "Hello", CommandMode::View)];
+    all.push(off);
+    t.core.on_event(RuntimeEvent::CommandsRegistered(all));
+    t.core.open_command("sys:off");
+    assert_eq!(t.core.confirmation().unwrap().title, "Off?");
+    t.core.open_command("nope:x");
+    assert_eq!(t.core.error(), Some("unknown command: nope:x"));
+}
+
+#[test]
+fn flux_run_before_the_extensions_are_loaded_waits_for_them() {
+    let (rt, mut rx) = RuntimeHandle::detached();
+    let mut core = Core::new(Arc::new(Db::open_in_memory().unwrap()), rt, Duration::from_secs(60));
+    assert!(core.open_command("demo:hello").is_empty());
+    assert!(rx.try_recv().is_err(), "nothing runs yet");
+    core.on_event(RuntimeEvent::CommandsRegistered(vec![cmd("demo:hello", "Hello", CommandMode::View)]));
+    assert!(matches!(rx.try_recv(), Ok(RuntimeRequest::RunCommand { .. })));
+}
