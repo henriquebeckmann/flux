@@ -1100,6 +1100,18 @@ fn emoji_header_filter_narrows_to_a_category_and_keeps_the_query() {
     assert!(!t.core.navigator().is_root());
 }
 
+#[test]
+fn filter_choice_is_dropped_when_it_leaves_the_view() {
+    let mut t = T::new(60);
+    t.select("Search Emojis");
+    t.core.activate();
+    let all = t.core.item_count();
+    t.core.set_filter(Some("Gone".into())); // an option no view offers (as after an update removed it)
+    t.core.set_grid_columns(7); // any update resyncs
+    assert_eq!(t.core.item_count(), all, "the hidden choice no longer narrows the list");
+    assert!(t.core.filter_rows()[0].1, "all is chosen again");
+}
+
 fn shell_titles(t: &T) -> Vec<String> {
     (0..t.core.item_count()).filter_map(|i| t.core.item(i)).map(|i| i.title).collect()
 }

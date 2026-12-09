@@ -48,6 +48,22 @@ Arrow keys move in two dimensions (a shorter row clamps to its last cell), secti
 window width unless forced. With `title_in_footer`, cells show no title; the selected item's title appears in the launcher footer next to the menu name. A string `content` is an image when it looks like a path/URL, an icon if it is a built-in name,
 else text.
 
+## Header filter (List and Grid)
+```lua
+ui.List {   -- or ui.Grid
+  filter = { all_label = "All Categories", options = { { value = "recent", title = "Recent" }, { value = "starred", title = "Starred" } } },
+  ui.List.Section { key = "recent", title = "Recent", items = { … } },     -- option.value == section key
+  ui.List.Section { key = "starred", title = "Starred", items = { … } },
+}
+```
+A dropdown in the header (button, or `Ctrl+Shift+F`) narrows the view to one section; "all" is the first row. The launcher does the
+narrowing itself, keeps the search text, and moves the selection to the first item. Mistakes fail when the view is built:
+an empty `options`, a repeated `value`, or an option whose `value` matches no section `key`.
+
+To filter by something other than sections (say, a remote query), add `on_filter_change = function(value) … end`. The launcher
+then shows exactly what you send, and `value` is the chosen option or `nil` for "all". If an update removes the chosen option,
+the filter goes back to "all" (without calling `on_filter_change`; compare with your own state).
+
 ## Detail
 ```lua
 ui.Detail { title = "…", markdown = "# Hi", is_loading = false,

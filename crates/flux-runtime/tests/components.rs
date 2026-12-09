@@ -605,3 +605,22 @@ fn set_search_replaces_the_search_text_of_the_screen() {
     let e = h.wait_event(|e| matches!(e, RuntimeEvent::Nav(NavEvent::SetSearch { .. })).then(|| e.clone()));
     assert!(matches!(e, RuntimeEvent::Nav(NavEvent::SetSearch { view_id, text }) if view_id == id && text.is_empty()));
 }
+
+#[test]
+fn header_filter_is_checked_when_the_view_is_built() {
+    let (_d, h) = setup(&[], &[
+        ("ok", "function main() local ui = flux.ui return ui.List { filter = { all_label = 'Everything', options = { { value = 'a', title = 'A' } } }, ui.List.Section { key = 'a', items = { ui.List.Item { title = 'x' } } } } end"),
+        ("mine", "function main() local ui = flux.ui return ui.List { filter = { options = { { value = 'zzz' } } }, on_filter_change = function() end, ui.List.Section { key = 'a', items = {} } } end"),
+        ("nokey", "function main() local ui = flux.ui return ui.List { filter = { options = { { value = 'b' } } }, ui.List.Section { key = 'a', items = {} } } end"),
+        ("dup", "function main() local ui = flux.ui return ui.Grid { filter = { options = { { value = 'a' }, { value = 'a' } } }, ui.Grid.Section { key = 'a', items = {} } } end"),
+        ("empty", "function main() local ui = flux.ui return ui.List { filter = { options = {} } } end"),
+    ]);
+    let (_, v) = push_of(&h, "ok");
+    assert_eq!(list(v).filter.as_ref().map(|f| f.all_label.as_str()), Some("Everything"));
+    let (_, v) = push_of(&h, "mine");
+    assert!(list(v).filter.is_some(), "with on_filter_change the values are the extension's own");
+    let e = error_of(&h, "nokey");
+    assert!(e.contains("matches no section key") && e.contains("sections: a"), "{e}");
+    assert!(error_of(&h, "dup").contains("duplicate option value 'a'"));
+    assert!(error_of(&h, "empty").contains("options is empty"));
+}

@@ -98,6 +98,10 @@
 ---@field actions? FluxAction[]     the first is Enter, the second Ctrl+Enter
 ---@field detail? FluxListItemDetail  drawn on the right when the list has `is_showing_detail`
 
+---@class FluxViewFilter
+---@field all_label? string         label of the "no filter" row (default "All")
+---@field options { value: string, title?: string }[]  `value` must equal a section `key` unless `on_filter_change` is set
+
 ---@class FluxListSectionProps
 ---@field key? string
 ---@field title? string
@@ -109,6 +113,8 @@
 ---@field title? string
 ---@field search_bar_placeholder? string
 ---@field filtering? boolean        false: show exactly what you send (remote search)
+---@field filter? FluxViewFilter    header dropdown (Ctrl+Shift+F) that narrows the list to one section
+---@field on_filter_change? fun(value: string?)  you filter yourself; `nil` = all
 ---@field is_loading? boolean       thin progress bar under the search field
 ---@field is_showing_detail? boolean  list on the left, the selected item's `detail` on the right
 ---@field selected_key? string

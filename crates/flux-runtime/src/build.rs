@@ -542,7 +542,32 @@ fn list(b: &mut Build, t: &Table) -> R<ListView> {
         view.sections.push(l);
     }
     check_section_keys(&view.sections.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), "List")?;
+    check_filter(view.filter.as_ref(), view.events.filter_change, &view.sections.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), "List")?;
     Ok(view)
+}
+
+/// The header filter is checked when the view is built, so a typo fails with a message instead of an empty list:
+/// option values must be unique and, unless the extension handles `on_filter_change` itself, name a section `key`.
+fn check_filter(filter: Option<&ViewFilter>, handled_by_extension: bool, section_keys: &[&str], what: &str) -> R<()> {
+    let Some(f) = filter else { return Ok(()) };
+    if f.options.is_empty() {
+        return Err(format!("{what}.filter: options is empty"));
+    }
+    let mut seen = HashSet::new();
+    for o in &f.options {
+        if !seen.insert(o.value.as_str()) {
+            return Err(format!("{what}.filter: duplicate option value '{}'", o.value));
+        }
+        if !handled_by_extension && !section_keys.contains(&o.value.as_str()) {
+            return Err(format!(
+                "{what}.filter: option '{}' matches no section key (sections: {}); give the section `key = \"{}\"` or handle `on_filter_change` to filter yourself",
+                o.value,
+                if section_keys.is_empty() { "none".into() } else { section_keys.join(", ") },
+                o.value
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn check_section_keys(keys: &[&str], what: &str) -> R<()> {
@@ -670,6 +695,7 @@ fn grid(b: &mut Build, t: &Table) -> R<GridView> {
         view.sections.push(l);
     }
     check_section_keys(&view.sections.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), "Grid")?;
+    check_filter(view.filter.as_ref(), view.events.filter_change, &view.sections.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), "Grid")?;
     Ok(view)
 }
 

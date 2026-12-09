@@ -921,6 +921,7 @@ impl Core {
     /// After the visible set changed (typing, patch, relayout): keep the *same item* selected by
     /// key when it is still there, otherwise stay near the old position.
     fn resync_selection(&mut self) {
+        self.drop_stale_filter();
         let n = self.item_count();
         let key = self.nav.top().selected_key.clone();
         let (selected, new_key) = match key.as_deref().and_then(|k| self.index_of_key(k)) {
@@ -1313,6 +1314,16 @@ impl Core {
         self.screen().node().and_then(|n| n.filter())
     }
 
+    /// A view update can remove the chosen option (or the whole filter): go back to "all" instead of
+    /// keeping a hidden choice that still narrows the list.
+    fn drop_stale_filter(&mut self) {
+        let Some(cur) = self.nav.top().filter.as_deref() else { return };
+        if self.view_filter().is_some_and(|f| f.options.iter().any(|o| o.value == cur)) {
+            return;
+        }
+        self.nav_mut().top_mut().filter = None;
+    }
+
     /// Label of the chosen option (the "all" label when nothing is chosen).
     pub fn filter_label(&self) -> Option<String> {
         let f = self.view_filter()?;
@@ -1349,7 +1360,7 @@ impl Core {
     }
 
     pub fn close_filter_menu(&mut self) {
-    self.filter_menu = None;
+        self.filter_menu = None;
     }
 
     pub fn filter_menu_move(&mut self, delta: isize) {
@@ -1396,7 +1407,7 @@ impl Core {
 
     /// Ctrl+K. Returns whether a panel is now open.
     pub fn toggle_panel(&mut self) -> bool {
-    self.filter_menu = None;
+        self.filter_menu = None;
         if self.panel.take().is_some() {
             return false;
         }
