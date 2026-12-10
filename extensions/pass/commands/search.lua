@@ -85,6 +85,7 @@ function main()
             end
             return ui.List {
                 is_loading = self.state.unlocking ~= nil,
+                pinnable = true,
                 search_bar_placeholder = "Search passwords…",
                 ui.List.Section { key = "entries", title = self.state.error or (self.state.unlocking and ("Unlocking %s… enter your passphrase if asked"):format(self.state.unlocking)) or ("%d entries"):format(#items), items = items },
                 ui.List.EmptyView { title = self.state.error or "No entries in ~/.password-store", icon = self.state.error and "warning" or "key" },

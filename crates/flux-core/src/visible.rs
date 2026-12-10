@@ -14,7 +14,10 @@ pub struct VItem {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VSection {
+    /// Index into the view's `sections`; meaningless for the "Pinned" section, which has no source section.
     pub section: usize,
+    /// The synthetic "Pinned" section, listed first: its items come from every section.
+    pub pinned: bool,
     /// Range in [`Visible::items`].
     pub start: usize,
     pub len: usize,
@@ -49,6 +52,7 @@ pub enum DisplayRow {
 trait Searchable {
     fn texts(&self) -> (&str, Option<&str>, &[String]);
     fn group(&self) -> Option<&str>;
+    fn key(&self) -> &str;
 }
 
 impl Searchable for ListItem {
@@ -59,6 +63,10 @@ impl Searchable for ListItem {
     fn group(&self) -> Option<&str> {
         self.group.as_deref()
     }
+
+    fn key(&self) -> &str {
+        &self.key
+    }
 }
 
 impl Searchable for GridItem {
@@ -68,6 +76,10 @@ impl Searchable for GridItem {
 
     fn group(&self) -> Option<&str> {
         self.group.as_deref()
+    }
+
+    fn key(&self) -> &str {
+        &self.key
     }
 }
 
@@ -85,8 +97,12 @@ fn in_filter<T: Searchable>(filter: Option<&str>, section_key: &str, it: &T) -> 
     filter.is_none_or(|f| f == section_key || it.group() == Some(f))
 }
 
-fn build<T: Searchable>(sections: &[(usize, &str, &[T])], q: &str, filtering: bool, filter: Option<&str>) -> Visible {
+/// `pinned`: keys to list first, in this order, under a "Pinned" section (an item moves out of its own section).
+/// They obey the search and the header filter like any other item.
+fn build<T: Searchable>(sections: &[(usize, &str, &[T])], q: &str, filtering: bool, filter: Option<&str>, pinned: &[String]) -> Visible {
+    let pin_at: std::collections::HashMap<&str, usize> = pinned.iter().enumerate().map(|(i, k)| (k.as_str(), i)).collect();
     let mut v = Visible::default();
+    let mut pins: Vec<(usize, VItem)> = Vec::new();
     for (si, key, items) in sections {
         let mut scored: Vec<(i32, usize)> = items
             .iter()
@@ -97,35 +113,57 @@ fn build<T: Searchable>(sections: &[(usize, &str, &[T])], q: &str, filtering: bo
         if filtering && !q.is_empty() {
             scored.sort_by(|a, b| b.0.cmp(&a.0)); // stable: ties keep the extension's order
         }
+        scored.retain(|(_, i)| match pin_at.get(items[*i].key()) {
+            Some(at) => {
+                pins.push((*at, VItem { section: *si, item: *i }));
+                false
+            }
+            None => true,
+        });
         if scored.is_empty() {
             continue;
         }
-        v.sections.push(VSection { section: *si, start: v.items.len(), len: scored.len() });
+        v.sections.push(VSection { section: *si, pinned: false, start: v.items.len(), len: scored.len() });
         v.items.extend(scored.into_iter().map(|(_, i)| VItem { section: *si, item: i }));
     }
+    if pins.is_empty() {
+        return v;
+    }
+    pins.sort_by_key(|(at, _)| *at);
+    let n = pins.len();
+    for s in &mut v.sections {
+        s.start += n;
+    }
+    v.sections.insert(0, VSection { section: 0, pinned: true, start: 0, len: n });
+    v.items.splice(0..0, pins.into_iter().map(|(_, it)| it));
     v
 }
 
 /// Items left out by the header filter (`section_filter` = the chosen option, matched against the
 /// section keys and the items' `group`). Views that handle `on_filter_change` pass `None`: the extension filters.
-pub fn visible_list(view: &ListView, query: &str, section_filter: Option<&str>) -> Visible {
+pub fn visible_list(view: &ListView, query: &str, section_filter: Option<&str>, pinned: &[String]) -> Visible {
     let secs: Vec<(usize, &str, &[ListItem])> = view.sections.iter().enumerate().map(|(i, s)| (i, s.key.as_str(), s.items.as_slice())).collect();
-    build(&secs, query, view.filtering, section_filter)
+    build(&secs, query, view.filtering, section_filter, pinned)
 }
 
-pub fn visible_grid(view: &GridView, query: &str, section_filter: Option<&str>) -> Visible {
+pub fn visible_grid(view: &GridView, query: &str, section_filter: Option<&str>, pinned: &[String]) -> Visible {
     let secs: Vec<(usize, &str, &[GridItem])> = view.sections.iter().enumerate().map(|(i, s)| (i, s.key.as_str(), s.items.as_slice())).collect();
-    build(&secs, query, view.filtering, section_filter)
+    build(&secs, query, view.filtering, section_filter, pinned)
 }
 
 fn header_of(sec: &flux_api::Section<impl Sized>) -> Option<DisplayRow> {
     (sec.title.is_some() || sec.subtitle.is_some()).then(|| DisplayRow::Header { title: sec.title.clone(), subtitle: sec.subtitle.clone() })
 }
 
+/// The header of a visible section: "Pinned" for the synthetic one, else the view section's own.
+fn header_for(vs: &VSection, sec: &flux_api::Section<impl Sized>) -> Option<DisplayRow> {
+    if vs.pinned { Some(DisplayRow::Header { title: Some("Pinned".into()), subtitle: None }) } else { header_of(sec) }
+}
+
 pub fn display_list(view: &ListView, vis: &Visible) -> Vec<DisplayRow> {
     let mut rows = Vec::with_capacity(vis.len() + vis.sections.len());
     for s in &vis.sections {
-        rows.extend(header_of(&view.sections[s.section]));
+        rows.extend(header_for(s, &view.sections[s.section]));
         rows.extend((s.start..s.start + s.len).map(DisplayRow::Item));
     }
     rows
@@ -138,7 +176,7 @@ pub fn display_grid(view: &GridView, vis: &Visible, cols: usize) -> (GridLayout,
     let mut rows = Vec::new();
     for r in &layout.rows {
         if r.first_in_section {
-            rows.extend(header_of(&view.sections[vis.sections[r.section].section]));
+            rows.extend(header_for(&vis.sections[r.section], &view.sections[vis.sections[r.section].section]));
         }
         rows.push(DisplayRow::GridRow { start: r.start, len: r.len });
     }
@@ -168,35 +206,35 @@ mod tests {
 
     #[test]
     fn no_query_shows_everything_in_order() {
-        let v = visible_list(&view(true), "", None);
+        let v = visible_list(&view(true), "", None, &[]);
         assert_eq!(v.items.len(), 4);
-        assert_eq!(v.sections, vec![VSection { section: 0, start: 0, len: 3 }, VSection { section: 1, start: 3, len: 1 }]);
+        assert_eq!(v.sections, vec![VSection { section: 0, pinned: false, start: 0, len: 3 }, VSection { section: 1, pinned: false, start: 3, len: 1 }]);
     }
 
     #[test]
     fn fuzzy_filtering_drops_empty_sections_and_matches_keywords() {
         let vw = view(true);
-        let v = visible_list(&vw, "brow", None);
+        let v = visible_list(&vw, "brow", None, &[]);
         assert_eq!(v.items, vec![VItem { section: 0, item: 0 }], "matched through a keyword");
         assert_eq!(v.sections.len(), 1, "the other section is hidden");
-        let none = visible_list(&vw, "zzzz", None);
+        let none = visible_list(&vw, "zzzz", None, &[]);
         assert!(none.is_empty() && none.sections.is_empty());
         // title matches outrank keyword matches
-        let t = visible_list(&vw, "term", None);
+        let t = visible_list(&vw, "term", None, &[]);
         assert_eq!(t.items[0], VItem { section: 0, item: 2 });
         assert_eq!(t.items[1], VItem { section: 1, item: 0 });
     }
 
     #[test]
     fn filtering_false_leaves_the_items_exactly_as_given() {
-        let v = visible_list(&view(false), "zzzz", None);
+        let v = visible_list(&view(false), "zzzz", None, &[]);
         assert_eq!(v.items.len(), 4);
     }
 
     #[test]
     fn display_rows_interleave_headers_only_for_titled_sections() {
         let vw = view(true);
-        let vis = visible_list(&vw, "", None);
+        let vis = visible_list(&vw, "", None, &[]);
         let rows = display_list(&vw, &vis);
         assert_eq!(rows[0], DisplayRow::Header { title: Some("Apps".into()), subtitle: None });
         assert_eq!(rows.len(), 1 + 3 + 1, "the untitled section has no header");
@@ -214,12 +252,12 @@ mod tests {
             }],
             ..Default::default()
         };
-        let vis = visible_grid(&g, "", None);
+        let vis = visible_grid(&g, "", None, &[]);
         let (layout, rows) = display_grid(&g, &vis, 2);
         assert_eq!(layout.rows.len(), 3);
         assert_eq!(rows[0], DisplayRow::Header { title: Some("T".into()), subtitle: None });
         assert_eq!(rows[3], DisplayRow::GridRow { start: 4, len: 1 });
-        let q = visible_grid(&g, "n3", None);
+        let q = visible_grid(&g, "n3", None, &[]);
         assert_eq!(q.items, vec![VItem { section: 0, item: 3 }]);
     }
 
@@ -230,10 +268,31 @@ mod tests {
             sections: vec![Section { key: "s".into(), items: vec![item("a", Some("x")), item("b", Some("y")), item("c", None)], ..Default::default() }],
             ..Default::default()
         };
-        let keys = |f: Option<&str>| visible_list(&v, "", f).items.iter().map(|i| i.item).collect::<Vec<_>>();
+        let keys = |f: Option<&str>| visible_list(&v, "", f, &[]).items.iter().map(|i| i.item).collect::<Vec<_>>();
         assert_eq!(keys(None), [0, 1, 2]);
         assert_eq!(keys(Some("x")), [0], "an item group");
         assert_eq!(keys(Some("s")), [0, 1, 2], "the section key keeps all its items");
         assert!(keys(Some("zzz")).is_empty());
+    }
+
+    #[test]
+    fn pinned_items_lead_in_pin_order_and_still_obey_the_search_and_the_filter() {
+        let it = |k: &str, g: &str| ListItem { key: k.into(), title: k.into(), group: Some(g.into()), ..Default::default() };
+        let v = ListView {
+            sections: vec![
+                Section { key: "s1".into(), title: Some("One".into()), items: vec![it("a", "x"), it("b", "x"), it("c", "y")], ..Default::default() },
+                Section { key: "s2".into(), title: Some("Two".into()), items: vec![it("d", "y"), it("e", "x")], ..Default::default() },
+            ],
+            ..Default::default()
+        };
+        let pins = ["e".to_string(), "b".to_string(), "gone".to_string()];
+        let keys = |vis: &Visible| vis.items.iter().map(|i| v.sections[i.section].items[i.item].key.clone()).collect::<Vec<_>>();
+
+        let vis = visible_list(&v, "", None, &pins);
+        assert_eq!(keys(&vis), ["e", "b", "a", "c", "d"], "pinned first, in pin order, out of their own sections");
+        assert_eq!(vis.sections.iter().map(|s| (s.pinned, s.start, s.len)).collect::<Vec<_>>(), [(true, 0, 2), (false, 2, 2), (false, 4, 1)]);
+        let rows = display_list(&v, &vis);
+        assert_eq!(rows[0], DisplayRow::Header { title: Some("Pinned".into()), subtitle: None });
+        assert_eq!(rows[3], DisplayRow::Header { title: Some("One".into()), subtitle: None });
     }
 }

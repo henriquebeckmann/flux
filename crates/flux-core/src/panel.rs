@@ -21,6 +21,8 @@ pub enum PanelTarget {
     /// Copy the text and close the launcher.
     CopyAndClose(String),
     LaunchApp { app_id: String, action: Option<usize> },
+    /// Pin or unpin the selected item of a pinnable view.
+    TogglePin,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -80,6 +82,11 @@ impl ActionPanelModel {
 
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
+    }
+
+    /// Adds an entry after every other one.
+    pub fn push(&mut self, entry: PanelEntry) {
+        self.entries.push(entry);
     }
 
     pub fn prepend(&mut self, entry: PanelEntry) {

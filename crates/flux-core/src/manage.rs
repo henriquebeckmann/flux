@@ -399,6 +399,7 @@ pub fn quicklinks_screen(links: &[Quicklink]) -> Native {
             all_label: "All Quicklinks".into(),
             options: vec![plain_option("link", "Links"), plain_option("search", "Searches")],
         }),
+        pin_scope: Some("builtin:quicklinks".into()),
         ..Default::default()
     });
     Native { node, actions: ids.map }
@@ -623,6 +624,7 @@ pub fn emoji_grid() -> Native {
         empty: EmptyView { title: Some("No emojis found".into()), description: Some("Try another word, such as smile or heart".into()), icon: Some(icon("star", "gray")) },
         sections,
         filter: Some(filter),
+        pin_scope: Some("builtin:emojis".into()),
         ..Default::default()
     });
     Native { node, actions: ids.map }

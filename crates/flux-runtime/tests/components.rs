@@ -627,3 +627,24 @@ fn header_filter_is_checked_when_the_view_is_built() {
     assert!(error_of(&h, "dup").contains("duplicate option value 'a'"));
     assert!(error_of(&h, "empty").contains("options is empty"));
 }
+
+#[test]
+fn pinnable_scopes_the_pins_to_the_extension() {
+    let (_d, h) = setup(&[], &[
+        ("plain", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a' } } end"),
+        ("on", "function main() return flux.ui.List { pinnable = true, flux.ui.List.Item { title = 'a' } } end"),
+        ("named", "function main() return flux.ui.Grid { pinnable = 'tiles', flux.ui.Grid.Item { content = 'x', title = 'a' } } end"),
+        ("bad", "function main() return flux.ui.List { pinnable = 3 } end"),
+        ("empty", "function main() return flux.ui.List { pinnable = '' } end"),
+    ]);
+    let (_, v) = push_of(&h, "plain");
+    assert_eq!(list(v).pin_scope, None, "not pinnable unless asked");
+    let (_, v) = push_of(&h, "on");
+    let scope = list(v).pin_scope.clone().expect("pinnable");
+    assert!(!scope.is_empty() && !scope.contains(':'), "just the extension name: {scope}");
+    let (_, v) = push_of(&h, "named");
+    let ViewNode::Grid(g) = v else { panic!("a grid") };
+    assert_eq!(g.pin_scope, Some(format!("{scope}:tiles")));
+    assert!(error_of(&h, "bad").contains("pinnable"));
+    assert!(error_of(&h, "empty").contains("name is empty"));
+}

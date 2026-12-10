@@ -170,6 +170,7 @@ fn list_props(v: &ListView) -> ListView {
         actions: v.actions.clone(),
         selected_key: v.selected_key.clone(),
         filter: v.filter.clone(),
+        pin_scope: v.pin_scope.clone(),
         events: v.events.clone(),
     }
 }
@@ -189,6 +190,7 @@ fn grid_props(v: &GridView) -> GridView {
         actions: v.actions.clone(),
         selected_key: v.selected_key.clone(),
         filter: v.filter.clone(),
+        pin_scope: v.pin_scope.clone(),
         events: v.events.clone(),
     }
 }

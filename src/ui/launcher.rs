@@ -19,7 +19,7 @@ use super::{
 
 actions!(
     flux_launcher,
-    [Confirm, Back, SelectNext, SelectPrev, SelectLeft, SelectRight, ToggleActions, ToggleFilter, HistoryPrev, HistoryNext, FocusNext, FocusPrev, PageUp, PageDown]
+    [Confirm, Back, SelectNext, SelectPrev, SelectLeft, SelectRight, ToggleActions, ToggleFilter, TogglePin, HistoryPrev, HistoryNext, FocusNext, FocusPrev, PageUp, PageDown]
 );
 
 const KEY_CONTEXT: &str = "Launcher";
@@ -66,6 +66,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-p", SelectPrev, c),
         KeyBinding::new("ctrl-k", ToggleActions, c),
         KeyBinding::new("ctrl-f", ToggleFilter, c),
+        KeyBinding::new("ctrl-shift-p", TogglePin, c),
         KeyBinding::new("ctrl-up", HistoryPrev, c),
         KeyBinding::new("ctrl-down", HistoryNext, c),
         KeyBinding::new("tab", FocusNext, c),
@@ -452,6 +453,13 @@ impl Launcher {
     fn toggle_filter(&mut self, _: &ToggleFilter, window: &mut Window, cx: &mut Context<Self>) {
         self.run(window, cx, |c| {
             c.toggle_filter_menu();
+            vec![]
+        });
+    }
+
+    fn toggle_pin(&mut self, _: &TogglePin, window: &mut Window, cx: &mut Context<Self>) {
+        self.run(window, cx, |c| {
+            c.toggle_pin();
             vec![]
         });
     }
@@ -993,6 +1001,7 @@ impl Render for Launcher {
             .on_action(cx.listener(Self::select_right))
             .on_action(cx.listener(Self::toggle_actions))
             .on_action(cx.listener(Self::toggle_filter))
+            .on_action(cx.listener(Self::toggle_pin))
             .on_action(cx.listener(Self::history_prev))
             .on_action(cx.listener(Self::history_next))
             .on_action(cx.listener(Self::focus_next))

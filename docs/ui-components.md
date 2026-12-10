@@ -64,6 +64,16 @@ To filter by something other than sections (say, a remote query), add `on_filter
 then shows exactly what you send, and `value` is the chosen option or `nil` for "all". If an update removes the chosen option,
 the filter goes back to "all" (without calling `on_filter_change`; compare with your own state).
 
+## Pinning items (List and Grid)
+```lua
+ui.List { pinnable = true, … }          -- or pinnable = "recent" for a separate set of pins
+```
+The user pins the selected item with `Ctrl+Shift+P` or with **Pin** / **Unpin** at the end of the Action Panel (`Ctrl+K`). Pinned items
+move out of their section into a **Pinned** section at the top, in the order they were pinned; the search and the header filter
+still apply to them. The launcher stores the pins (SQLite, per extension: `<extension>` or `<extension>:<name>`), keyed by the
+item's `key`, so give pinnable items a stable `key`. A pin whose item is not in the view is simply not shown, and the extension does
+not need to know about pins: it keeps sending the same items. Views of one extension that use the same name share their pins.
+
 ## Detail
 ```lua
 ui.Detail { title = "…", markdown = "# Hi", is_loading = false,

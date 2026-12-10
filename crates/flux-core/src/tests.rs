@@ -1112,6 +1112,35 @@ fn filter_choice_is_dropped_when_it_leaves_the_view() {
     assert!(t.core.filter_rows()[0].1, "all is chosen again");
 }
 
+#[test]
+fn pinning_moves_the_item_to_a_pinned_section_and_the_selection_follows_it() {
+    let mut t = T::new(60);
+    t.select("Search Emojis");
+    t.core.activate();
+    t.core.set_query("heart");
+    let first = t.core.selected_key().expect("a match");
+    t.core.set_query("");
+    t.core.set_query("heart");
+    assert_eq!(t.core.selected_pinned(), Some(false), "emojis are pinnable");
+
+    assert!(t.core.toggle_pin());
+    assert_eq!(t.core.selected_pinned(), Some(true));
+    assert_eq!(t.core.selected_key().as_deref(), Some(first.as_str()), "the selection follows the item");
+    assert_eq!(t.core.selected(), 0, "pinned items come first");
+    let rows = t.core.model().rows.clone();
+    assert!(matches!(&rows[0], DisplayRow::Header { title: Some(t), .. } if t == "Pinned"), "{rows:?}");
+
+    assert!(t.core.toggle_pin());
+    assert_eq!(t.core.selected_pinned(), Some(false), "pinning again unpins");
+}
+
+#[test]
+fn nothing_is_pinnable_on_the_root() {
+    let mut t = T::new(60);
+    assert_eq!(t.core.selected_pinned(), None);
+    assert!(!t.core.toggle_pin());
+}
+
 fn shell_titles(t: &T) -> Vec<String> {
     (0..t.core.item_count()).filter_map(|i| t.core.item(i)).map(|i| i.title).collect()
 }

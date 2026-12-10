@@ -166,7 +166,7 @@ impl Views {
     }
 
     fn build(&self, interner: &mut Interner, value: Value) -> R<(ViewNode, HashMap<u64, Function>)> {
-        let policy = Policy { dir: &self.dir, hosts: &self.hosts, network: self.network, filesystem: self.filesystem, permissions: &self.permissions, data_dir: &self.data_dir };
+        let policy = Policy { dir: &self.dir, hosts: &self.hosts, network: self.network, filesystem: self.filesystem, permissions: &self.permissions, data_dir: &self.data_dir, ext: &self.ext };
         let mut b = Build::new(policy, interner);
         let node = build_view(&mut b, value)?;
         Ok((node, b.callbacks))

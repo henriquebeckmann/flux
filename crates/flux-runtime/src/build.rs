@@ -46,6 +46,8 @@ pub struct Policy<'a> {
     pub filesystem: bool,
     pub permissions: &'a flux_api::PermissionSet,
     pub data_dir: &'a Path,
+    /// The extension's name: scopes what the extension pins.
+    pub ext: &'a str,
 }
 
 pub struct Build<'a> {
@@ -275,6 +277,23 @@ fn view_filter(b: &Build, p: &Props, path: &str) -> R<Option<ViewFilter>> {
     Ok(Some(ViewFilter { all_label: fp.str("all_label")?.unwrap_or_else(|| "All".into()), options: options(&t, path, b)? }))
 }
 
+/// `pinnable = true` or `pinnable = "name"`: items can be pinned. What is pinned belongs to the extension (scope
+/// `<extension>` or `<extension>:<name>`), so two screens of one extension share pins only if they use the same name.
+fn pin_scope(b: &Build, p: &Props, what: &str) -> R<Option<String>> {
+    Ok(match p.raw("pinnable")? {
+        Value::Nil | Value::Boolean(false) => None,
+        Value::Boolean(true) => Some(b.policy.ext.to_string()),
+        Value::String(s) => {
+            let name = s.to_string_lossy().to_string();
+            if name.is_empty() {
+                return Err(format!("{what}.pinnable: the name is empty"));
+            }
+            Some(format!("{}:{name}", b.policy.ext))
+        }
+        other => return Err(p.bad("pinnable", "true, false or a name", &other)),
+    })
+}
+
 fn color(p: &Props, key: &str) -> R<Option<String>> {
     match p.str(key)? {
         Some(c) if !valid_color(&c) => Err(format!("{}: '{c}' is not a color (use {} or #rrggbb)", p.at(key), COLOR_NAMES.join(", "))),
@@ -490,7 +509,7 @@ fn claim_key(b: &mut Build, key: &str, path: &str) -> R<()> {
 
 const LIST_PROPS: &[&str] = &[
     "title", "search_bar_placeholder", "filtering", "is_loading", "is_showing_detail", "empty", "empty_title", "items", "actions",
-    "selected_key", "filter", "on_search_change", "on_selection_change", "on_filter_change", "on_key", "on_appear", "on_disappear",
+    "selected_key", "filter", "pinnable", "on_search_change", "on_selection_change", "on_filter_change", "on_key", "on_appear", "on_disappear",
 ];
 
 fn list(b: &mut Build, t: &Table) -> R<ListView> {
@@ -506,6 +525,7 @@ fn list(b: &mut Build, t: &Table) -> R<ListView> {
     };
     view.events = events(b, &p)?;
     view.filter = view_filter(b, &p, "List.filter")?;
+    view.pin_scope = pin_scope(b, &p, "List")?;
     view.actions = action_sections(b, p.raw("actions")?, "global", "List.actions")?;
     if let Some(e) = p.table("empty")? {
         view.empty = empty_view(b, &e, "List.empty")?;
@@ -626,7 +646,7 @@ fn grid(b: &mut Build, t: &Table) -> R<GridView> {
         "Grid",
         &[
             "title", "search_bar_placeholder", "filtering", "is_loading", "size", "columns", "fit", "title_in_footer", "empty", "items", "actions",
-            "selected_key", "filter", "on_search_change", "on_selection_change", "on_filter_change", "on_key", "on_appear", "on_disappear",
+            "selected_key", "filter", "pinnable", "on_search_change", "on_selection_change", "on_filter_change", "on_key", "on_appear", "on_disappear",
         ],
     )?;
     let size = match p.raw("size")? {
@@ -665,6 +685,7 @@ fn grid(b: &mut Build, t: &Table) -> R<GridView> {
     };
     view.events = events(b, &p)?;
     view.filter = view_filter(b, &p, "Grid.filter")?;
+    view.pin_scope = pin_scope(b, &p, "Grid")?;
     view.actions = action_sections(b, p.raw("actions")?, "global", "Grid.actions")?;
     if let Some(e) = p.table("empty")? {
         view.empty = empty_view(b, &e, "Grid.empty")?;

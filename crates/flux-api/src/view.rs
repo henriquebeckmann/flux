@@ -264,6 +264,10 @@ pub struct ListView {
     /// Select this item when the view is shown/refreshed.
     pub selected_key: Option<String>,
     pub filter: Option<ViewFilter>,
+    /// Items can be pinned: the launcher keeps the pinned keys under this scope and lists them first, in a "Pinned"
+    /// section. `None` = not pinnable. The runtime namespaces it per extension.
+    #[serde(default)]
+    pub pin_scope: Option<String>,
     pub events: Events,
 }
 
@@ -280,6 +284,7 @@ impl Default for ListView {
             actions: vec![],
             selected_key: None,
             filter: None,
+            pin_scope: None,
             events: Events::default(),
         }
     }
@@ -405,6 +410,9 @@ pub struct GridView {
     pub actions: Vec<ActionSection>,
     pub selected_key: Option<String>,
     pub filter: Option<ViewFilter>,
+    /// See [`ListView::pin_scope`].
+    #[serde(default)]
+    pub pin_scope: Option<String>,
     pub events: Events,
 }
 
@@ -424,6 +432,7 @@ impl Default for GridView {
             actions: vec![],
             selected_key: None,
             filter: None,
+            pin_scope: None,
             events: Events::default(),
         }
     }

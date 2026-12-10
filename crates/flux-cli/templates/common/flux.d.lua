@@ -116,6 +116,7 @@
 ---@field filtering? boolean        false: show exactly what you send (remote search)
 ---@field filter? FluxViewFilter    header dropdown (Ctrl+F) that narrows the list to one section
 ---@field on_filter_change? fun(value: string?)  you filter yourself; `nil` = all
+---@field pinnable? boolean|string  items can be pinned (Ctrl+Shift+P, or Pin in Ctrl+K); a name keeps a separate set of pins
 ---@field is_loading? boolean       thin progress bar under the search field
 ---@field is_showing_detail? boolean  list on the left, the selected item's `detail` on the right
 ---@field selected_key? string

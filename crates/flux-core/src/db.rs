@@ -48,6 +48,8 @@ impl Db {
                  keyword TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'link', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS hidden_apps (app_id TEXT PRIMARY KEY);
+             CREATE TABLE IF NOT EXISTS pins (
+                 scope TEXT NOT NULL, key TEXT NOT NULL, pinned_at INTEGER NOT NULL, PRIMARY KEY (scope, key));
              CREATE TABLE IF NOT EXISTS kv (
                  ext TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (ext, key));
              CREATE TABLE IF NOT EXISTS prefs (
@@ -277,6 +279,25 @@ impl Db {
         });
     }
 
+    /// The pinned keys of a scope, in the order they were pinned.
+    pub fn pins(&self, scope: &str) -> Vec<String> {
+        self.with(|c| {
+            let mut st = c.prepare("SELECT key FROM pins WHERE scope = ?1 ORDER BY pinned_at, rowid")?;
+            st.query_map(params![scope], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<_>>()
+        })
+        .unwrap_or_default()
+    }
+
+    pub fn set_pinned(&self, scope: &str, key: &str, pinned: bool) {
+        self.with(|c| {
+            if pinned {
+                c.execute("INSERT OR IGNORE INTO pins (scope, key, pinned_at) VALUES (?1, ?2, ?3)", params![scope, key, now_micros()])
+            } else {
+                c.execute("DELETE FROM pins WHERE scope = ?1 AND key = ?2", params![scope, key])
+            }
+        });
+    }
+
     pub fn hidden_apps(&self) -> std::collections::HashSet<String> {
         self.with(|c| {
             let mut st = c.prepare("SELECT app_id FROM hidden_apps")?;
@@ -470,6 +491,20 @@ mod tests {
         }
         assert_eq!(db.recent_searches(10), ["baz", "foo", "bar"]);
         assert_eq!(db.recent_searches(2), ["baz", "foo"]);
+    }
+
+    #[test]
+    fn pins_keep_the_order_they_were_made_in_and_are_scoped() {
+        let db = Db::open_in_memory().unwrap();
+        db.set_pinned("a", "x", true);
+        db.set_pinned("a", "y", true);
+        db.set_pinned("b", "z", true);
+        db.set_pinned("a", "x", true); // pinning twice changes nothing
+        assert_eq!(db.pins("a"), ["x", "y"]);
+        db.set_pinned("a", "x", false);
+        assert_eq!(db.pins("a"), ["y"]);
+        assert_eq!(db.pins("b"), ["z"]);
+        assert!(db.pins("none").is_empty());
     }
 
     #[test]

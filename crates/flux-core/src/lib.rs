@@ -656,7 +656,7 @@ impl Core {
                 let n = self.root_results.len();
                 let vis = Visible {
                     items: (0..n).map(|i| VItem { section: 0, item: i }).collect(),
-                    sections: if n > 0 { vec![VSection { section: 0, start: 0, len: n }] } else { vec![] },
+                    sections: if n > 0 { vec![VSection { section: 0, pinned: false, start: 0, len: n }] } else { vec![] },
                 };
                 let mut rows: Vec<DisplayRow> = (0..n).map(DisplayRow::Item).collect();
                 if self.calc_row.is_some() {
@@ -665,16 +665,49 @@ impl Core {
                 Model { rows, vis, layout: None }
             }
             Screen::View { node: ViewNode::List(v), .. } => {
-                let vis = visible::visible_list(v, q, self.core_filter(v.events.filter_change));
+                let pins = self.pins_of(v.pin_scope.as_deref());
+                let vis = visible::visible_list(v, q, self.core_filter(v.events.filter_change), &pins);
                 Model { rows: visible::display_list(v, &vis), vis, layout: None }
             }
             Screen::View { node: ViewNode::Grid(v), .. } => {
-                let vis = visible::visible_grid(v, q, self.core_filter(v.events.filter_change));
+                let pins = self.pins_of(v.pin_scope.as_deref());
+                let vis = visible::visible_grid(v, q, self.core_filter(v.events.filter_change), &pins);
                 let (layout, rows) = visible::display_grid(v, &vis, self.grid_columns(v));
                 Model { rows, vis, layout: Some(layout) }
             }
             _ => Model::default(),
         }
+    }
+
+    /// Pinned keys of a view's scope, in pinning order (empty when the view is not pinnable).
+    fn pins_of(&self, scope: Option<&str>) -> Vec<String> {
+        scope.map(|s| self.db.pins(s)).unwrap_or_default()
+    }
+
+    /// The pin scope of the current view, if its items can be pinned.
+    fn pin_scope(&self) -> Option<&str> {
+        match self.screen().node()? {
+            ViewNode::List(v) => v.pin_scope.as_deref(),
+            ViewNode::Grid(v) => v.pin_scope.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// `Some(pinned)` for the selected item of a pinnable view; `None` when nothing can be pinned here.
+    pub fn selected_pinned(&self) -> Option<bool> {
+        let key = self.selected_key()?;
+        Some(self.db.pins(self.pin_scope()?).contains(&key))
+    }
+
+    /// Pins the selected item (or unpins it when it is pinned). Pinned items move to the "Pinned" section; the
+    /// selection follows the item. Returns whether anything changed.
+    pub fn toggle_pin(&mut self) -> bool {
+        let (Some(scope), Some(key), Some(pinned)) = (self.pin_scope().map(String::from), self.selected_key(), self.selected_pinned()) else { return false };
+        self.db.set_pinned(&scope, &key, !pinned);
+        self.nav_mut().top_mut().selected_key = Some(key);
+        self.resync_selection();
+        self.bump();
+        true
     }
 
     /// The filter the core applies itself (views without `on_filter_change`).
@@ -1473,7 +1506,23 @@ impl Core {
                 });
                 Some(m)
             }
-            Screen::View { .. } => self.selected_sections().map(|(view_id, s)| ActionPanelModel::from_sections(view_id, &s)).filter(|m| !m.is_empty()),
+            Screen::View { .. } => {
+                let pinned = self.selected_pinned();
+                self.selected_sections().map(|(view_id, s)| ActionPanelModel::from_sections(view_id, &s)).map(|mut m| {
+                    if let Some(pinned) = pinned {
+                        m.push(PanelEntry {
+                            section: None,
+                            title: if pinned { "Unpin" } else { "Pin" }.into(),
+                            description: None,
+                            shortcut: Shortcut::parse("ctrl+shift+p").ok(),
+                            style: ActionStyle::Default,
+                            confirm: None,
+                            target: PanelTarget::TogglePin,
+                        });
+                    }
+                    m
+                }).filter(|m| !m.is_empty())
+            }
             Screen::Loading { .. } => None,
         };
         self.panel = model;
@@ -1504,6 +1553,10 @@ impl Core {
             PanelTarget::Quit => vec![Effect::Quit],
             PanelTarget::SubmitForm => self.form_submit(),
             PanelTarget::CopyAndClose(text) => vec![Effect::CopyText(text), Effect::Hide],
+            PanelTarget::TogglePin => {
+                self.toggle_pin();
+                vec![]
+            }
             PanelTarget::LaunchApp { app_id, action } => match self.apps.iter().find(|a| a.id == app_id).cloned() {
                 Some(app) => {
                     self.record_use(&format!("{APP_PREFIX}{app_id}"));
