@@ -56,9 +56,9 @@ ui.List {   -- or ui.Grid
   ui.List.Section { key = "starred", title = "Starred", items = { … } },
 }
 ```
-A dropdown in the header (button, or `Ctrl+Shift+F`) narrows the view to one section; "all" is the first row. The launcher does the
+A dropdown in the header (button, or `Ctrl+Shift+F`) narrows the view to one section, or to the items whose `group` equals the option (`ui.List.Item { group = "recent", … }`, handy when the order must stay as is); "all" is the first row. The launcher does the
 narrowing itself, keeps the search text, and moves the selection to the first item. Mistakes fail when the view is built:
-an empty `options`, a repeated `value`, or an option whose `value` matches no section `key`.
+an empty `options`, a repeated `value`, or an option whose `value` matches no section `key` nor item `group`.
 
 To filter by something other than sections (say, a remote query), add `on_filter_change = function(value) … end`. The launcher
 then shows exactly what you send, and `value` is the chosen option or `nil` for "all". If an update removes the chosen option,

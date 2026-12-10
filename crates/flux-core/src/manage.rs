@@ -109,6 +109,11 @@ fn status_text(s: &ExtensionStatus) -> (&'static str, &'static str, &'static str
     }
 }
 
+/// A header-filter option with just a value and a title.
+fn plain_option(value: &str, title: &str) -> FieldOption {
+    FieldOption { value: value.into(), title: title.into(), icon: None, section: None }
+}
+
 fn tags(items: &[String]) -> Vec<Tag> {
     items.iter().map(|t| Tag { text: t.clone(), color: None }).collect()
 }
@@ -116,7 +121,7 @@ fn tags(items: &[String]) -> Vec<Tag> {
 /// The "Manage Extensions" list. `can_remove` tells which extensions `flux remove` could delete.
 pub fn extensions_list(infos: &[ExtensionInfo], can_remove: impl Fn(&ExtensionInfo) -> bool) -> Native {
     let mut ids = Ids::new();
-    let mut items = Vec::new();
+    let (mut running, mut disabled, mut broken) = (Vec::new(), Vec::new(), Vec::new());
     for i in infos {
         let (label, icon_name, tint, tag_color) = status_text(&i.status);
         let mut sections = vec![ActionSection {
@@ -142,7 +147,7 @@ pub fn extensions_list(infos: &[ExtensionInfo], can_remove: impl Fn(&ExtensionIn
         }
         accessories.push(Accessory { tag: Some(Tag { text: if i.source == ExtensionSource::Dev { "dev".into() } else { "installed".into() }, color: None }), ..Default::default() });
         accessories.push(Accessory { tag: Some(Tag { text: label.into(), color: Some(tag_color.into()) }), ..Default::default() });
-        items.push(ListItem {
+        let item = ListItem {
             key: i.name.clone(),
             title: i.title.clone(),
             subtitle: Some(match &i.description {
@@ -152,15 +157,30 @@ pub fn extensions_list(infos: &[ExtensionInfo], can_remove: impl Fn(&ExtensionIn
             icon: Some(icon(icon_name, tint)),
             accessories,
             keywords: i.commands.clone(),
+            group: None,
             actions: sections,
             detail: None,
-        });
+        };
+        match i.status {
+            ExtensionStatus::Loaded => &mut running,
+            ExtensionStatus::Disabled => &mut disabled,
+            _ => &mut broken,
+        }
+        .push(item);
     }
     let node = ViewNode::List(ListView {
         title: Some("Manage Extensions".into()),
         search_bar_placeholder: Some("Search extensions…".into()),
         empty: EmptyView { title: Some("No extensions found".into()), description: Some("Install one with `flux install <path>`".into()), icon: Some(icon("package", "gray")) },
-        sections: vec![Section { key: "all".into(), items, ..Default::default() }],
+        sections: vec![
+            Section { key: "running".into(), title: Some("Running".into()), items: running, ..Default::default() },
+            Section { key: "disabled".into(), title: Some("Disabled".into()), items: disabled, ..Default::default() },
+            Section { key: "broken".into(), title: Some("Needs Attention".into()), items: broken, ..Default::default() },
+        ],
+        filter: Some(ViewFilter {
+            all_label: "All Extensions".into(),
+            options: vec![plain_option("running", "Running"), plain_option("disabled", "Disabled"), plain_option("broken", "Needs Attention")],
+        }),
         ..Default::default()
     });
     Native { node, actions: ids.map }
@@ -195,6 +215,7 @@ pub fn calculator_history(entries: &[(String, String, i64)], now_micros: i64) ->
                 icon: Some(icon("calculator", "green")),
                 accessories: vec![Accessory { text: Some(ago((now_micros - used_at) / 1_000_000)), ..Default::default() }],
                 keywords: vec![],
+                group: None,
                 actions: vec![
                     ActionSection { title: None, actions: vec![copy_result, copy_expr] },
                     ActionSection { title: None, actions: vec![delete, clear] },
@@ -263,6 +284,7 @@ pub fn clipboard_screen(entries: &[ClipEntry], query: &str, now_micros: i64, utc
                 accessories: if show_detail { vec![] } else { vec![Accessory { text: Some(ago((now_micros - e.used_at) / 1_000_000)), ..Default::default() }] },
                 actions: vec![ActionSection { title: None, actions: [Some(copy), open].into_iter().flatten().collect() }, ActionSection { title: None, actions: vec![delete, clear] }],
                 detail: show_detail.then(|| clipboard_detail(e, utc_offset)),
+                group: Some(e.kind.as_str().into()),
                 ..Default::default()
             }
         })
@@ -276,6 +298,10 @@ pub fn clipboard_screen(entries: &[ClipEntry], query: &str, now_micros: i64, utc
         is_showing_detail: show_detail,
         empty: EmptyView { title: Some("Nothing copied yet".into()), description: Some("What you copy shows up here while the launcher runs".into()), icon: Some(icon("clipboard", "gray")) },
         sections: vec![Section { key: "recent".into(), title: Some("Most recent".into()), items, ..Default::default() }],
+        filter: Some(ViewFilter {
+            all_label: "All Types".into(),
+            options: [("text", "Text"), ("link", "Links"), ("email", "Emails"), ("color", "Colors"), ("image", "Images"), ("files", "Files")].map(|(v, t)| plain_option(v, t)).into(),
+        }),
         actions: vec![ActionSection { title: None, actions: vec![toggle] }],
         ..Default::default()
     });
@@ -323,9 +349,9 @@ fn clipboard_detail(e: &ClipEntry, utc_offset: i64) -> ItemDetail {
 /// The Quicklinks screen: every saved link, filtered by the search on its name, link and keyword.
 pub fn quicklinks_screen(links: &[Quicklink]) -> Native {
     let mut ids = Ids::new();
-    let items = links
-        .iter()
-        .map(|l| {
+    let (mut found, mut searches) = (Vec::new(), Vec::new());
+    for l in links {
+        let item = {
             let open = ids.action("Open in Browser", NativeAction::OpenQuicklink(l.id));
             let mut edit = ids.action("Edit Quicklink", NativeAction::EditQuicklink(l.id));
             edit.shortcut = Some(Shortcut::new("e").ctrl());
@@ -357,8 +383,9 @@ pub fn quicklinks_screen(links: &[Quicklink]) -> Native {
                 ],
                 ..Default::default()
             }
-        })
-        .collect();
+        };
+        if l.kind == Kind::Search { &mut searches } else { &mut found }.push(item);
+    }
     let node = ViewNode::List(ListView {
         title: Some("Quicklinks".into()),
         search_bar_placeholder: Some("Search quicklinks\u{2026}".into()),
@@ -367,7 +394,11 @@ pub fn quicklinks_screen(links: &[Quicklink]) -> Native {
             description: Some("Run \"Create Quicklink\" from the launcher to save your first link".into()),
             icon: Some(icon("link", "gray")),
         },
-        sections: vec![Section { key: "all".into(), items, ..Default::default() }],
+        sections: vec![Section { key: "link".into(), items: found, ..Default::default() }, Section { key: "search".into(), items: searches, ..Default::default() }],
+        filter: Some(ViewFilter {
+            all_label: "All Quicklinks".into(),
+            options: vec![plain_option("link", "Links"), plain_option("search", "Searches")],
+        }),
         ..Default::default()
     });
     Native { node, actions: ids.map }
@@ -576,6 +607,7 @@ pub fn emoji_grid() -> Native {
                         title: Some(e.name().into()),
                         subtitle: None,
                         keywords: e.shortcodes().map(|c| c.replace('_', " ")).collect(),
+                        group: None,
                         actions: vec![ActionSection { title: None, actions }],
                     }
                 })
@@ -831,6 +863,7 @@ pub fn applications_list(apps: &[AppEntry], hidden: &std::collections::HashSet<S
                 icon: Some(icon),
                 accessories: if is_hidden { vec![Accessory { tag: Some(Tag { text: "Hidden".into(), color: Some("gray".into()) }), ..Default::default() }] } else { vec![] },
                 keywords: a.keywords.clone(),
+                group: None,
                 actions: vec![ActionSection { title: None, actions: vec![toggle] }],
                 detail: None,
             }
@@ -974,7 +1007,9 @@ mod tests {
         ];
         let n = extensions_list(&infos, |i| i.source == ExtensionSource::Installed);
         let ViewNode::List(l) = &n.node else { panic!() };
-        let items = &l.sections[0].items;
+        assert_eq!(l.sections.iter().map(|s| (s.key.as_str(), s.items.len())).collect::<Vec<_>>(), [("running", 1), ("disabled", 1), ("broken", 1)], "grouped by status, which the header filter picks from");
+        assert_eq!(l.filter.as_ref().unwrap().options.iter().map(|o| o.value.as_str()).collect::<Vec<_>>(), ["running", "disabled", "broken"]);
+        let items: Vec<&ListItem> = l.sections.iter().flat_map(|s| &s.items).collect();
         let titles = |i: usize| -> Vec<String> { items[i].actions.iter().flat_map(|s| s.actions.iter().map(|a| a.title.clone())).collect() };
         assert!(titles(0).contains(&"Disable".to_string()) && titles(0).contains(&"Remove Extension".to_string()));
         assert!(titles(1).contains(&"Enable".to_string()) && !titles(1).contains(&"Remove Extension".to_string()), "dev extensions are not removable from the UI");
@@ -1149,6 +1184,9 @@ mod tests {
         let entries = [clip(1, ClipKind::Text, "hello", ""), clip(2, ClipKind::Link, "https://a.org", ""), clip(3, ClipKind::Color, "#ff6363", ""), clip(4, ClipKind::Image, "/c/1.png", "4\u{d7}4"), clip(5, ClipKind::Email, "me@a.org", "")];
         let n = clipboard_screen(&entries, "", 1_000_000_000 + 300_000_000, 0, false);
         let ViewNode::List(l) = &n.node else { panic!() };
+        let f = l.filter.as_ref().expect("clipboard has a type filter");
+        let groups: Vec<_> = l.items().filter_map(|i| i.group.as_deref()).collect();
+        assert!(groups.iter().all(|g| f.options.iter().any(|o| o.value == *g)), "every entry's kind is a filter option: {groups:?}");
         assert!(!l.filtering && !l.is_showing_detail);
         assert_eq!(l.sections[0].title.as_deref(), Some("Most recent"));
         let items = &l.sections[0].items;

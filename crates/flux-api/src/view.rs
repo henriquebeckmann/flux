@@ -316,6 +316,8 @@ pub struct ListItem {
     pub actions: Vec<ActionSection>,
     /// Shown on the right when the list `is_showing_detail`.
     pub detail: Option<ItemDetail>,
+    /// What the header filter matches besides the section key (an option is chosen by `group` or by section).
+    pub group: Option<String>,
 }
 
 impl Keyed for ListItem {
@@ -448,6 +450,8 @@ pub struct GridItem {
     pub subtitle: Option<String>,
     pub keywords: Vec<String>,
     pub actions: Vec<ActionSection>,
+    /// What the header filter matches besides the section key.
+    pub group: Option<String>,
 }
 
 impl Keyed for GridItem {

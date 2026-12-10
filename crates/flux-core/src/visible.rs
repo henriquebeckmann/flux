@@ -48,17 +48,26 @@ pub enum DisplayRow {
 
 trait Searchable {
     fn texts(&self) -> (&str, Option<&str>, &[String]);
+    fn group(&self) -> Option<&str>;
 }
 
 impl Searchable for ListItem {
     fn texts(&self) -> (&str, Option<&str>, &[String]) {
         (&self.title, self.subtitle.as_deref(), &self.keywords)
     }
+
+    fn group(&self) -> Option<&str> {
+        self.group.as_deref()
+    }
 }
 
 impl Searchable for GridItem {
     fn texts(&self) -> (&str, Option<&str>, &[String]) {
         (self.title.as_deref().unwrap_or(""), self.subtitle.as_deref(), &self.keywords)
+    }
+
+    fn group(&self) -> Option<&str> {
+        self.group.as_deref()
     }
 }
 
@@ -71,12 +80,18 @@ fn score<T: Searchable>(q: &str, it: &T) -> Option<i32> {
     best
 }
 
-fn build<T: Searchable>(sections: &[(usize, &[T])], q: &str, filtering: bool) -> Visible {
+/// Whether the header filter keeps an item: it names the item's section or the item's `group`.
+fn in_filter<T: Searchable>(filter: Option<&str>, section_key: &str, it: &T) -> bool {
+    filter.is_none_or(|f| f == section_key || it.group() == Some(f))
+}
+
+fn build<T: Searchable>(sections: &[(usize, &str, &[T])], q: &str, filtering: bool, filter: Option<&str>) -> Visible {
     let mut v = Visible::default();
-    for (si, items) in sections {
+    for (si, key, items) in sections {
         let mut scored: Vec<(i32, usize)> = items
             .iter()
             .enumerate()
+            .filter(|(_, it)| in_filter(filter, key, *it))
             .filter_map(|(i, it)| if filtering && !q.is_empty() { score(q, it).map(|s| (s, i)) } else { Some((0, i)) })
             .collect();
         if filtering && !q.is_empty() {
@@ -91,18 +106,16 @@ fn build<T: Searchable>(sections: &[(usize, &[T])], q: &str, filtering: bool) ->
     v
 }
 
-/// Sections left out by the header filter (`section_filter` = the chosen option, matched against
-/// the section keys). Views that handle `on_filter_change` pass `None`: the extension filters.
+/// Items left out by the header filter (`section_filter` = the chosen option, matched against the
+/// section keys and the items' `group`). Views that handle `on_filter_change` pass `None`: the extension filters.
 pub fn visible_list(view: &ListView, query: &str, section_filter: Option<&str>) -> Visible {
-    let secs: Vec<(usize, &[ListItem])> =
-        view.sections.iter().enumerate().map(|(i, s)| (i, if section_filter.is_none_or(|f| f == s.key) { s.items.as_slice() } else { &[] })).collect();
-    build(&secs, query, view.filtering)
+    let secs: Vec<(usize, &str, &[ListItem])> = view.sections.iter().enumerate().map(|(i, s)| (i, s.key.as_str(), s.items.as_slice())).collect();
+    build(&secs, query, view.filtering, section_filter)
 }
 
 pub fn visible_grid(view: &GridView, query: &str, section_filter: Option<&str>) -> Visible {
-    let secs: Vec<(usize, &[GridItem])> =
-        view.sections.iter().enumerate().map(|(i, s)| (i, if section_filter.is_none_or(|f| f == s.key) { s.items.as_slice() } else { &[] })).collect();
-    build(&secs, query, view.filtering)
+    let secs: Vec<(usize, &str, &[GridItem])> = view.sections.iter().enumerate().map(|(i, s)| (i, s.key.as_str(), s.items.as_slice())).collect();
+    build(&secs, query, view.filtering, section_filter)
 }
 
 fn header_of(sec: &flux_api::Section<impl Sized>) -> Option<DisplayRow> {
@@ -208,5 +221,19 @@ mod tests {
         assert_eq!(rows[3], DisplayRow::GridRow { start: 4, len: 1 });
         let q = visible_grid(&g, "n3", None);
         assert_eq!(q.items, vec![VItem { section: 0, item: 3 }]);
+    }
+
+    #[test]
+    fn the_filter_matches_a_section_key_or_an_item_group() {
+        let item = |k: &str, g: Option<&str>| ListItem { key: k.into(), title: k.into(), group: g.map(Into::into), ..Default::default() };
+        let v = ListView {
+            sections: vec![Section { key: "s".into(), items: vec![item("a", Some("x")), item("b", Some("y")), item("c", None)], ..Default::default() }],
+            ..Default::default()
+        };
+        let keys = |f: Option<&str>| visible_list(&v, "", f).items.iter().map(|i| i.item).collect::<Vec<_>>();
+        assert_eq!(keys(None), [0, 1, 2]);
+        assert_eq!(keys(Some("x")), [0], "an item group");
+        assert_eq!(keys(Some("s")), [0, 1, 2], "the section key keeps all its items");
+        assert!(keys(Some("zzz")).is_empty());
     }
 }

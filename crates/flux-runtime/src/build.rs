@@ -542,13 +542,14 @@ fn list(b: &mut Build, t: &Table) -> R<ListView> {
         view.sections.push(l);
     }
     check_section_keys(&view.sections.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), "List")?;
-    check_filter(view.filter.as_ref(), view.events.filter_change, &view.sections.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), "List")?;
+    let groups: HashSet<&str> = view.sections.iter().flat_map(|s| s.items.iter().filter_map(|i| i.group.as_deref())).collect();
+    check_filter(view.filter.as_ref(), view.events.filter_change, &view.sections.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), &groups, "List")?;
     Ok(view)
 }
 
 /// The header filter is checked when the view is built, so a typo fails with a message instead of an empty list:
 /// option values must be unique and, unless the extension handles `on_filter_change` itself, name a section `key`.
-fn check_filter(filter: Option<&ViewFilter>, handled_by_extension: bool, section_keys: &[&str], what: &str) -> R<()> {
+fn check_filter(filter: Option<&ViewFilter>, handled_by_extension: bool, section_keys: &[&str], groups: &HashSet<&str>, what: &str) -> R<()> {
     let Some(f) = filter else { return Ok(()) };
     if f.options.is_empty() {
         return Err(format!("{what}.filter: options is empty"));
@@ -558,11 +559,12 @@ fn check_filter(filter: Option<&ViewFilter>, handled_by_extension: bool, section
         if !seen.insert(o.value.as_str()) {
             return Err(format!("{what}.filter: duplicate option value '{}'", o.value));
         }
-        if !handled_by_extension && !section_keys.contains(&o.value.as_str()) {
+        if !handled_by_extension && !section_keys.contains(&o.value.as_str()) && !groups.contains(o.value.as_str()) {
             return Err(format!(
-                "{what}.filter: option '{}' matches no section key (sections: {}); give the section `key = \"{}\"` or handle `on_filter_change` to filter yourself",
+                "{what}.filter: option '{}' matches no section key or item `group` (sections: {}); give a section `key = \"{}\"`, or items `group = \"{}\"`, or handle `on_filter_change` to filter yourself",
                 o.value,
                 if section_keys.is_empty() { "none".into() } else { section_keys.join(", ") },
+                o.value,
                 o.value
             ));
         }
@@ -581,7 +583,7 @@ fn check_section_keys(keys: &[&str], what: &str) -> R<()> {
 }
 
 fn list_item(b: &mut Build, t: &Table, path: &str, flat: &mut usize) -> R<ListItem> {
-    let p = Props::new(t, path, &["key", "title", "subtitle", "icon", "accessories", "keywords", "actions", "detail"])?;
+    let p = Props::new(t, path, &["key", "title", "subtitle", "icon", "accessories", "keywords", "actions", "detail", "group"])?;
     let title = p.str("title")?.ok_or_else(|| format!("{path}.title is required (string)"))?;
     let key = p.str("key")?.unwrap_or_else(|| format!("#{flat}"));
     *flat += 1;
@@ -592,6 +594,7 @@ fn list_item(b: &mut Build, t: &Table, path: &str, flat: &mut usize) -> R<ListIt
         icon: icon_prop(b, &p, "icon")?,
         accessories: accessories(b, &p)?,
         keywords: p.strings("keywords")?,
+        group: p.str("group")?,
         actions: action_sections(b, p.raw("actions")?, &format!("item:{key}"), &p.at("actions"))?,
         detail: match p.table("detail")? {
             Some(d) => Some(item_detail(b, &d, &p.at("detail"))?),
@@ -695,12 +698,13 @@ fn grid(b: &mut Build, t: &Table) -> R<GridView> {
         view.sections.push(l);
     }
     check_section_keys(&view.sections.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), "Grid")?;
-    check_filter(view.filter.as_ref(), view.events.filter_change, &view.sections.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), "Grid")?;
+    let groups: HashSet<&str> = view.sections.iter().flat_map(|s| s.items.iter().filter_map(|i| i.group.as_deref())).collect();
+    check_filter(view.filter.as_ref(), view.events.filter_change, &view.sections.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), &groups, "Grid")?;
     Ok(view)
 }
 
 fn grid_item(b: &mut Build, t: &Table, path: &str, flat: &mut usize) -> R<GridItem> {
-    let p = Props::new(t, path, &["key", "content", "title", "subtitle", "keywords", "actions"])?;
+    let p = Props::new(t, path, &["key", "content", "title", "subtitle", "keywords", "actions", "group"])?;
     let key = p.str("key")?.unwrap_or_else(|| format!("#{flat}"));
     *flat += 1;
     claim_key(b, &key, path)?;
@@ -729,6 +733,7 @@ fn grid_item(b: &mut Build, t: &Table, path: &str, flat: &mut usize) -> R<GridIt
         title: p.str("title")?,
         subtitle: p.str("subtitle")?,
         keywords: p.strings("keywords")?,
+        group: p.str("group")?,
         actions: action_sections(b, p.raw("actions")?, &format!("item:{key}"), &p.at("actions"))?,
         key,
     })

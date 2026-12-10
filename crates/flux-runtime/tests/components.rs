@@ -614,7 +614,10 @@ fn header_filter_is_checked_when_the_view_is_built() {
         ("nokey", "function main() local ui = flux.ui return ui.List { filter = { options = { { value = 'b' } } }, ui.List.Section { key = 'a', items = {} } } end"),
         ("dup", "function main() local ui = flux.ui return ui.Grid { filter = { options = { { value = 'a' }, { value = 'a' } } }, ui.Grid.Section { key = 'a', items = {} } } end"),
         ("empty", "function main() local ui = flux.ui return ui.List { filter = { options = {} } } end"),
+        ("grouped", "function main() local ui = flux.ui return ui.List { filter = { options = { { value = 'img' } } }, ui.List.Item { title = 'x', group = 'img' } } end"),
     ]);
+    let (_, v) = push_of(&h, "grouped");
+    assert_eq!(list(v).item(0).unwrap().group.as_deref(), Some("img"), "options may name an item group instead of a section");
     let (_, v) = push_of(&h, "ok");
     assert_eq!(list(v).filter.as_ref().map(|f| f.all_label.as_str()), Some("Everything"));
     let (_, v) = push_of(&h, "mine");

@@ -95,12 +95,13 @@
 ---@field icon? string|FluxIcon
 ---@field accessories? (string|FluxAccessory)[]   hidden while the detail panel is shown
 ---@field keywords? string[]        extra search terms
+---@field group? string             matched by the header `filter` (besides the section key)
 ---@field actions? FluxAction[]     the first is Enter, the second Ctrl+Enter
 ---@field detail? FluxListItemDetail  drawn on the right when the list has `is_showing_detail`
 
 ---@class FluxViewFilter
 ---@field all_label? string         label of the "no filter" row (default "All")
----@field options { value: string, title?: string }[]  `value` must equal a section `key` unless `on_filter_change` is set
+---@field options { value: string, title?: string }[]  `value` must equal a section `key` or an item `group` unless `on_filter_change` is set
 
 ---@class FluxListSectionProps
 ---@field key? string
