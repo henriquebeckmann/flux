@@ -155,28 +155,48 @@ fn header_of(sec: &flux_api::Section<impl Sized>) -> Option<DisplayRow> {
     (sec.title.is_some() || sec.subtitle.is_some()).then(|| DisplayRow::Header { title: sec.title.clone(), subtitle: sec.subtitle.clone() })
 }
 
-/// The header of a visible section: "Pinned" for the synthetic one, else the view section's own.
-fn header_for(vs: &VSection, sec: &flux_api::Section<impl Sized>) -> Option<DisplayRow> {
-    if vs.pinned { Some(DisplayRow::Header { title: Some("Pinned".into()), subtitle: None }) } else { header_of(sec) }
+/// What a header says when the section has no title of its own: "Results" while searching, else how many
+/// entries the screen lists ("8 entries").
+fn untitled_header(query: &str, entries: usize) -> DisplayRow {
+    let title = if query.trim().is_empty() { if entries == 1 { "1 entry".to_string() } else { format!("{entries} entries") } } else { "Results".to_string() };
+    DisplayRow::Header { title: Some(title), subtitle: None }
 }
 
-pub fn display_list(view: &ListView, vis: &Visible) -> Vec<DisplayRow> {
+/// The header of the `at`-th visible section: "Pinned" for the synthetic one, else the view section's own. The first
+/// section after "Pinned" (or the first of the screen) that has no title gets [`untitled_header`], which also counts
+/// the untitled sections that follow it; `titled(i)` says whether visible section `i` has a title.
+fn header_for(vis: &Visible, at: usize, sec: &flux_api::Section<impl Sized>, query: &str, titled: &dyn Fn(usize) -> bool) -> Option<DisplayRow> {
+    if vis.sections[at].pinned {
+        return Some(DisplayRow::Header { title: Some("Pinned".into()), subtitle: None });
+    }
+    header_of(sec).or_else(|| {
+        let first = vis.sections.iter().position(|s| !s.pinned) == Some(at);
+        first.then(|| {
+            let entries = vis.sections[at..].iter().enumerate().take_while(|(i, _)| *i == 0 || !titled(at + i)).map(|(_, s)| s.len).sum();
+            untitled_header(query, entries)
+        })
+    })
+}
+
+pub fn display_list(view: &ListView, vis: &Visible, query: &str) -> Vec<DisplayRow> {
+    let titled = |i: usize| header_of(&view.sections[vis.sections[i].section]).is_some();
     let mut rows = Vec::with_capacity(vis.len() + vis.sections.len());
-    for s in &vis.sections {
-        rows.extend(header_for(s, &view.sections[s.section]));
+    for (at, s) in vis.sections.iter().enumerate() {
+        rows.extend(header_for(vis, at, &view.sections[s.section], query, &titled));
         rows.extend((s.start..s.start + s.len).map(DisplayRow::Item));
     }
     rows
 }
 
 /// Layout of a grid for `cols` columns, plus its display rows (headers and grid lines).
-pub fn display_grid(view: &GridView, vis: &Visible, cols: usize) -> (GridLayout, Vec<DisplayRow>) {
+pub fn display_grid(view: &GridView, vis: &Visible, cols: usize, query: &str) -> (GridLayout, Vec<DisplayRow>) {
+    let titled = |i: usize| header_of(&view.sections[vis.sections[i].section]).is_some();
     let sizes: Vec<usize> = vis.sections.iter().map(|s| s.len).collect();
     let layout = GridLayout::new(&sizes, cols);
     let mut rows = Vec::new();
     for r in &layout.rows {
         if r.first_in_section {
-            rows.extend(header_for(&vis.sections[r.section], &view.sections[vis.sections[r.section].section]));
+            rows.extend(header_for(vis, r.section, &view.sections[vis.sections[r.section].section], query, &titled));
         }
         rows.push(DisplayRow::GridRow { start: r.start, len: r.len });
     }
@@ -235,7 +255,7 @@ mod tests {
     fn display_rows_interleave_headers_only_for_titled_sections() {
         let vw = view(true);
         let vis = visible_list(&vw, "", None, &[]);
-        let rows = display_list(&vw, &vis);
+        let rows = display_list(&vw, &vis, "");
         assert_eq!(rows[0], DisplayRow::Header { title: Some("Apps".into()), subtitle: None });
         assert_eq!(rows.len(), 1 + 3 + 1, "the untitled section has no header");
         assert_eq!(rows[4], DisplayRow::Item(3));
@@ -253,7 +273,7 @@ mod tests {
             ..Default::default()
         };
         let vis = visible_grid(&g, "", None, &[]);
-        let (layout, rows) = display_grid(&g, &vis, 2);
+        let (layout, rows) = display_grid(&g, &vis, 2, "");
         assert_eq!(layout.rows.len(), 3);
         assert_eq!(rows[0], DisplayRow::Header { title: Some("T".into()), subtitle: None });
         assert_eq!(rows[3], DisplayRow::GridRow { start: 4, len: 1 });
@@ -291,8 +311,22 @@ mod tests {
         let vis = visible_list(&v, "", None, &pins);
         assert_eq!(keys(&vis), ["e", "b", "a", "c", "d"], "pinned first, in pin order, out of their own sections");
         assert_eq!(vis.sections.iter().map(|s| (s.pinned, s.start, s.len)).collect::<Vec<_>>(), [(true, 0, 2), (false, 2, 2), (false, 4, 1)]);
-        let rows = display_list(&v, &vis);
+        let rows = display_list(&v, &vis, "");
         assert_eq!(rows[0], DisplayRow::Header { title: Some("Pinned".into()), subtitle: None });
         assert_eq!(rows[3], DisplayRow::Header { title: Some("One".into()), subtitle: None });
+
+        let untitled = ListView { sections: vec![Section { key: "s".into(), items: vec![it("a", "x"), it("b", "x")], ..Default::default() }], ..Default::default() };
+        let header = |rows: &[DisplayRow], at: usize| match &rows[at] {
+            DisplayRow::Header { title, .. } => title.clone(),
+            other => panic!("not a header: {other:?}"),
+        };
+        let pinned = ["b".to_string()];
+        let rows = display_list(&untitled, &visible_list(&untitled, "", None, &pinned), "");
+        assert_eq!(header(&rows, 2).as_deref(), Some("1 entry"), "untitled after Pinned: how many entries, when idle");
+        let rows = display_list(&untitled, &visible_list(&untitled, "a", None, &pinned), "a");
+        assert_eq!(header(&rows, 0).as_deref(), Some("Results"), "or Results while searching");
+        let rows = display_list(&untitled, &visible_list(&untitled, "", None, &[]), "");
+        assert_eq!(header(&rows, 0).as_deref(), Some("2 entries"), "the count also heads a screen without pins");
+        assert_eq!(rows.len(), 3);
     }
 }

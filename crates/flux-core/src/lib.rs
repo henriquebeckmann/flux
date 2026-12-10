@@ -659,6 +659,11 @@ impl Core {
                     sections: if n > 0 { vec![VSection { section: 0, pinned: false, start: 0, len: n }] } else { vec![] },
                 };
                 let mut rows: Vec<DisplayRow> = (0..n).map(DisplayRow::Item).collect();
+                // the calculator card is item 0; "Results" heads the commands found, only while searching (never a count)
+                let cards = usize::from(self.calc_row.is_some());
+                if !q.trim().is_empty() && n > cards {
+                    rows.insert(cards, DisplayRow::Header { title: Some("Results".into()), subtitle: None });
+                }
                 if self.calc_row.is_some() {
                     rows.insert(0, DisplayRow::Header { title: Some("Calculator".into()), subtitle: None });
                 }
@@ -667,12 +672,12 @@ impl Core {
             Screen::View { node: ViewNode::List(v), .. } => {
                 let pins = self.pins_of(v.pin_scope.as_deref());
                 let vis = visible::visible_list(v, q, self.core_filter(v.events.filter_change), &pins);
-                Model { rows: visible::display_list(v, &vis), vis, layout: None }
+                Model { rows: visible::display_list(v, &vis, q), vis, layout: None }
             }
             Screen::View { node: ViewNode::Grid(v), .. } => {
                 let pins = self.pins_of(v.pin_scope.as_deref());
                 let vis = visible::visible_grid(v, q, self.core_filter(v.events.filter_change), &pins);
-                let (layout, rows) = visible::display_grid(v, &vis, self.grid_columns(v));
+                let (layout, rows) = visible::display_grid(v, &vis, self.grid_columns(v), q);
                 Model { rows, vis, layout: Some(layout) }
             }
             _ => Model::default(),

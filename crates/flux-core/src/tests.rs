@@ -1135,6 +1135,27 @@ fn pinning_moves_the_item_to_a_pinned_section_and_the_selection_follows_it() {
 }
 
 #[test]
+fn headers_say_results_while_searching_and_count_entries_otherwise() {
+    let header = |t: &T| match &t.core.model().rows[0] {
+        DisplayRow::Header { title, .. } => title.clone(),
+        _ => None,
+    };
+    let mut t = T::new(60);
+    create_quicklink(&mut t, "GitHub", "https://github.com", "gh");
+    create_quicklink(&mut t, "Docs", "https://docs.rs", "");
+    assert_eq!(header(&t), None, "the root says nothing when idle, and never a count");
+    t.core.set_query("Docs");
+    assert_eq!(header(&t).as_deref(), Some("Results"), "the root heads what it found");
+    t.core.set_query("");
+
+    quicklink_row(&mut t, "Docs");
+    t.core.set_query("");
+    assert_eq!(header(&t).as_deref(), Some("2 entries"));
+    t.core.set_query("gh");
+    assert_eq!(header(&t).as_deref(), Some("Results"));
+}
+
+#[test]
 fn nothing_is_pinnable_on_the_root() {
     let mut t = T::new(60);
     assert_eq!(t.core.selected_pinned(), None);
