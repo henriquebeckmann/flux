@@ -48,6 +48,7 @@ impl Db {
                  keyword TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'link', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS hidden_apps (app_id TEXT PRIMARY KEY);
+             CREATE TABLE IF NOT EXISTS command_state (command_id TEXT PRIMARY KEY, enabled INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS pins (
                  scope TEXT NOT NULL, key TEXT NOT NULL, pinned_at INTEGER NOT NULL, PRIMARY KEY (scope, key));
              CREATE TABLE IF NOT EXISTS kv (
@@ -298,6 +299,20 @@ impl Db {
         });
     }
 
+    /// What the user chose for commands: `true` = enabled, `false` = disabled. Commands never touched are absent.
+    pub fn command_overrides(&self) -> std::collections::HashMap<String, bool> {
+        self.with(|c| {
+            let mut st = c.prepare("SELECT command_id, enabled FROM command_state")?;
+            let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)? != 0)))?;
+            rows.collect::<rusqlite::Result<_>>()
+        })
+        .unwrap_or_default()
+    }
+
+    pub fn set_command_enabled(&self, command_id: &str, enabled: bool) {
+        self.with(|c| c.execute("INSERT OR REPLACE INTO command_state (command_id, enabled) VALUES (?1, ?2)", params![command_id, enabled as i64]));
+    }
+
     pub fn hidden_apps(&self) -> std::collections::HashSet<String> {
         self.with(|c| {
             let mut st = c.prepare("SELECT app_id FROM hidden_apps")?;
@@ -525,6 +540,16 @@ mod tests {
         let h: std::collections::HashMap<_, _> = db.history().into_iter().map(|(id, n, _)| (id, n)).collect();
         assert!((h["big"] - 9000.9).abs() < 1e-6, "{h:?}");
         assert!(!h.contains_key("tiny"), "0.9 < 1 is dropped");
+    }
+
+    #[test]
+    fn command_choices_persist() {
+        let db = Db::open_in_memory().unwrap();
+        db.set_command_enabled("t:a", true);
+        db.set_command_enabled("t:b", false);
+        db.set_command_enabled("t:a", false);
+        let o = db.command_overrides();
+        assert_eq!((o.get("t:a"), o.get("t:b"), o.get("t:c")), (Some(&false), Some(&false), None));
     }
 
     #[test]

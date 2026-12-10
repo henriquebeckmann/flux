@@ -95,6 +95,9 @@ pub struct CommandInfo {
     /// Asked before the command runs (`confirm = { title, message }` in the manifest); only extensions set it.
     #[serde(default)]
     pub confirm: Option<Confirm>,
+    /// Off in the root search until the user turns it on (`disabled_by_default = true` in the manifest).
+    #[serde(default)]
+    pub disabled_by_default: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

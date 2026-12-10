@@ -86,11 +86,12 @@ fn app_command(app: &AppEntry) -> CommandInfo {
         mode: CommandMode::NoView,
         extension: None,
         confirm: None,
+        disabled_by_default: false,
     }
 }
 
 fn quicklink_command(link: &Quicklink) -> CommandInfo {
-    CommandInfo { id: link.command_id(), title: link.name.clone(), subtitle: Some(link.url.clone()), icon: Some("link".into()), mode: CommandMode::NoView, extension: None, confirm: None }
+    CommandInfo { id: link.command_id(), title: link.name.clone(), subtitle: Some(link.url.clone()), icon: Some("link".into()), mode: CommandMode::NoView, extension: None, confirm: None, disabled_by_default: false }
 }
 
 /// A command's icon: an absolute path is an image file, anything else a builtin name or text.
@@ -135,6 +136,7 @@ fn builtins() -> Vec<CommandInfo> {
         mode: CommandMode::NoView,
         extension: None,
         confirm: None,
+        disabled_by_default: false,
     };
     let mut ext = mk(BUILTIN_EXTENSIONS, "Manage Extensions", "Enable, disable, reload, inspect and remove extensions", "puzzle");
     ext.mode = CommandMode::View;
@@ -291,6 +293,10 @@ pub struct Core {
     apps: Vec<AppEntry>,
     /// Desktop-file ids the user hid in Settings.
     hidden_apps: HashSet<String>,
+    /// What the user chose for extension commands (`true` = on). Commands not in it follow `disabled_by_default`.
+    command_overrides: HashMap<String, bool>,
+    /// The open "Commands" screen of an extension: (view id, extension name).
+    commands_view: Option<(u64, String)>,
     /// `(expression, result)` when the root search shows a calculation.
     calc_row: Option<(String, String)>,
     /// The calculation being typed, `(expression, result)`. It only reaches the history once it
@@ -397,6 +403,8 @@ impl Core {
             pending_run: None,
             apps: vec![],
             hidden_apps: HashSet::new(),
+            command_overrides: HashMap::new(),
+            commands_view: None,
             calc_row: None,
             calc_pending: None,
             history_enabled: true,
@@ -444,6 +452,7 @@ impl Core {
             singles: None,
         };
         core.hidden_apps = core.db.hidden_apps();
+        core.command_overrides = core.db.command_overrides();
         core.quicklinks = core.db.quicklinks();
         core.history_enabled = core.db.setting(SETTING_HISTORY).as_deref() != Some("off");
         core.error_sound = core.db.setting(SETTING_ERROR_SOUND).as_deref() != Some("off");
@@ -479,7 +488,7 @@ impl Core {
     // ------------------------------------------------------------ queries
 
     pub fn commands(&self) -> Vec<CommandInfo> {
-        let mut all = self.extension_commands.clone();
+        let mut all: Vec<CommandInfo> = self.extension_commands.iter().filter(|c| manage::command_enabled(c, &self.command_overrides)).cloned().collect();
         all.extend(self.apps.iter().filter(|a| !self.hidden_apps.contains(&a.id)).map(app_command));
         all.extend(self.quicklinks.iter().map(quicklink_command));
         all.extend(builtins());
@@ -555,6 +564,7 @@ impl Core {
                 mode: CommandMode::NoView,
                 extension: None,
                 confirm: None,
+                disabled_by_default: false,
             };
             self.root_results.insert(0, row);
         }
@@ -1969,6 +1979,18 @@ impl Core {
         self.replace_native(id, fresh);
     }
 
+    fn open_commands(&mut self, ext: &str) {
+        let n = self.commands_screen(ext);
+        let id = self.push_native("Commands", n);
+        self.commands_view = Some((id, ext.to_string()));
+    }
+
+    fn commands_screen(&self, ext: &str) -> manage::Native {
+        let cmds: Vec<CommandInfo> = self.extension_commands.iter().filter(|c| c.extension.as_deref() == Some(ext)).cloned().collect();
+        let title = self.infos.iter().find(|i| i.name == ext).map(|i| i.title.clone()).unwrap_or_else(|| ext.to_string());
+        manage::commands_list(&title, ext, &cmds, &self.command_overrides)
+    }
+
     fn open_applications(&mut self) {
         let n = manage::applications_list(&self.apps, &self.hidden_apps);
         let id = self.push_native("Applications", n);
@@ -2271,6 +2293,16 @@ impl Core {
                 self.db.clear_history();
                 self.history.clear();
                 self.history_idx = None;
+                self.refresh_root();
+            }
+            NativeAction::ShowCommands(ext) => self.open_commands(&ext),
+            NativeAction::SetCommandEnabled { ext, id, enabled } => {
+                self.db.set_command_enabled(&id, enabled);
+                self.command_overrides.insert(id, enabled);
+                if let Some((view, open)) = self.commands_view.clone().filter(|(_, open)| *open == ext) {
+                    let fresh = self.commands_screen(&open);
+                    self.replace_native(view, fresh);
+                }
                 self.refresh_root();
             }
             NativeAction::SetAppHidden { id, hidden } => {

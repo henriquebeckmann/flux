@@ -31,6 +31,8 @@ struct RawCommand {
     icon: Option<String>,
     mode: Option<String>,
     confirm: Option<RawConfirm>,
+    #[serde(default)]
+    disabled_by_default: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -86,6 +88,8 @@ pub struct ManifestCommand {
     pub icon: Option<String>,
     pub mode: CommandMode,
     pub confirm: Option<Confirm>,
+    /// Hidden from the root search until the user enables it.
+    pub disabled_by_default: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -288,7 +292,7 @@ impl Manifest {
                     continue;
                 }
             };
-            commands.push(ManifestCommand { title: c.title.unwrap_or_else(|| c.name.clone()), name: c.name, description: c.description, icon: c.icon, mode, confirm: c.confirm.map(|k| Confirm { title: k.title, message: k.message }) });
+            commands.push(ManifestCommand { title: c.title.unwrap_or_else(|| c.name.clone()), name: c.name, description: c.description, icon: c.icon, mode, confirm: c.confirm.map(|k| Confirm { title: k.title, message: k.message }), disabled_by_default: c.disabled_by_default });
         }
 
         if !errors.is_empty() {

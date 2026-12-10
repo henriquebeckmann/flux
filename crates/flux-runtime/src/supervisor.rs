@@ -357,6 +357,7 @@ impl Supervisor {
                     mode: c.mode,
                     extension: Some(m.name.clone()),
                     confirm: c.confirm.clone(),
+                    disabled_by_default: c.disabled_by_default,
                 });
             }
             if !ext.prefs.is_empty() {
@@ -368,6 +369,7 @@ impl Supervisor {
                     mode: CommandMode::View,
                     extension: Some(m.name.clone()),
                     confirm: None,
+                    disabled_by_default: false,
                 });
             }
         }

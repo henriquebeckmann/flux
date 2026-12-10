@@ -12,6 +12,9 @@ use crate::quicklinks::{Kind, Quicklink};
 #[derive(Debug, Clone, PartialEq)]
 pub enum NativeAction {
     ShowInfo(String),
+    /// Open the screen that turns the commands of an extension on and off.
+    ShowCommands(String),
+    SetCommandEnabled { ext: String, id: String, enabled: bool },
     Toggle { name: String, enable: bool },
     Reload(String),
     ShowLogs(String),
@@ -128,7 +131,7 @@ pub fn extensions_list(infos: &[ExtensionInfo], can_remove: impl Fn(&ExtensionIn
             title: None,
             actions: vec![ids.action("Show Details", NativeAction::ShowInfo(i.name.clone())), ids.action(if i.enabled { "Disable" } else { "Enable" }, NativeAction::Toggle { name: i.name.clone(), enable: !i.enabled })],
         }];
-        let mut more = vec![ids.action("Reload", NativeAction::Reload(i.name.clone())), ids.action("Show Logs", NativeAction::ShowLogs(i.name.clone()))];
+        let mut more = vec![ids.action("Manage Commands", NativeAction::ShowCommands(i.name.clone())), ids.action("Reload", NativeAction::Reload(i.name.clone())), ids.action("Show Logs", NativeAction::ShowLogs(i.name.clone()))];
         if matches!(i.status, ExtensionStatus::Invalid { .. } | ExtensionStatus::Crashed { .. } | ExtensionStatus::Failed { .. }) {
             more.insert(0, ids.action("Show Errors", NativeAction::ShowErrors(i.name.clone())));
         }
@@ -847,6 +850,41 @@ pub fn clipboard_limit_list(options: &[usize], current: usize) -> Native {
 }
 
 /// Settings > Applications: every installed application, with a Hide/Show action.
+/// Whether a command shows up in the root search: the user's choice, else the manifest's default.
+pub fn command_enabled(c: &CommandInfo, overrides: &HashMap<String, bool>) -> bool {
+    overrides.get(&c.id).copied().unwrap_or(!c.disabled_by_default)
+}
+
+/// The commands of one extension, each with a switch for the root search.
+pub fn commands_list(ext_title: &str, ext: &str, cmds: &[CommandInfo], overrides: &HashMap<String, bool>) -> Native {
+    let mut ids = Ids::new();
+    let items = cmds
+        .iter()
+        .map(|c| {
+            let on = command_enabled(c, overrides);
+            let toggle = ids.action(if on { "Disable" } else { "Enable" }, NativeAction::SetCommandEnabled { ext: ext.to_string(), id: c.id.clone(), enabled: !on });
+            let (text, color) = if on { ("Enabled", "green") } else { ("Disabled", "gray") };
+            ListItem {
+                key: c.id.clone(),
+                title: c.title.clone(),
+                subtitle: c.subtitle.clone(),
+                icon: Some(icon(c.icon.as_deref().unwrap_or("app"), if on { "green" } else { "gray" })),
+                accessories: vec![Accessory { tag: Some(Tag { text: text.into(), color: Some(color.into()) }), ..Default::default() }],
+                actions: vec![ActionSection { title: None, actions: vec![toggle] }],
+                ..Default::default()
+            }
+        })
+        .collect();
+    let node = ViewNode::List(ListView {
+        title: Some(format!("{ext_title} Commands")),
+        search_bar_placeholder: Some("Search commands…".into()),
+        empty: EmptyView { title: Some("No commands".into()), description: Some("Enable the extension first".into()), icon: Some(icon("puzzle", "gray")) },
+        sections: vec![Section { key: "all".into(), items, ..Default::default() }],
+        ..Default::default()
+    });
+    Native { node, actions: ids.map }
+}
+
 pub fn applications_list(apps: &[AppEntry], hidden: &std::collections::HashSet<String>) -> Native {
     let mut ids = Ids::new();
     let items = apps
@@ -961,11 +999,12 @@ pub fn info_detail(info: &ExtensionInfo) -> Native {
         a.confirm = Some(Confirm { title: format!("Revoke {cap} from {}?", info.title), message: Some("The extension is reloaded without it. You can restore it here later.".into()) });
         revoke.push(a);
     }
+    let manage_commands = ids.action("Manage Commands", NativeAction::ShowCommands(info.name.clone()));
     let restore: Vec<ActionSpec> = info.revoked_permissions.iter().map(|cap| ids.action(&format!("Restore {cap}"), NativeAction::SetPermission { name: info.name.clone(), cap: cap.clone(), revoke: false })).collect();
     // Enter runs the first action: it must be harmless, never a revoke.
     let mut sections = vec![ActionSection {
         title: None,
-        actions: vec![ids.action("Reload", NativeAction::Reload(info.name.clone())), ids.action("Show Logs", NativeAction::ShowLogs(info.name.clone()))],
+        actions: vec![ids.action("Reload", NativeAction::Reload(info.name.clone())), ids.action("Show Logs", NativeAction::ShowLogs(info.name.clone())), manage_commands],
     }];
     if !restore.is_empty() {
         sections.push(ActionSection { title: Some("Restore".into()), actions: restore });
