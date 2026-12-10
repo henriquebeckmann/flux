@@ -671,3 +671,209 @@ fn log_out_restart_and_shut_down_ask_in_the_launcher_before_they_run() {
     assert!(commands.iter().filter(|c| c.id.starts_with("system:") && c.id != "system:power").all(|c| c.mode == CommandMode::NoView), "no screen of their own");
     assert_eq!(commands.iter().find(|c| c.id == "system:power").map(|c| c.mode), Some(CommandMode::View), "the menu has a screen");
 }
+
+// ------------------------------------------------------------------ timers
+
+#[test]
+fn timers_persist_pause_resume_and_stopwatches_count() {
+    let d = tempfile::tempdir().unwrap();
+    install_example(d.path(), "timers");
+    write(
+        &d.path().join("timers"),
+        "commands/driver.lua",
+        r#"local store = require("store")
+function main()
+  local t = store.start("tea", 300, "bell")
+  local after_start = { left = store.left(t, t.ends_at - 120), n = #store.timers() }
+  store.pause(t.id)
+  local paused = store.timers()[1]
+  local frozen = store.left(paused, paused.ends_at + 9999)
+  store.resume(t.id)
+  local resumed = store.timers()[1]
+  store.rename(t.id, "green tea")
+  local renamed = store.timers()[1].name
+  store.remove(t.id)
+
+  store.add_preset("pom", 1500, "alarm")
+  local presets = #store.presets()
+  store.remove_preset(store.presets()[1].id)
+
+  store.start_stopwatch("code")
+  local w = store.stopwatches()[1]
+  local running = store.elapsed(w, w.started_at + 90)
+  store.toggle_stopwatch(w.id)
+  local paused_w = store.stopwatches()[1]
+
+  flux.storage.set("out", {
+    after_start = after_start, frozen = frozen, resumed_paused = resumed.paused_left, renamed = renamed,
+    left_after_remove = #store.timers(), presets = presets, presets_after = #store.presets(),
+    running = running, sw_running_after_toggle = paused_w.running,
+    clock = store.clock(5400), label = store.label(5400), total = store.total("1", "30", "0"), zero = store.total("0", "0", "0") or "nil",
+  })
+end"#,
+    );
+    declare_driver(d.path(), "timers");
+    let h = start_root(d.path());
+    h.run("timers:driver");
+    let out: serde_json::Value = serde_json::from_str(&h.wait_local("timers", "out")).unwrap();
+    assert_eq!(out["after_start"]["left"], 120);
+    assert_eq!(out["after_start"]["n"], 1);
+    assert_eq!(out["frozen"], 300, "a paused timer keeps its remaining time");
+    assert!(out["resumed_paused"].is_null());
+    assert_eq!(out["renamed"], "green tea");
+    assert_eq!(out["left_after_remove"], 0);
+    assert_eq!((out["presets"].as_i64(), out["presets_after"].as_i64()), (Some(1), Some(0)));
+    assert_eq!(out["running"], 90);
+    assert_eq!(out["sw_running_after_toggle"], false);
+    assert_eq!(out["clock"], "1:30:00");
+    assert_eq!(out["label"], "1h 30m");
+    assert_eq!(out["total"], 5400);
+    assert_eq!(out["zero"], "nil");
+}
+
+#[test]
+fn the_timers_list_starts_a_preset_and_counts_it_down() {
+    let d = tempfile::tempdir().unwrap();
+    install_example(d.path(), "timers");
+    let h = start_root(d.path());
+    h.run("timers:timers");
+    let (id, mut view) = h.next_push();
+    let t = titles(&view);
+    assert!(t.contains(&"Create a new timer".to_string()) && t.contains(&"90 Minute Timer".to_string()), "{t:?}");
+
+    let start = find_action(&view, "5 Minute Timer", "Start Timer");
+    h.handle.send(RuntimeRequest::InvokeAction { view_id: id, action_id: start });
+    h.wait_view(id, &mut view, |v| titles(v).contains(&"5m".to_string()));
+    let ViewNode::List(l) = &view else { panic!() };
+    let running = l.items().find(|i| i.title == "5m").unwrap();
+    assert!(running.subtitle.as_deref().unwrap_or("").ends_with("left"), "{:?}", running.subtitle);
+}
+
+/// Consumes events until the launcher is asked to close (what a one-shot command does when it is done).
+fn until_closed(h: &Harness) {
+    loop {
+        if format!("{:?}", h.next()).contains("CloseLauncher") {
+            return;
+        }
+    }
+}
+
+#[test]
+fn the_quick_commands_start_a_timer_and_stop_the_closest_one() {
+    let d = tempfile::tempdir().unwrap();
+    install_example(d.path(), "timers");
+    write(
+        &d.path().join("timers"),
+        "commands/driver.lua",
+        r#"local store = require("store")
+function main()
+  local names = {}
+  for _, t in ipairs(store.timers()) do names[#names + 1] = t.name .. ":" .. t.duration end
+  flux.storage.set("out", { timers = names, stopwatches = #store.stopwatches() })
+end"#,
+    );
+    declare_driver(d.path(), "timers");
+    let h = start_root(d.path());
+    h.run("timers:start-90");
+    until_closed(&h);
+    h.run("timers:start-5");
+    until_closed(&h);
+    h.run("timers:start-stopwatch");
+    until_closed(&h);
+    h.run("timers:stop");
+    h.run("timers:driver");
+    let out: serde_json::Value = serde_json::from_str(&h.wait_local("timers", "out")).unwrap();
+    assert_eq!(out["timers"], serde_json::json!(["1h 30m:5400"]), "the 5 minute timer ends first and is stopped");
+    assert_eq!(out["stopwatches"], 1);
+}
+
+#[test]
+fn a_new_custom_timer_returns_to_the_timers_list_with_the_new_one_marked() {
+    let d = tempfile::tempdir().unwrap();
+    install_example(d.path(), "timers");
+    let h = start_root(d.path());
+    h.run("timers:new");
+    let (id, form) = h.next_push();
+    assert!(matches!(form, ViewNode::Form(_)));
+    let values = vec![
+        ("hours".to_string(), FieldValue::Text("0".into())),
+        ("minutes".to_string(), FieldValue::Text("7".into())),
+        ("seconds".to_string(), FieldValue::Text("0".into())),
+        ("sound".to_string(), FieldValue::Text("bell".into())),
+        ("name".to_string(), FieldValue::Text("tea".into())),
+        ("save".to_string(), FieldValue::Bool(false)),
+    ];
+    h.handle.send(RuntimeRequest::FormSubmit { view_id: id, values });
+    let end = Instant::now() + Duration::from_secs(10);
+    let list = loop {
+        assert!(Instant::now() < end, "no Replace after the submit");
+        if let RuntimeEvent::Nav(NavEvent::Replace { old_view_id, view, .. }) = h.next() {
+            assert_eq!(old_view_id, id);
+            break view;
+        }
+    };
+    let ViewNode::List(l) = &list else { panic!("expected the timers list, got {list:?}") };
+    let item = l.items().find(|i| i.title == "tea").expect("the new timer is listed");
+    let started = item.accessories.iter().any(|a| a.tag.as_ref().is_some_and(|t| t.text == "Started"));
+    assert!(started, "marked as Started: {:?}", item.accessories);
+}
+
+#[test]
+fn previewing_a_sound_cuts_the_previous_one() {
+    let d = tempfile::tempdir().unwrap();
+    install_example(d.path(), "timers");
+    write(
+        &d.path().join("timers"),
+        "commands/driver.lua",
+        r#"local sounds = require("sounds")
+function main()
+  sounds.play("alarm", true)
+  local first = sounds.current_pid()
+  sounds.play("bell", true)
+  local second = sounds.current_pid()
+  sounds.stop()
+  flux.storage.set("out", { first = first, second = second, cleared = sounds.current_pid() == nil })
+end"#,
+    );
+    declare_driver(d.path(), "timers");
+    let h = start_root(d.path());
+    h.run("timers:driver");
+    let out: serde_json::Value = serde_json::from_str(&h.wait_local("timers", "out")).unwrap();
+    assert!(out["first"].is_number() && out["second"].is_number() && out["first"] != out["second"], "{out}");
+    assert_eq!(out["cleared"], true);
+}
+
+#[test]
+fn renaming_a_timer_closes_the_form_and_marks_the_item() {
+    let d = tempfile::tempdir().unwrap();
+    install_example(d.path(), "timers");
+    let h = start_root(d.path());
+    h.run("timers:timers");
+    let (list_id, mut view) = h.next_push();
+    let start = find_action(&view, "5 Minute Timer", "Start Timer");
+    h.handle.send(RuntimeRequest::InvokeAction { view_id: list_id, action_id: start });
+    h.wait_view(list_id, &mut view, |v| titles(v).contains(&"5m".to_string()));
+
+    let rename = find_action(&view, "5m", "Rename Timer");
+    h.handle.send(RuntimeRequest::InvokeAction { view_id: list_id, action_id: rename });
+    let (form_id, form) = h.next_push();
+    assert!(matches!(form, ViewNode::Form(_)));
+    h.handle.send(RuntimeRequest::FormSubmit { view_id: form_id, values: vec![("name".to_string(), FieldValue::Text("tea".into()))] });
+
+    let end = Instant::now() + Duration::from_secs(10);
+    loop {
+        assert!(Instant::now() < end, "the rename form was not closed");
+        match h.next() {
+            RuntimeEvent::Nav(NavEvent::Pop { view_id }) => {
+                assert_eq!(view_id, form_id, "the form pops itself, not the list below it");
+                break;
+            }
+            RuntimeEvent::Nav(NavEvent::Update { view_id, patch }) if view_id == list_id => apply_patch(&mut view, &patch).unwrap(),
+            _ => {}
+        }
+    }
+    h.wait_view(list_id, &mut view, |v| titles(v).contains(&"tea".to_string()));
+    let ViewNode::List(l) = &view else { panic!() };
+    let item = l.items().find(|i| i.title == "tea").unwrap();
+    assert!(item.accessories.iter().any(|a| a.tag.as_ref().is_some_and(|t| t.text == "Renamed")), "{:?}", item.accessories);
+}
