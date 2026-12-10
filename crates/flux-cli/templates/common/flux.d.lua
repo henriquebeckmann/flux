@@ -114,7 +114,7 @@
 ---@field title? string
 ---@field search_bar_placeholder? string
 ---@field filtering? boolean        false: show exactly what you send (remote search)
----@field filter? FluxViewFilter    header dropdown (Ctrl+Shift+F) that narrows the list to one section
+---@field filter? FluxViewFilter    header dropdown (Ctrl+F) that narrows the list to one section
 ---@field on_filter_change? fun(value: string?)  you filter yourself; `nil` = all
 ---@field is_loading? boolean       thin progress bar under the search field
 ---@field is_showing_detail? boolean  list on the left, the selected item's `detail` on the right

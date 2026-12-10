@@ -73,7 +73,7 @@ function main()
                             copy_later(self, name, function() return pass.otp(name) end)
                         end },
                         -- Needs the launcher to stay open to list what the entry holds.
-                        ui.Action { title = "Choose field…", shortcut = "ctrl+f", on_action = function()
+                        ui.Action { title = "Choose field…", shortcut = "ctrl+shift+f", on_action = function()
                             self:set { unlocking = name, error = nil }
                             local content, err = pass.show(name)
                             self:set { unlocking = nil }

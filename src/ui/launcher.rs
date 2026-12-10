@@ -65,7 +65,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-n", SelectNext, c),
         KeyBinding::new("ctrl-p", SelectPrev, c),
         KeyBinding::new("ctrl-k", ToggleActions, c),
-        KeyBinding::new("ctrl-shift-f", ToggleFilter, c),
+        KeyBinding::new("ctrl-f", ToggleFilter, c),
         KeyBinding::new("ctrl-up", HistoryPrev, c),
         KeyBinding::new("ctrl-down", HistoryNext, c),
         KeyBinding::new("tab", FocusNext, c),
