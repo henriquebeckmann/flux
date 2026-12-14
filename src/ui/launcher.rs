@@ -7,7 +7,7 @@ use flux_api::{ActionStyle, Accessory, GridContent, GridFit, KeyInput};
 use flux_core::{Core, DetailItem, DisplayRow, Effect, PanelRow, Screen, columns_for};
 use gpui::{
     Animation, AnimationExt, AnyElement, App, ClickEvent, Context, Div, Entity, FocusHandle, Focusable, FontWeight, IntoElement, KeyBinding, KeyDownEvent, ListAlignment,
-    ListState, ObjectFit, Render, ScrollHandle, Subscription, Window, actions, div, list, point, prelude::*, px, relative, svg,
+    ListState, ObjectFit, Render, ScrollHandle, Subscription, Window, actions, div, linear_color_stop, linear_gradient, list, point, prelude::*, px, relative, svg,
 };
 
 use super::{
@@ -523,10 +523,12 @@ fn hint_item(key: &str, label: String) -> Div {
     if key.is_empty() { item } else { item.child(key_badge(key)) }
 }
 
-fn accessory(a: &Accessory, cx: &mut App) -> AnyElement {
+fn accessory(a: &Accessory, selected: bool, cx: &mut App) -> AnyElement {
+    // On the blue selection bar the dim greys are unreadable, so the plain bits turn translucent white.
+    let dim: gpui::Hsla = if selected { gpui::white().opacity(0.85) } else { theme::text_faint().into() };
     let mut row = div().flex().items_center().gap_1p5().flex_none();
     if let Some(i) = &a.icon {
-        row = row.child(render_icon(i, 14., theme::text_dim().into(), cx));
+        row = row.child(render_icon(i, 14., if selected { dim } else { theme::text_dim().into() }, cx));
     }
     if let Some(p) = a.progress {
         row = row.child(
@@ -539,10 +541,10 @@ fn accessory(a: &Accessory, cx: &mut App) -> AnyElement {
         );
     }
     if let Some(t) = &a.text {
-        row = row.child(div().text_size(px(12.)).text_color(theme::text_dim()).child(t.clone()));
+        row = row.child(div().text_size(px(11.5)).text_color(dim).child(t.clone()));
     }
     if let Some(tag) = &a.tag {
-        let color = tag.color.as_deref().map(named_color).unwrap_or_else(|| theme::text_dim().into());
+        let color = tag.color.as_deref().map(named_color).unwrap_or_else(|| dim);
         row = row.child(
             div()
                 .px_1p5()
@@ -718,7 +720,12 @@ impl Render for Launcher {
                                     .flex()
                                     .items_center()
                                     .gap_3()
-                                    .when(is_selected, |d| d.bg(theme::accent()))
+                                    .when(is_selected, |d| {
+                                        let a: gpui::Hsla = theme::accent().into();
+                                        d.bg(linear_gradient(180., linear_color_stop(gpui::Hsla { l: (a.l + 0.04).min(1.), ..a }, 0.), linear_color_stop(gpui::Hsla { l: (a.l - 0.03).max(0.), ..a }, 1.)))
+                                            .border_1()
+                                            .border_color(gpui::white().opacity(0.18))
+                                    })
                                     .when(!is_selected, |d| d.group_hover("row", |h| h.bg(theme::hover())))
                                     .child(div().w(px(28.)).flex_none().flex().justify_center().child(match &icon {
                                         Some(ic) => render_tile(ic, 28., cx),
@@ -740,10 +747,10 @@ impl Render for Launcher {
                                             .min_w_0()
                                             .flex()
                                             .flex_col()
-                                            .child(div().text_color(if is_selected { on_accent } else { theme::text() }).truncate().child(item.title.clone()))
-                                            .when_some(item.subtitle.clone(), |d, s| d.child(div().text_size(px(12.)).text_color(if is_selected { gpui::Rgba { a: 0.8, ..on_accent } } else { theme::text_dim() }).truncate().child(s))),
+                                            .child(div().font_weight(FontWeight::MEDIUM).text_color(if is_selected { on_accent } else { theme::text() }).truncate().child(item.title.clone()))
+                                            .when_some(item.subtitle.clone(), |d, s| d.child(div().text_size(px(12.)).text_color(if is_selected { gpui::Rgba { a: 0.78, ..on_accent } } else { theme::text_faint() }).truncate().child(s))),
                                     )
-                                    .children(item.accessories.iter().filter(|_| !split).map(|a| accessory(a, cx))),
+                                    .children(item.accessories.iter().filter(|_| !split).map(|a| accessory(a, is_selected, cx))),
                             )
                             .on_click(move |_: &ClickEvent, window, cx| {
                                 this.update(cx, |this, cx| {
