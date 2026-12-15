@@ -57,7 +57,7 @@ for s in $want; do
     manage_panel) open_cmd "Manage Extensions"; ctrl k; shot manage-actions; key Escape; key Down Down; ctrl k; shot manage-actions-2; back_to_root ;;
     processes)   open_cmd "Manage Processes" 3; shot processes; key Down Down; shot processes-selected; ctrl k; shot processes-actions; back_to_root ;;
     files)       open_cmd "Browse Files" 2.5; shot files; key Return; sleep 1; shot files-entered; key Left; sleep 0.5; shot files-back; back_to_root ;;
-    calculator)  open_cmd "Calculator"; typ "2+3*4"; shot calculator; back_to_root ;;
+    calculator)  typ "2+3*4"; shot calculator; back_to_root ;;
     empty)       typ "zzzzzz"; shot empty-root; back_to_root ;;
     chooser)
       for round in 1 2 3; do

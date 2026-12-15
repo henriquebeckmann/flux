@@ -991,7 +991,11 @@ fn calculator_panel_offers_both_copies() {
     t.core.set_query("2*3");
     assert!(t.core.toggle_panel());
     let titles: Vec<_> = t.core.panel().unwrap().visible().iter().map(|e| e.title.clone()).collect();
-    assert_eq!(titles, ["Copy Result", "Copy Expression and Result"]);
+    assert_eq!(titles, ["Copy Result", "Copy Expression", "Copy Expression and Result"]);
+    t.core.panel_mut().unwrap().select_next();
+    assert_eq!(t.core.run_panel_selected(), [Effect::CopyText("2*3".into()), Effect::Hide]);
+    assert!(t.core.toggle_panel());
+    t.core.panel_mut().unwrap().select_next();
     t.core.panel_mut().unwrap().select_next();
     assert_eq!(t.core.run_panel_selected(), [Effect::CopyText("2*3 = 6".into()), Effect::Hide]);
 }
@@ -1367,13 +1371,18 @@ fn calculator_history_lists_copies_deletes_and_clears() {
     t.core.select_next();
     assert_eq!(t.core.calc_preview(), Some(("2+2".into(), "4".into())));
     t.core.select_prev();
-    assert_eq!(t.core.activate(), [Effect::CopyText("9".into()), Effect::Hide]);
-    // second action of the first section: copy expression; delete via the panel
     assert!(t.core.toggle_panel());
     let titles: Vec<_> = t.core.panel().unwrap().visible().iter().map(|e| e.title.clone()).collect();
-    assert_eq!(titles, ["Copy Result", "Copy Expression", "Delete Entry", "Clear History"]);
+    assert_eq!(
+        titles,
+        ["Edit Expression", "Copy Result", "Continue from Result", "Copy Expression", "Copy Expression and Result", "Delete Entry", "Clear History"]
+    );
     t.core.panel_mut().unwrap().select_next();
-    t.core.panel_mut().unwrap().select_next();
+    assert_eq!(t.core.run_panel_selected(), [Effect::CopyText("9".into()), Effect::Hide]);
+    assert!(t.core.toggle_panel());
+    for _ in 0..5 {
+        t.core.panel_mut().unwrap().select_next();
+    }
     t.core.run_panel_selected(); // Delete Entry
     assert_eq!(t.core.item_count(), 1);
     assert_eq!(t.core.item(0).unwrap().title, "4");
@@ -1383,6 +1392,29 @@ fn calculator_history_lists_copies_deletes_and_clears() {
     t.core.confirm_accept();
     assert_eq!(t.core.item_count(), 0);
     assert!(t.core.calc_history_is_empty());
+}
+
+#[test]
+fn editing_a_history_entry_puts_it_back_in_the_root_search() {
+    let mut t = T::new(60);
+    type_slowly(&mut t, "2+3");
+    t.core.set_query("");
+    t.select("Calculator History");
+    t.core.activate();
+    // Enter edits the expression
+    assert!(t.core.activate().is_empty());
+    assert_eq!(t.core.query(), "2+3");
+    assert_eq!(t.core.item(0).unwrap().title, "5", "the root shows the result card again");
+    // Ctrl+R continues from the result
+    t.core.set_query("");
+    t.select("Calculator History");
+    t.core.activate();
+    assert!(t.core.toggle_panel());
+    for _ in 0..2 {
+        t.core.panel_mut().unwrap().select_next();
+    }
+    t.core.run_panel_selected();
+    assert_eq!(t.core.query(), "5");
 }
 
 #[test]

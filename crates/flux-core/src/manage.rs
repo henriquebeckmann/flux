@@ -53,6 +53,8 @@ pub enum NativeAction {
     /// Remove one calculation from the calculator history.
     DeleteCalc(String),
     ClearCalcHistory,
+    /// Leave the calculator history and put the text in the launcher's search, to edit or continue it.
+    EditCalc(String),
     /// Put a clipboard-history entry back on the clipboard and close the launcher.
     CopyClip { kind: ClipKind, content: String },
     /// Remove one entry from the clipboard history.
@@ -205,8 +207,12 @@ pub fn calculator_history(entries: &[(String, String, i64)], now_micros: i64) ->
     let items = entries
         .iter()
         .map(|(expr, result, used_at)| {
+            let edit = ids.action("Edit Expression", NativeAction::EditCalc(expr.clone()));
             let copy_result = ids.action("Copy Result", NativeAction::CopyAndClose(result.clone()));
+            let mut cont = ids.action("Continue from Result", NativeAction::EditCalc(result.clone()));
+            cont.shortcut = Some(Shortcut::new("r").ctrl());
             let copy_expr = ids.action("Copy Expression", NativeAction::CopyAndClose(expr.clone()));
+            let copy_both = ids.action("Copy Expression and Result", NativeAction::CopyAndClose(format!("{expr} = {result}")));
             let delete = ids.action("Delete Entry", NativeAction::DeleteCalc(expr.clone()));
             let mut clear = ids.action("Clear History", NativeAction::ClearCalcHistory);
             clear.style = ActionStyle::Destructive;
@@ -220,7 +226,7 @@ pub fn calculator_history(entries: &[(String, String, i64)], now_micros: i64) ->
                 keywords: vec![],
                 group: None,
                 actions: vec![
-                    ActionSection { title: None, actions: vec![copy_result, copy_expr] },
+                    ActionSection { title: None, actions: vec![edit, copy_result, cont, copy_expr, copy_both] },
                     ActionSection { title: None, actions: vec![delete, clear] },
                 ],
                 detail: None,

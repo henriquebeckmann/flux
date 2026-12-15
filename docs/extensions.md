@@ -124,5 +124,4 @@ Still unimplemented (raise `"… is not implemented yet"`): `application, window
 `local` is reserved in Lua, so LocalStorage is directly `flux.storage`.
 
 ## Example extensions
-`extensions/`: **github** (HTTP, debounced search, README detail), **calculator** (safe expression parser, history),
-**files** (list/grid, previews, thumbnails), **processes** (live list, confirmed SIGTERM/SIGKILL), **pass** (`pass` password store: password, fields and OTP codes copied as sensitive, cleared after a delay; needs `pass`, `wl-clipboard` and the store in `~/.password-store`), **timers** (countdowns, presets and stopwatches; the alert uses `notify-send` and `paplay`), **demo** (every component).
+`extensions/`: **github** (HTTP, debounced search, README detail), **files** (list/grid, previews, thumbnails), **processes** (live list, confirmed SIGTERM/SIGKILL), **pass** (`pass` password store: password, fields and OTP codes copied as sensitive, cleared after a delay; needs `pass`, `wl-clipboard` and the store in `~/.password-store`), **timers** (countdowns, presets and stopwatches; the alert uses `notify-send` and `paplay`), **demo** (every component).

@@ -27,11 +27,6 @@ fn run_example(ext: &str, command: &str) -> ViewNode {
 }
 
 #[test]
-fn calculator_in_a_host() {
-    assert!(matches!(run_example("calculator", "main"), ViewNode::List(_) | ViewNode::Input(_)));
-}
-
-#[test]
 fn files_lists_the_home_folder_through_the_broker() {
     let ViewNode::List(l) = run_example("files", "browse") else { panic!("expected a list") };
     let items: usize = l.sections.iter().map(|s| s.items.len()).sum();

@@ -1480,6 +1480,7 @@ impl Core {
                 if let (CALC_RESULT, Some((expr, result))) = (cmd.id.as_str(), &self.calc_row) {
                     return ActionPanelModel::new(vec![
                         entry(None, "Copy Result", None, Some(Shortcut::new("enter")), PanelTarget::CopyAndClose(result.clone())),
+                        entry(None, "Copy Expression", None, None, PanelTarget::CopyAndClose(expr.clone())),
                         entry(None, "Copy Expression and Result", None, None, PanelTarget::CopyAndClose(format!("{expr} = {result}"))),
                     ]);
                 }
@@ -2271,6 +2272,16 @@ impl Core {
             NativeAction::DeleteCalc(expr) => {
                 self.db.delete_calc(&expr);
                 self.refresh_calc_history();
+            }
+            NativeAction::EditCalc(text) => {
+                // back to the root, then fill its search (going back clears it)
+                self.panel = None;
+                self.confirm = None;
+                if let Some(closed) = self.nav_mut().back() {
+                    self.notify_closed(closed);
+                }
+                self.set_query(&text);
+                self.bump();
             }
             NativeAction::ClearCalcHistory => {
                 self.calc_pending = None;
