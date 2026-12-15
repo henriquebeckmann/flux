@@ -1237,6 +1237,10 @@ impl Core {
                 vec![]
             }
         };
+        if !self.nav.is_root() && self.nav.top().icon.is_none() {
+            let icon = cmd.icon.as_deref().map(command_icon);
+            self.nav_mut().top_mut().icon = icon;
+        }
         self.finish(effects)
     }
 

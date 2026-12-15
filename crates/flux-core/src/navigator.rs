@@ -2,7 +2,7 @@
 //! push/pop/replace/patch ([`NavEvent`]); the user decides when to go back. State (query,
 //! selection, form values) lives with each entry so popping restores the previous screen exactly.
 
-use flux_api::{NavEvent, ViewNode, apply_patch};
+use flux_api::{Icon, NavEvent, ViewNode, apply_patch};
 
 use crate::form::FormState;
 
@@ -44,6 +44,8 @@ pub struct Entry {
     pub filter: Option<String>,
     /// Last key reported with `on_selection_change`, to avoid repeating events.
     pub reported_key: Option<Option<String>>,
+    /// Icon of the command that opened this screen (shown in the footer).
+    pub icon: Option<Icon>,
 }
 
 impl Entry {
@@ -61,7 +63,7 @@ impl Entry {
             Some(ViewNode::Grid(g)) => g.selected_key.clone(),
             _ => None,
         };
-        Self { screen, query, selected: 0, selected_key, form, filter: None, reported_key: None }
+        Self { screen, query, selected: 0, selected_key, form, filter: None, reported_key: None, icon: None }
     }
 }
 
@@ -155,10 +157,12 @@ impl Navigator {
                 if let Screen::Loading { title, .. } = &self.top().screen {
                     // The loading placeholder becomes the first screen of the command.
                     let screen = screen_for(view_id, title.clone(), view);
-                    *self.top_mut() = Entry::new(screen);
+                    let icon = self.top().icon.clone();
+                    *self.top_mut() = Entry { icon, ..Entry::new(screen) };
                 } else {
                     let title = self.top_title();
-                    self.stack.push(Entry::new(screen_for(view_id, title, view)));
+                    let icon = self.top().icon.clone();
+                    self.stack.push(Entry { icon, ..Entry::new(screen_for(view_id, title, view)) });
                 }
             }
             NavEvent::Replace { old_view_id, view_id, view } => {
@@ -176,6 +180,7 @@ impl Navigator {
                     _ => String::new(),
                 };
                 let mut entry = Entry::new(screen_for(view_id, title, view));
+                entry.icon = old.icon.clone();
                 if same_kind && !matches!(entry.screen.node(), Some(ViewNode::Form(_))) {
                     // Refreshing a list keeps what the user typed and where the selection was.
                     entry.query = query;

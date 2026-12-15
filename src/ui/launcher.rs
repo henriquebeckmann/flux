@@ -842,6 +842,7 @@ impl Render for Launcher {
             Screen::Root => "Flux".to_string(),
             Screen::Loading { title, .. } | Screen::View { title, .. } => title.clone(),
         };
+        let menu_icon = core_entity.read(cx).navigator().top().icon.clone();
         let enter_hint = match (&screen, &primary) {
             (Screen::Loading { .. }, _) => None,
             (_, _) if is_form => Some(("ctrl+↵", "Submit".to_string())),
@@ -857,7 +858,8 @@ impl Render for Launcher {
                 .items_center()
                 .gap_2()
                 .overflow_hidden()
-                .child(div().flex_none().child(menu_name))
+                .when_some(menu_icon, |d, ic| d.child(div().flex_none().h(px(16.)).flex().items_center().child(render_icon(&ic, 14., theme::text_dim().into(), cx))))
+                .child(div().flex_none().h(px(16.)).flex().items_center().line_height(px(16.)).child(menu_name))
                 .when_some(footer_title, |d, t| d.child(div().text_color(theme::text_dim()).truncate().child(t)))
                 .into_any_element(),
         };
