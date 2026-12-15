@@ -55,11 +55,18 @@ function main()
 
         render = function(self)
             local items = {}
+            local folders, folder_options = {}, {}
             for _, name in ipairs(self.state.names) do
+                -- The top-level folder of the store is what the header filter narrows by.
+                local folder = name:match("^([^/]+)/")
+                if folder and not folders[folder] then
+                    folders[folder] = true
+                    folder_options[#folder_options + 1] = { value = folder, title = folder }
+                end
                 local parent = flux.filesystem.dirname(name)
                 items[#items + 1] = ui.List.Item {
                     key = name, title = flux.filesystem.basename(name), subtitle = parent ~= "." and parent or nil,
-                    icon = "key", keywords = { name },
+                    icon = "key", keywords = { name }, group = folder,
                     actions = {
                         -- Closes the launcher, lets gpg ask for the passphrase, then copies the password.
                         ui.Action { title = "Copy password", on_action = function()
@@ -86,6 +93,7 @@ function main()
             return ui.List {
                 is_loading = self.state.unlocking ~= nil,
                 pinnable = true,
+                filter = #folder_options > 0 and { all_label = "All Folders", options = folder_options } or nil,
                 search_bar_placeholder = "Search passwords…",
                 ui.List.Section { key = "entries", title = self.state.error or (self.state.unlocking and ("Unlocking %s… enter your passphrase if asked"):format(self.state.unlocking)) or ("%d entries"):format(#items), items = items },
                 ui.List.EmptyView { title = self.state.error or "No entries in ~/.password-store", icon = self.state.error and "warning" or "key" },
