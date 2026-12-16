@@ -58,6 +58,16 @@ end
 
 function M.remove(id) M.update(id, function() return true end) end
 
+--- Drops every timer that already rang. Returns how many were removed.
+function M.clear_finished()
+    local keep, removed = {}, 0
+    for _, t in ipairs(M.timers()) do
+        if t.fired then removed = removed + 1 else keep[#keep + 1] = t end
+    end
+    if removed > 0 then M.save_timers(keep) end
+    return removed
+end
+
 function M.rename(id, name) M.update(id, function(t) t.name = name end) end
 
 function M.presets() return load("presets") end

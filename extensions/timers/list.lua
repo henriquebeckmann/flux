@@ -117,9 +117,22 @@ function M.view(flash)
                 }
             end
 
+            local list_actions = {}
+            for _, t in ipairs(store.timers()) do
+                if t.fired then
+                    list_actions[1] = ui.Action {
+                        title = "Clear Finished Timers", style = "destructive", shortcut = "ctrl+shift+x",
+                        confirm = { title = "Clear all finished timers?" },
+                        on_action = function() store.clear_finished(); self:set { now = os.time() } end,
+                    }
+                    break
+                end
+            end
+
             return ui.List {
                 search_bar_placeholder = "Search timers, or type minutes…",
                 on_search_change = function(text) self:set { query = text } end,
+                actions = list_actions,
                 ui.List.Section { key = "typed", items = typed },
                 ui.List.Section { key = "running", title = "Currently Running", items = running },
                 ui.List.Section { key = "custom", title = "Custom Timers", items = presets },
