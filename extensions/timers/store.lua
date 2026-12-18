@@ -68,6 +68,14 @@ function M.clear_finished()
     return removed
 end
 
+--- Runs the timer again from its full duration (also clears the finished and ringing state).
+function M.restart(id)
+    M.update(id, function(t)
+        t.ends_at = os.time() + t.duration
+        t.paused_left, t.fired, t.ringing = nil, nil, nil
+    end)
+end
+
 function M.rename(id, name) M.update(id, function(t) t.name = name end) end
 
 function M.presets() return load("presets") end

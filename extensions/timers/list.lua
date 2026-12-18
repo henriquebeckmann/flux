@@ -35,12 +35,21 @@ function M.view(flash)
                 elseif t.paused_left then tag = { text = "Paused", color = "gray" }
                 else tag = { text = "Running", color = "orange" } end
                 local actions = {}
+                local restart = ui.Action {
+                    title = "Restart Timer", shortcut = "ctrl+r",
+                    on_action = function()
+                        store.restart(t.id)
+                        self:set { now = os.time(), flash = t.id, flash_text = "Restarted", flash_at = os.time() }
+                    end,
+                }
+                if t.fired then actions[#actions + 1] = restart end
                 if not t.fired then
                     actions[#actions + 1] = ui.Action {
                         title = t.paused_left and "Resume Timer" or "Pause Timer",
                         on_action = function() if t.paused_left then store.resume(t.id) else store.pause(t.id) end; self:set { now = os.time() } end,
                     }
                 end
+                if not t.fired then actions[#actions + 1] = restart end
                 actions[#actions + 1] = ui.Action {
                     title = "Rename Timer",
                     on_action = function()
