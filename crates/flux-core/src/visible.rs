@@ -111,7 +111,7 @@ fn build<T: Searchable>(sections: &[(usize, &str, &[T])], q: &str, filtering: bo
             .filter_map(|(i, it)| if filtering && !q.is_empty() { score(q, it).map(|s| (s, i)) } else { Some((0, i)) })
             .collect();
         if filtering && !q.is_empty() {
-            scored.sort_by(|a, b| b.0.cmp(&a.0)); // stable: ties keep the extension's order
+            scored.sort_by_key(|a| std::cmp::Reverse(a.0)); // stable: ties keep the extension's order
         }
         scored.retain(|(_, i)| match pin_at.get(items[*i].key()) {
             Some(at) => {

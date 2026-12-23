@@ -280,6 +280,7 @@ pub enum NavEvent {
 }
 
 /// Runtime → UI.
+#[allow(clippy::large_enum_variant)] // wire/protocol type: boxing would only add noise
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum RuntimeEvent {
     CommandsRegistered(Vec<CommandInfo>),

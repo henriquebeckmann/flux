@@ -22,6 +22,7 @@ struct Server {
     hangup_seen: Arc<AtomicBool>,
 }
 
+#[allow(clippy::type_complexity)] // (method, path, headers, body), used only here
 fn read_request(s: &mut TcpStream) -> Option<(String, String, Vec<(String, String)>, Vec<u8>)> {
     let mut buf = Vec::new();
     let mut tmp = [0u8; 4096];
@@ -395,7 +396,7 @@ fn a_slow_request_blocks_neither_other_extensions_nor_the_same_extension() {
     write(
         &d.path().join("net"),
         "manifest.lua",
-        &format!("return {{ name='net', commands={{{{name='t',title='t',mode='view'}},{{name='ping',title='p',mode='no-view'}}}}, permissions={{'network'}}, allowed_hosts={{'127.0.0.1'}} }}"),
+        "return { name='net', commands={{name='t',title='t',mode='view'},{name='ping',title='p',mode='no-view'}}, permissions={'network'}, allowed_hosts={'127.0.0.1'} }",
     );
     write(&d.path().join("net"), "commands/t.lua", &view_script(s.port, "/slow"));
     write(&d.path().join("net"), "commands/ping.lua", "function main() flux.storage.set('same', 1) end");

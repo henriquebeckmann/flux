@@ -316,6 +316,7 @@ impl TextBuffer {
         self.content[..idx.min(self.content.len())].graphemes(true).count() * MASK_CHAR.len()
     }
 
+    #[allow(clippy::wrong_self_convention)] // converts an index, not `self`
     pub fn from_masked_index(&self, masked: usize) -> usize {
         let n = masked / MASK_CHAR.len();
         self.content.grapheme_indices(true).nth(n).map(|(i, _)| i).unwrap_or(self.content.len())

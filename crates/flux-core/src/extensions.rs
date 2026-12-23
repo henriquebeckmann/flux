@@ -3,6 +3,7 @@
 //!
 //! Layout: `<installed_dir>/<name>/…` (one folder per extension, named after its unique id).
 //! Packages (`.fluxext`) are zip files with `manifest.lua` at the root.
+#![allow(clippy::result_large_err)] // `ExtError` carries the validation report; these are cold paths
 
 use std::{
     io::{Read, Write},
@@ -163,14 +164,13 @@ impl Manager {
         }
         std::fs::remove_dir_all(&dir).map_err(io("cannot remove the extension"))?;
         self.db.forget_extension(name, purge);
-        if purge {
-            if let Some(root) = data_root {
+        if purge
+            && let Some(root) = data_root {
                 let d = root.join(name);
                 if d.is_dir() {
                     std::fs::remove_dir_all(d).map_err(io("cannot remove the extension's data"))?;
                 }
             }
-        }
         Ok(())
     }
 
@@ -333,11 +333,10 @@ fn find_root(dir: &Path) -> Result<PathBuf, ExtError> {
         return Ok(dir.to_path_buf());
     }
     let subs: Vec<_> = std::fs::read_dir(dir).map_err(io("cannot read the package"))?.flatten().filter(|e| e.path().is_dir()).collect();
-    if let [only] = subs.as_slice() {
-        if only.path().join("manifest.lua").is_file() {
+    if let [only] = subs.as_slice()
+        && only.path().join("manifest.lua").is_file() {
             return Ok(only.path());
         }
-    }
     Err(ExtError::BadPackage("manifest.lua not found at the root of the package".into()))
 }
 

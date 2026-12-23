@@ -44,7 +44,7 @@ impl Images {
         });
         cx.spawn(async move |cx| {
             let result = task.await;
-            let _ = cx.update(|cx| {
+            cx.update(|cx| {
                 let state = match result {
                     Ok(p) => State::Ready(p),
                     Err(e) => {

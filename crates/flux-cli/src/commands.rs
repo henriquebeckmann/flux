@@ -350,7 +350,7 @@ pub fn logs(env: &mut Env, name: &str, follow: bool, lines: usize) -> R {
         writeln!(env.out, "{l}")?;
     }
     if follow {
-        crate::dev::follow_file(&path, &mut env.out, &crate::dev::interrupted_flag());
+        crate::dev::follow_file(&path, &mut env.out, crate::dev::interrupted_flag());
     }
     Ok(())
 }

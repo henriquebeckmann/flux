@@ -42,11 +42,10 @@ pub fn fetch_blocking(key: &str, dir: &Path) -> Result<PathBuf, String> {
     if let Ok((page_url, html)) = rt.block_on(site.get(origin.clone(), MAX_PAGE_BYTES, true)) {
         candidates = icon_links(&String::from_utf8_lossy(&html), &page_url);
     }
-    if let Ok(default) = origin.join("/favicon.ico") {
-        if !candidates.contains(&default) {
+    if let Ok(default) = origin.join("/favicon.ico")
+        && !candidates.contains(&default) {
             candidates.push(default);
         }
-    }
     let mut last = "no icon found".to_string();
     for url in candidates.into_iter().take(MAX_CANDIDATES) {
         let bytes = if same_host(&url, &origin) {

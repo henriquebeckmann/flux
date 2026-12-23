@@ -118,7 +118,7 @@ pub fn rescan_apps(cx: &mut App) {
     let scan = cx.background_executor().spawn(async { flux_platform::apps::scan() });
     cx.spawn(async move |cx| {
         let apps = scan.await;
-        let _ = core.update(cx, |core, cx| {
+        core.update(cx, |core, cx| {
             core.set_apps(apps);
             cx.notify();
         });
@@ -144,7 +144,7 @@ fn load_clipboard(cx: &mut App) {
     let read = cx.background_executor().spawn(async { flux_platform::shell::utc_offset_secs() });
     cx.spawn(async move |cx| {
         let offset = read.await;
-        let _ = core.update(cx, |core, cx| {
+        core.update(cx, |core, cx| {
             core.set_utc_offset(offset);
             cx.notify();
         });
@@ -161,7 +161,7 @@ fn load_shell_history(cx: &mut App) {
     });
     cx.spawn(async move |cx| {
         let history = read.await;
-        let _ = core.update(cx, |core, cx| {
+        core.update(cx, |core, cx| {
             core.set_shell_history(history);
             cx.notify();
         });
@@ -176,7 +176,7 @@ fn exec_shell(view: u64, command: String, cx: &mut App) {
     let task = cx.background_executor().spawn(async move { flux_platform::shell::run_captured(&cmd) });
     cx.spawn(async move |cx| {
         let output = task.await;
-        let _ = core.update(cx, |core, cx| {
+        core.update(cx, |core, cx| {
             core.set_shell_output(view, &command, output);
             cx.notify();
         });
@@ -191,11 +191,11 @@ fn run_shell(command: String, cx: &mut App) {
     cx.spawn(async move |cx| {
         if let Err(message) = task.await {
             log::warn!("{message}");
-            let _ = core.update(cx, |core, cx| {
+            core.update(cx, |core, cx| {
                 core.set_error(message);
                 cx.notify();
             });
-            let _ = cx.update(show);
+            cx.update(show);
         }
     })
     .detach();
@@ -210,7 +210,7 @@ fn open_url(url: String, cx: &mut App) {
     });
     cx.spawn(async move |cx| {
         if !task.await {
-            let _ = cx.update(|cx| cx.open_url(&url));
+            cx.update(|cx| cx.open_url(&url));
         }
     })
     .detach();
@@ -222,11 +222,11 @@ fn launch_app(app: flux_api::AppEntry, action: Option<usize>, cx: &mut App) {
     cx.spawn(async move |cx| {
         if let Err(message) = task.await {
             log::warn!("{message}");
-            let _ = core.update(cx, |core, cx| {
+            core.update(cx, |core, cx| {
                 core.set_error(message);
                 cx.notify();
             });
-            let _ = cx.update(show);
+            cx.update(show);
         }
     })
     .detach();
@@ -249,7 +249,7 @@ pub fn pick_files(field: String, title: String, multiple: bool, directories: boo
             });
         let result = task.await;
         log::info!("file picker: dialog finished: {:?}", result.as_ref().map(|p| p.len()));
-        let _ = cx.update(|cx| {
+        cx.update(|cx| {
             core.update(cx, |c, cx| {
                 match result {
                     Ok(paths) if !paths.is_empty() => {
@@ -273,7 +273,7 @@ pub fn pick_files(field: String, title: String, multiple: bool, directories: boo
         // The dialog is still closing when the window appears and may keep the keyboard focus:
         // ask for it again a moment later.
         cx.background_executor().timer(std::time::Duration::from_millis(250)).await;
-        let _ = cx.update(|cx| show(cx));
+        cx.update(show);
     })
     .detach();
 }

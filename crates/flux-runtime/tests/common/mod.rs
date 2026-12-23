@@ -253,11 +253,10 @@ impl Harness {
     pub fn wait_event<T>(&self, f: impl Fn(&RuntimeEvent) -> Option<T>) -> T {
         let end = Instant::now() + Duration::from_secs(10);
         while Instant::now() < end {
-            if let Some(e) = self.recv(Duration::from_millis(50)) {
-                if let Some(t) = f(&e) {
+            if let Some(e) = self.recv(Duration::from_millis(50))
+                && let Some(t) = f(&e) {
                     return t;
                 }
-            }
         }
         panic!("timed out waiting for a matching event");
     }

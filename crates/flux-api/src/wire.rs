@@ -35,6 +35,7 @@ pub struct Frame<T> {
 }
 
 /// Core → Host.
+#[allow(clippy::large_enum_variant)] // wire/protocol type: boxing would only add noise
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ToHost {
@@ -93,6 +94,7 @@ pub enum SandboxMode {
 }
 
 /// Host → Core.
+#[allow(clippy::large_enum_variant)] // wire/protocol type: boxing would only add noise
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum FromHost {

@@ -168,7 +168,7 @@ fn run_daemon(server: ipc::Server, dev: bool, show_on_start: bool, attach: Optio
                         cx.notify();
                         effects
                     });
-                    let _ = cx.update(|cx| ui::shell::apply(effects, cx));
+                    cx.update(|cx| ui::shell::apply(effects, cx));
                 }
             })
             .detach();
@@ -184,7 +184,7 @@ fn run_daemon(server: ipc::Server, dev: bool, show_on_start: bool, attach: Optio
                         cx.notify();
                         effects
                     });
-                    let _ = cx.update(|cx| ui::shell::apply(effects, cx));
+                    cx.update(|cx| ui::shell::apply(effects, cx));
                 }
             })
             .detach();
@@ -193,7 +193,7 @@ fn run_daemon(server: ipc::Server, dev: bool, show_on_start: bool, attach: Optio
         // `flux show|hide|toggle|quit|reload|…` and the global shortcut.
         cx.spawn(async move |cx| {
             while let Ok(cmd) = daemon_rx.recv().await {
-                let _ = cx.update(|cx| match cmd {
+                cx.update(|cx| match cmd {
                     DaemonCommand::Show => ui::shell::show(cx),
                     DaemonCommand::Hide => ui::shell::hide(cx),
                     DaemonCommand::Toggle => ui::shell::toggle(cx),

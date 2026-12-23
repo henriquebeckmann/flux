@@ -611,13 +611,12 @@ impl Worker {
                         errors.push((id, msg));
                     }
                 }
-                if let Some((_, vf)) = this.views.named(view_id, "validate") {
-                    if let Some(t) = this.limited(vf.call_async::<Option<mlua::Table>>(table.clone())).await? {
+                if let Some((_, vf)) = this.views.named(view_id, "validate")
+                    && let Some(t) = this.limited(vf.call_async::<Option<mlua::Table>>(table.clone())).await? {
                         for pair in t.pairs::<String, String>() {
                             errors.push(pair?);
                         }
                     }
-                }
                 if !errors.is_empty() {
                     this.emit(RuntimeEvent::Nav(NavEvent::FormErrors { view_id, errors }));
                     return Ok(Value::Nil);

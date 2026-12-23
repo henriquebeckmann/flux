@@ -220,7 +220,7 @@ fn installing_an_invalid_extension_prints_the_report_and_changes_nothing() {
     assert_eq!(t.code(&["package", dir.to_str().unwrap()]), FAILED);
     assert!(!t.root.path().join("data/installed/broken").exists());
     assert!(t.sent().is_empty());
-    assert!(std::fs::read_dir(&t.work()).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".fluxext")));
+    assert!(std::fs::read_dir(t.work()).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".fluxext")));
 }
 
 #[test]

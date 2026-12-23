@@ -88,6 +88,7 @@ pub struct Icon {
 
 impl Icon {
     /// A bare string: builtin icon name if it is one, otherwise text.
+    #[allow(clippy::should_implement_trait)] // infallible, so not `FromStr`
     pub fn from_str(s: &str) -> Icon {
         let kind = if is_builtin_icon(s) { IconKind::Named(s.into()) } else { IconKind::Text(s.into()) };
         Icon { kind, tint: None }

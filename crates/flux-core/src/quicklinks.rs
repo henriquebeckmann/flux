@@ -171,11 +171,10 @@ pub fn expand(url: &str, ctx: &Context) -> String {
 /// keyword wins over a name; a name may have several words.
 pub fn split_query<'a>(query: &'a str, links: &'a [Quicklink]) -> Option<(&'a Quicklink, &'a str)> {
     let query = query.trim_start();
-    if let Some((word, rest)) = query.split_once(char::is_whitespace) {
-        if let Some(link) = links.iter().find(|l| !l.keyword.is_empty() && l.keyword.eq_ignore_ascii_case(word)) {
+    if let Some((word, rest)) = query.split_once(char::is_whitespace)
+        && let Some(link) = links.iter().find(|l| !l.keyword.is_empty() && l.keyword.eq_ignore_ascii_case(word)) {
             return Some((link, rest.trim()));
         }
-    }
     links
         .iter()
         .filter(|l| !l.name.is_empty())

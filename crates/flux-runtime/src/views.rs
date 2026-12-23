@@ -242,11 +242,10 @@ impl Views {
         self.instances.borrow_mut().remove(&id);
         self.owners.lock().unwrap().remove(&id);
         self.dirty.borrow_mut().retain(|v| *v != id);
-        if runtime_initiated {
-            if let Some(h) = self.hooks() {
+        if runtime_initiated
+            && let Some(h) = self.hooks() {
                 (h.view_closed)(id);
             }
-        }
     }
 
     /// Forgets every screen (a new command session starts, or the extension unloads).
@@ -382,11 +381,10 @@ impl Views {
         if !self.dirty.borrow().contains(&view_id) {
             self.dirty.borrow_mut().push(view_id);
         }
-        if !self.scheduled.replace(true) {
-            if let Some(h) = self.hooks() {
+        if !self.scheduled.replace(true)
+            && let Some(h) = self.hooks() {
                 (h.schedule_render)();
             }
-        }
         Ok(())
     }
 

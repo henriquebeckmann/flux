@@ -150,11 +150,9 @@ fn denied_syscalls(processes: bool) -> Vec<i64> {
         SYS_fsopen, SYS_fsconfig, SYS_fsmount, SYS_fspick, SYS_setuid, SYS_setgid, SYS_setreuid, SYS_setregid, SYS_setresuid, SYS_setresgid,
         SYS_setgroups, SYS_capset, SYS_settimeofday, SYS_clock_settime, SYS_sethostname, SYS_setdomainname,
     ]
-    .iter()
-    .map(|n| *n as i64)
-    .collect();
+    .to_vec();
     #[cfg(target_arch = "x86_64")]
-    v.extend([libc::SYS_fork, libc::SYS_vfork, libc::SYS_iopl, libc::SYS_ioperm, libc::SYS_kexec_file_load, libc::SYS_modify_ldt].map(|n| n as i64));
+    v.extend([libc::SYS_fork, libc::SYS_vfork, libc::SYS_iopl, libc::SYS_ioperm, libc::SYS_kexec_file_load, libc::SYS_modify_ldt].map(|n| n));
     #[cfg(target_arch = "aarch64")]
     v.extend([libc::SYS_kexec_file_load].map(|n| n as i64));
     if processes {

@@ -6,6 +6,7 @@ use flux_api::{Icon, NavEvent, ViewNode, apply_patch};
 
 use crate::form::FormState;
 
+#[allow(clippy::large_enum_variant)] // wire/protocol type: boxing would only add noise
 #[derive(Debug, Clone, PartialEq)]
 pub enum Screen {
     Root,

@@ -28,6 +28,7 @@ pub enum SectionOp<T> {
     Items { key: String, ops: Vec<ItemOp<T>> },
 }
 
+#[allow(clippy::large_enum_variant)] // wire/protocol type: boxing would only add noise
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ViewPatch {
     /// The whole tree is replaced (different kind, or no cheaper description).
@@ -124,11 +125,10 @@ fn diff_items<T: Keyed + Clone + PartialEq>(old: &[T], new: &[T]) -> Option<Vec<
         .collect();
     let old_by_key: HashMap<&str, &T> = old.iter().map(|t| (t.key(), t)).collect();
     for item in new {
-        if let Some(prev) = old_by_key.get(item.key()) {
-            if *prev != item {
+        if let Some(prev) = old_by_key.get(item.key())
+            && *prev != item {
                 ops.push(ItemOp::Update { key: item.key().to_string(), item: item.clone() });
             }
-        }
     }
     Some(ops)
 }
@@ -440,7 +440,7 @@ mod tests {
             seed ^= seed << 17;
             seed % n
         };
-        let mut gen_view = |rnd: &mut dyn FnMut(u64) -> u64| {
+        let gen_view = |rnd: &mut dyn FnMut(u64) -> u64| {
             let mut sections = Vec::new();
             let mut skeys: Vec<u64> = (0..4).collect();
             for i in (1..skeys.len()).rev() {

@@ -120,11 +120,10 @@ pub fn spawn_host(ext: &LoadedExt, shared: Shared, opts: &HostOptions, view_id_b
     cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).env_clear();
     // A minimal environment: the host needs nothing the launcher has (tokens, session variables…).
     for key in ["PATH", "HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "LANG", "RUST_LOG", "RUST_BACKTRACE"] {
-        if let Some(v) = std::env::var_os(key) {
-            if use_scope || !matches!(key, "DBUS_SESSION_BUS_ADDRESS" | "XDG_RUNTIME_DIR") {
+        if let Some(v) = std::env::var_os(key)
+            && (use_scope || !matches!(key, "DBUS_SESSION_BUS_ADDRESS" | "XDG_RUNTIME_DIR")) {
                 cmd.env(key, v);
             }
-        }
     }
     // SAFETY: only async-signal-safe calls (dup2/fcntl) between fork and exec.
     unsafe {

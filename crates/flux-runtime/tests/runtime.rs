@@ -3,7 +3,6 @@ mod common;
 use common::*;
 use std::{path::Path, sync::Arc, time::{Duration, Instant}};
 use flux_api::*;
-use flux_runtime::*;
 
 // ------------------------------------------------------------- demo extension
 
@@ -19,7 +18,7 @@ fn demo_registers_commands_and_runs_view_and_actions() {
     let (view_id, view) = h.next_push();
     let l = list(view);
     assert!(l.item_count() > 0);
-    assert!(l.items().any(|i| i.actions.len() >= 1));
+    assert!(l.items().any(|i| !i.actions.is_empty()));
     let _ = view_id;
 }
 

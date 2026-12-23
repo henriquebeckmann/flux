@@ -187,15 +187,13 @@ impl Launcher {
         }
 
         // forms: one widget tree per open form screen; drop those no longer on the stack
-        if is_form {
-            if let Some(id) = screen_id {
-                if !self.forms.contains_key(&id) {
+        if is_form
+            && let Some(id) = screen_id
+                && !self.forms.contains_key(&id) {
                     let core = self.core.clone();
                     let f = cx.new(|cx| FormUi::new(core, window, cx));
                     self.forms.insert(id, f);
                 }
-            }
-        }
         let alive: Vec<u64> = self.core.read(cx).navigator_view_ids();
         self.forms.retain(|id, _| alive.contains(id));
         if let Some(f) = self.form_ui(cx) {
@@ -297,14 +295,12 @@ impl Launcher {
             });
             return;
         }
-        if !panel && !confirming {
-            if let Some(f) = self.form_ui(cx) {
-                if f.update(cx, |f, cx| f.key(FormKey::Enter, window, cx)) {
+        if !panel && !confirming
+            && let Some(f) = self.form_ui(cx)
+                && f.update(cx, |f, cx| f.key(FormKey::Enter, window, cx)) {
                     self.sync(window, cx);
                     return;
                 }
-            }
-        }
         self.run(window, cx, |c| if panel { c.run_panel_selected() } else { c.activate() });
     }
 
@@ -313,13 +309,11 @@ impl Launcher {
             let c = self.core.read(cx);
             c.panel().is_some() || c.confirmation().is_some() || c.filter_menu().is_some()
         };
-        if !blocked {
-            if let Some(f) = self.form_ui(cx) {
-                if f.update(cx, |f, cx| f.close_popup(cx)) {
+        if !blocked
+            && let Some(f) = self.form_ui(cx)
+                && f.update(cx, |f, cx| f.close_popup(cx)) {
                     return;
                 }
-            }
-        }
         self.run(window, cx, |c| c.back());
     }
 
@@ -381,13 +375,11 @@ impl Launcher {
     }
 
     fn select_left(&mut self, _: &SelectLeft, window: &mut Window, cx: &mut Context<Self>) {
-        if self.core.read(cx).panel().is_none() {
-            if let Some(f) = self.form_ui(cx) {
-                if f.update(cx, |f, cx| f.key(FormKey::Left, window, cx)) {
+        if self.core.read(cx).panel().is_none()
+            && let Some(f) = self.form_ui(cx)
+                && f.update(cx, |f, cx| f.key(FormKey::Left, window, cx)) {
                     return;
                 }
-            }
-        }
         self.run(window, cx, |c| {
             c.select_left();
             vec![]
@@ -395,13 +387,11 @@ impl Launcher {
     }
 
     fn select_right(&mut self, _: &SelectRight, window: &mut Window, cx: &mut Context<Self>) {
-        if self.core.read(cx).panel().is_none() {
-            if let Some(f) = self.form_ui(cx) {
-                if f.update(cx, |f, cx| f.key(FormKey::Right, window, cx)) {
+        if self.core.read(cx).panel().is_none()
+            && let Some(f) = self.form_ui(cx)
+                && f.update(cx, |f, cx| f.key(FormKey::Right, window, cx)) {
                     return;
                 }
-            }
-        }
         self.run(window, cx, |c| {
             c.select_right();
             vec![]

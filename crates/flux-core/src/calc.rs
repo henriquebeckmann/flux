@@ -336,11 +336,7 @@ pub fn format(n: f64) -> String {
 /// a result above every app for `42`, `pi` or `e`), and not just a signed number.
 pub fn is_calculation(src: &str) -> bool {
     let Ok(toks) = tokenize(src) else { return false };
-    match toks.as_slice() {
-        [] | [_] => false,
-        [(Tok::Op('+' | '-'), _), (Tok::Num(_), _)] => false,
-        _ => true,
-    }
+    !matches!(toks.as_slice(), [] | [_] | [(Tok::Op('+' | '-'), _), (Tok::Num(_), _)])
 }
 
 /// The result of `src` when it is a calculation worth showing, formatted.

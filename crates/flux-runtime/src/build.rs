@@ -950,11 +950,10 @@ fn form_field(b: &mut Build, c: &Table, path: &str) -> R<Field> {
                 Some(o) => return Err(format!("{}: unknown type '{o}' (date, datetime)", p.at("type"))),
             };
             for k in ["min", "max"] {
-                if let Some(d) = p.str(k)? {
-                    if !valid_iso(&d, include_time) {
+                if let Some(d) = p.str(k)?
+                    && !valid_iso(&d, include_time) {
                         return Err(format!("{}: '{d}' is not a valid {} (ISO-8601)", p.at(k), if include_time { "YYYY-MM-DDTHH:MM" } else { "YYYY-MM-DD" }));
                     }
-                }
             }
             (FieldKind::DatePicker { include_time, min: p.str("min")?, max: p.str("max")? }, &["type"])
         }

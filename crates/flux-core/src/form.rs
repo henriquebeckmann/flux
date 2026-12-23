@@ -63,21 +63,18 @@ impl FormState {
                 }
                 None => {
                     self.controlled.remove(&f.id);
-                    if !self.values.contains_key(&f.id) {
-                        if let Some(d) = default_for(f) {
+                    if !self.values.contains_key(&f.id)
+                        && let Some(d) = default_for(f) {
                             self.values.insert(f.id.clone(), d);
                         }
-                    }
                 }
             }
             // a dropdown whose selected option disappeared falls back to the first one
-            if let (FieldKind::Dropdown { options }, Some(FieldValue::Text(cur))) = (&f.kind, self.values.get(&f.id)) {
-                if !options.iter().any(|o| &o.value == cur) {
-                    if let Some(first) = options.first() {
+            if let (FieldKind::Dropdown { options }, Some(FieldValue::Text(cur))) = (&f.kind, self.values.get(&f.id))
+                && !options.iter().any(|o| &o.value == cur)
+                    && let Some(first) = options.first() {
                         self.values.insert(f.id.clone(), FieldValue::Text(first.value.clone()));
                     }
-                }
-            }
             match &f.error {
                 Some(e) => {
                     self.external.insert(f.id.clone(), e.clone());
@@ -111,7 +108,7 @@ impl FormState {
 
     /// The user changed a field. Returns the new validation error (if any).
     pub fn set(&mut self, view: &FormView, id: &str, value: FieldValue) -> Option<String> {
-        let Some(field) = view.fields.iter().find(|f| f.id == id) else { return None };
+        let field = view.fields.iter().find(|f| f.id == id)?;
         self.values.insert(id.to_string(), value);
         self.touched.insert(id.to_string());
         self.external.remove(id); // the extension's complaint is stale once the user edits
@@ -157,11 +154,10 @@ impl FormState {
                 out.push((f.id.clone(), e.clone()));
             }
         }
-        if let Some((id, _)) = out.first() {
-            if let Some(i) = view.fields.iter().position(|f| &f.id == id) {
+        if let Some((id, _)) = out.first()
+            && let Some(i) = view.fields.iter().position(|f| &f.id == id) {
                 self.focus = i;
             }
-        }
         out
     }
 
@@ -283,16 +279,14 @@ pub fn validate(f: &Field, v: Option<&FieldValue>) -> Option<String> {
         }
         (FieldKind::Text | FieldKind::Password | FieldKind::TextArea { .. }, Some(FieldValue::Text(t))) => {
             let n = t.chars().count();
-            if let Some(m) = f.rules.min_length {
-                if n < m {
+            if let Some(m) = f.rules.min_length
+                && n < m {
                     return Some(format!("Enter at least {m} character{}", if m == 1 { "" } else { "s" }));
                 }
-            }
-            if let Some(m) = f.rules.max_length {
-                if n > m {
+            if let Some(m) = f.rules.max_length
+                && n > m {
                     return Some(format!("Enter at most {m} character{}", if m == 1 { "" } else { "s" }));
                 }
-            }
             match f.rules.format {
                 Some(TextFormat::Email) if !valid_email(t.trim()) => return Some("Enter a valid email address".into()),
                 Some(TextFormat::Url) if !valid_url(t.trim()) => return Some("Enter a valid http(s) URL".into()),

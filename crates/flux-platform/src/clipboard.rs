@@ -42,11 +42,10 @@ fn run(images_dir: &Path, tx: &Sender<ClipCapture>) -> Result<(), String> {
         if line.is_err() {
             break;
         }
-        if let Some(capture) = capture(images_dir) {
-            if tx.send_blocking(capture).is_err() {
+        if let Some(capture) = capture(images_dir)
+            && tx.send_blocking(capture).is_err() {
                 break; // the daemon is gone
             }
-        }
     }
     let _ = child.kill();
     let _ = child.wait();
@@ -194,11 +193,10 @@ pub fn copy(kind: &str, content: &str) -> Result<(), String> {
 /// Deletes saved images the history no longer needs. Missing files are fine.
 pub fn remove_files(paths: &[String]) {
     for p in paths {
-        if let Err(e) = std::fs::remove_file(p) {
-            if e.kind() != std::io::ErrorKind::NotFound {
+        if let Err(e) = std::fs::remove_file(p)
+            && e.kind() != std::io::ErrorKind::NotFound {
                 log::warn!("cannot delete {p}: {e}");
             }
-        }
     }
 }
 

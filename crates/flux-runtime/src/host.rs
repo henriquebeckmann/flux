@@ -339,12 +339,11 @@ pub fn exec_main(args: &[String]) -> i32 {
         eprintln!("flux: nothing to run");
         return 2;
     };
-    if let Some(d) = &cwd {
-        if let Err(e) = std::env::set_current_dir(d) {
+    if let Some(d) = &cwd
+        && let Err(e) = std::env::set_current_dir(d) {
             eprintln!("flux: cannot enter {d}: {e}");
             return 126;
         }
-    }
     if let Err(e) = confine::apply_exec(&confine::ExecPlan { read, write, network: net, max_open_files: 256 }) {
         eprintln!("flux: this command was not run because it cannot be confined: {e}");
         return 126;

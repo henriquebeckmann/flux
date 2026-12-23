@@ -520,7 +520,7 @@ fn http_is_performed_by_the_launcher_and_binary_bodies_survive() {
         }
     });
     let d = one(
-        &format!("permissions = {{ 'network' }}, allowed_hosts = {{ '127.0.0.1' }}"),
+        "permissions = { 'network' }, allowed_hosts = { '127.0.0.1' }",
         &[("main", &format!("function main()\n  local r = flux.http.get('http://127.0.0.1:{port}/bin')\n  local sum = 0\n  for i = 1, #r.body do sum = sum + r.body:byte(i) end\n  flux.storage.set('out', {{ status = r.status, len = #r.body, sum = sum }})\nend"))],
     );
     let h = start_host(d.path(), SandboxMode::Off, |_| {});

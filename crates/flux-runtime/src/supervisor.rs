@@ -78,6 +78,7 @@ pub struct Supervisor {
 }
 
 impl Supervisor {
+    #[allow(clippy::too_many_arguments)] // wiring of the runtime's shared pieces, called once
     pub fn new(
         layout: Layout,
         data_root: PathBuf,

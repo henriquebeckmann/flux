@@ -97,11 +97,10 @@ fn stamp(p: &Path) -> (i64, i64) {
 /// Runs the evaluation in a confined child process.
 pub fn evaluate_isolated(opts: &HostOptions, dir: &Path) -> Result<Declaration, Vec<String>> {
     let key = (stamp(&dir.join("manifest.lua")), stamp(&dir.join("preferences.lua")));
-    if let Some((a, b, r)) = cache().lock().unwrap().get(dir) {
-        if (*a, *b) == key {
+    if let Some((a, b, r)) = cache().lock().unwrap().get(dir)
+        && (*a, *b) == key {
             return r.clone();
         }
-    }
     let result = run_child(opts, dir);
     cache().lock().unwrap().insert(dir.to_path_buf(), (key.0, key.1, result.clone()));
     result

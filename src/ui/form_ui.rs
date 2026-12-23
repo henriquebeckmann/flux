@@ -703,11 +703,10 @@ impl FormUi {
                         })
                     });
                 let mut col = div().w_full().flex().flex_col().gap_1().child(header);
-                if is_open {
-                    if let Some(cal) = self.calendars.get(&id).cloned() {
+                if is_open
+                    && let Some(cal) = self.calendars.get(&id).cloned() {
                         col = col.child(self.render_calendar(index, &id, &cal, *include_time, min.as_deref(), max.as_deref(), &value, cx));
                     }
-                }
                 col.into_any_element()
             }
             FieldKind::FilePicker { .. } => {

@@ -139,11 +139,10 @@ fn parse(id: &str, path: &Path, text: &str, env: &Env, icons: &IconIndex) -> Opt
     if list(entry, "NotShowIn").iter().any(|d| env.desktops.contains(d)) {
         return None;
     }
-    if let Some(try_exec) = entry.get("TryExec").filter(|t| !t.is_empty()) {
-        if !executable_exists(try_exec) {
+    if let Some(try_exec) = entry.get("TryExec").filter(|t| !t.is_empty())
+        && !executable_exists(try_exec) {
             return None;
         }
-    }
     let name = localized(entry, "Name", env)?;
     let exec = split_exec(entry.get("Exec")?);
     if exec.is_empty() {
@@ -229,10 +228,7 @@ fn strip_field_codes(arg: String) -> Option<String> {
             out.push(c);
             continue;
         }
-        match chars.next() {
-            Some('%') => out.push('%'),
-            Some(_) | None => {}
-        }
+        if let Some('%') = chars.next() { out.push('%') }
     }
     (!out.is_empty()).then_some(out)
 }

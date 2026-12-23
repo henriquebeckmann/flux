@@ -821,11 +821,10 @@ pub(crate) mod fs {
         if protected.into_iter().map(|p| resolve(&p)).any(|p| resolved.starts_with(p)) {
             return Err("that path is protected (Flux data or credentials)".into());
         }
-        if let Some(dirs) = &permissions.grants.fs_read {
-            if !dirs.iter().filter_map(|d| expand(d)).any(|d| resolved.starts_with(resolve(&d))) {
+        if let Some(dirs) = &permissions.grants.fs_read
+            && !dirs.iter().filter_map(|d| expand(d)).any(|d| resolved.starts_with(resolve(&d))) {
                 return Err("that path is outside the directories this extension may read (grants.fs_read)".into());
             }
-        }
         Ok(())
     }
 

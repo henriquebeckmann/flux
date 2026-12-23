@@ -626,7 +626,7 @@ impl Core {
     }
 
     fn finish(&mut self, mut effects: Vec<Effect>) -> Vec<Effect> {
-        effects.extend(self.pending.drain(..));
+        effects.append(&mut self.pending);
         effects
     }
 
@@ -736,11 +736,10 @@ impl Core {
 
     /// Visible items and display rows (memoised until something changes).
     pub fn model(&self) -> Rc<Model> {
-        if let Some((rev, cols, m)) = &*self.memo.borrow() {
-            if *rev == self.rev && *cols == self.grid_cols {
+        if let Some((rev, cols, m)) = &*self.memo.borrow()
+            && *rev == self.rev && *cols == self.grid_cols {
                 return m.clone();
             }
-        }
         let m = Rc::new(self.build_model());
         *self.memo.borrow_mut() = Some((self.rev, self.grid_cols, m.clone()));
         m
@@ -872,11 +871,10 @@ impl Core {
 
     pub fn detail(&self) -> Option<Rc<DetailModel>> {
         let Some(ViewNode::Detail(d)) = self.top_node() else { return None };
-        if let Some((rev, m)) = &*self.detail_memo.borrow() {
-            if *rev == self.rev {
+        if let Some((rev, m)) = &*self.detail_memo.borrow()
+            && *rev == self.rev {
                 return Some(m.clone());
             }
-        }
         let m = Rc::new(DetailModel { items: detail_items(&d.blocks), metadata: d.metadata.clone() });
         *self.detail_memo.borrow_mut() = Some((self.rev, m.clone()));
         Some(m)
@@ -949,12 +947,11 @@ impl Core {
         self.refresh_clip_view();
         self.refresh_exec_view();
         self.resync_selection();
-        if let Screen::View { view_id, node, .. } = self.screen() {
-            if node.events().is_some_and(|e| e.search_change) {
+        if let Screen::View { view_id, node, .. } = self.screen()
+            && node.events().is_some_and(|e| e.search_change) {
                 let (view_id, text) = (*view_id, self.query().to_string());
                 self.runtime.send(RuntimeRequest::SearchChanged { view_id, text });
             }
-        }
     }
 
     pub fn set_selected(&mut self, index: usize) {
@@ -1449,12 +1446,11 @@ impl Core {
         top.selected = 0;
         top.selected_key = None;
         self.resync_selection();
-        if let Screen::View { view_id, node, .. } = self.screen() {
-            if node.events().is_some_and(|e| e.filter_change) {
+        if let Screen::View { view_id, node, .. } = self.screen()
+            && node.events().is_some_and(|e| e.filter_change) {
                 let view_id = *view_id;
                 self.runtime.send(RuntimeRequest::FilterChanged { view_id, value });
             }
-        }
     }
 
     /// Ctrl+K. Returns whether a panel is now open.
@@ -1840,22 +1836,19 @@ impl Core {
 
     /// Loads the extension in `path` as well (`flux dev`) and watches it for changes.
     pub fn attach_dir(&mut self, path: PathBuf) {
-        if let Some(s) = &self.singles {
-            if let Ok(mut v) = s.lock() {
-                if !v.contains(&path) {
+        if let Some(s) = &self.singles
+            && let Ok(mut v) = s.lock()
+                && !v.contains(&path) {
                     v.push(path.clone());
                 }
-            }
-        }
         self.runtime.send(RuntimeRequest::AddExtensionDir { path });
     }
 
     pub fn detach_dir(&mut self, path: PathBuf) {
-        if let Some(s) = &self.singles {
-            if let Ok(mut v) = s.lock() {
+        if let Some(s) = &self.singles
+            && let Ok(mut v) = s.lock() {
                 v.retain(|p| p != &path);
             }
-        }
         self.runtime.send(RuntimeRequest::RemoveExtensionDir { path });
     }
 
@@ -1918,11 +1911,10 @@ impl Core {
         if self.calc_pending.as_ref().is_some_and(|(p, _)| !related(p)) {
             self.flush_calc();
         }
-        if let Some(row) = self.calc_row.clone() {
-            if self.history_enabled {
+        if let Some(row) = self.calc_row.clone()
+            && self.history_enabled {
                 self.calc_pending = Some(row);
             }
-        }
     }
 
     /// Saves the pending calculation (when the history is on) and forgets it.
