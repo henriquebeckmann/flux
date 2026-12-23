@@ -87,7 +87,7 @@ fn score<T: Searchable>(q: &str, it: &T) -> Option<i32> {
     let (title, subtitle, keywords) = it.texts();
     let mut best = fuzzy_score(q, title);
     for other in subtitle.into_iter().chain(keywords.iter().map(String::as_str)) {
-        best = best.max(fuzzy_score(q, other).map(|s| s - 5)); // title matches rank above the rest
+        best = best.max(fuzzy_score(q, other).map(|s| s - s / 5 - 1)); // title matches rank above the rest
     }
     best
 }

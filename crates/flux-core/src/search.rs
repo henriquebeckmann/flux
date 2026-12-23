@@ -1,28 +1,23 @@
+use std::cell::RefCell;
 use std::collections::HashMap;
+
+use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
+use nucleo_matcher::{Config, Matcher, Utf32Str};
 
 use flux_api::CommandInfo;
 
-/// Fuzzy score (subsequence, case-insensitive). `None` if it does not match.
+/// Fuzzy score (nucleo: best alignment, case- and accent-insensitive). `None` if it does not match.
+/// Space-separated words must all match; `'exact`, `^prefix`, `suffix$` and `!negated` are fzf-style operators.
 pub fn fuzzy_score(query: &str, text: &str) -> Option<i32> {
-    let q: Vec<char> = query.to_lowercase().chars().filter(|c| !c.is_whitespace()).collect();
-    if q.is_empty() {
+    if query.trim().is_empty() {
         return Some(0);
     }
-    let t: Vec<char> = text.to_lowercase().chars().collect();
-    let (mut qi, mut score, mut prev_match) = (0, 0, false);
-    for (i, &c) in t.iter().enumerate() {
-        if qi < q.len() && c == q[qi] {
-            score += 10;
-            if prev_match { score += 15 }
-            if i == 0 || !t[i - 1].is_alphanumeric() { score += 20 } // start of word
-            if i == qi { score += 10 } // prefixo
-            qi += 1;
-            prev_match = true;
-        } else {
-            prev_match = false;
-        }
+    thread_local! {
+        static MATCHER: RefCell<Matcher> = RefCell::new(Matcher::new(Config::DEFAULT));
     }
-    (qi == q.len()).then(|| score - (t.len() as i32 / 4))
+    let pattern = Pattern::parse(query, CaseMatching::Ignore, Normalization::Smart);
+    let mut buf = Vec::new();
+    MATCHER.with_borrow_mut(|m| pattern.score(Utf32Str::new(text, &mut buf), m)).map(|s| s as i32)
 }
 
 /// zoxide's "frecency": the use count weighted by how long ago the item was last used.
@@ -73,6 +68,27 @@ mod tests {
         assert!(fuzzy_score("hl", "Hello").is_some());
         assert!(fuzzy_score("xyz", "Hello").is_none());
         assert!(fuzzy_score("he", "Hello").unwrap() > fuzzy_score("he", "The end").unwrap());
+    }
+
+    #[test]
+    fn ignores_accents_and_case() {
+        assert!(fuzzy_score("acao", "Ação").is_some());
+        assert!(fuzzy_score("cafe", "Café").is_some());
+        assert!(fuzzy_score("CODE", "visual studio code").is_some());
+        assert!(fuzzy_score("code", "Visual Studio Code").is_some());
+    }
+
+    #[test]
+    fn prefers_word_boundaries_and_the_best_alignment() {
+        assert!(fuzzy_score("fb", "Firefox Browser").unwrap() > fuzzy_score("fb", "fabric").unwrap_or(0));
+        assert!(fuzzy_score("vsc", "Visual Studio Code").is_some());
+        assert!(fuzzy_score("code", "Visual Studio Code").unwrap() > fuzzy_score("code", "Cooler Detector").unwrap_or(0));
+    }
+
+    #[test]
+    fn every_word_must_match() {
+        assert!(fuzzy_score("vis code", "Visual Studio Code").is_some());
+        assert!(fuzzy_score("vis xyz", "Visual Studio Code").is_none());
     }
 
     #[test]
