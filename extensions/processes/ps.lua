@@ -20,14 +20,15 @@ function M.parse(text)
     return rows
 end
 
---- Lists processes (sorted by `sort`: "cpu" or "mem"), at most `limit` of them.
+--- Lists processes (sorted by `sort`: "cpu" or "mem"), at most `limit` of them. The default covers the whole table:
+--- the list filters locally, so a process left out here could never be found by typing its name.
 function M.list(sort, limit)
     local res, err = flux.process.exec("ps", { "-eo", COLUMNS, sort == "mem" and "--sort=-rss" or "--sort=-pcpu" }, { timeout = 5 })
     if not res then return nil, tostring(err) end
     if not res.success then return nil, "ps failed: " .. res.stderr end
     local rows = M.parse(res.stdout)
     local out = {}
-    for i = 1, math.min(#rows, limit or 300) do out[i] = rows[i] end
+    for i = 1, math.min(#rows, limit or 5000) do out[i] = rows[i] end
     return out
 end
 

@@ -169,17 +169,6 @@ fn the_file_explorer_cannot_read_credential_folders() {
 
 // --------------------------------------------------------------- processes
 
-fn child_pid(arg: &str) -> u32 {
-    let end = Instant::now() + Duration::from_secs(5);
-    loop {
-        if let Some(p) = pid_of(&format!("sleep {arg}")) {
-            return p;
-        }
-        assert!(Instant::now() < end, "child did not start");
-        std::thread::sleep(Duration::from_millis(20));
-    }
-}
-
 #[test]
 fn ps_output_is_parsed_defensively() {
     let d = tempfile::tempdir().unwrap();
@@ -252,7 +241,6 @@ fn the_process_manager_lists_live_processes_and_terminates_one() {
     h.handle.send(RuntimeRequest::ViewClosed { view_id: id });
     let _ = h.drain_for(Duration::from_millis(200));
     assert!(h.drain_for(Duration::from_millis(3000)).iter().all(|e| !matches!(e, RuntimeEvent::Nav(NavEvent::Update { .. }))));
-    let _ = child_pid; // helper kept for symmetry with the other process tests
 }
 
 // ------------------------------------------------------------------ github
