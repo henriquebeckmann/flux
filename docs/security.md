@@ -44,6 +44,7 @@ Declared in the manifest, narrowed by the user, enforced twice (host stub + brok
 
 ## Credentials
 Password preferences and `storage.secure` live only in the Secret Service (served by the broker); never in SQLite or logs.
+`flux remove <id> --purge` deletes them; an extension host cannot delete secrets wholesale.
 
 ## Network
 Redirects are re-checked per hop; private ranges are denied by default (also at DNS time); response size is capped; only http/https.

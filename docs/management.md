@@ -12,5 +12,8 @@
 * **Reload** is per extension (its `on_unload` hooks run, a new thread and Lua state start); editing a file in `--dev` reloads only that extension.
 * **Install** validates first, stages in a temporary folder and renames, so a failure never leaves a half-installed extension.
   Archives are checked against zip-slip, symlinks, more than 5 000 entries / 10 MB per file / 50 MB total (measured on what is *read*, not declared).
-* Limitations: secrets stored in the keyring by an extension are not enumerable, so `--purge` cannot delete them. A view open while its
-  extension reloads is not closed automatically (press Esc).
+* **Remove** keeps the extension's data; `flux remove <id> --purge` also deletes its storage, preferences, data folder and its secrets in the
+  keyring (password preferences and `storage.secure`, every item tagged `application=flux extension=<id>`). If the keyring is locked or missing
+  the extension is still removed and the command prints how to delete them later (`secret-tool clear application flux extension <id>`).
+  `dist/uninstall.sh --purge` clears every Flux secret (`secret-tool clear application flux`).
+* Screens of an extension that reloads, is disabled or crashes are closed, with a message saying why; other extensions keep theirs.

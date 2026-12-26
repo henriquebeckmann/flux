@@ -52,6 +52,25 @@ shaping). `scripts/visual/run.sh` checks them on a real Hyprland session.
 The daemon socket serves one client at a time: a client that connects and stays silent delays the next one until its
 2 s read timeout (tested). That is accepted because only the user can open the socket (mode `0600`).
 
+## Follow-up: threads and stale views (#1, #3)
+
+**#1 Threads are not a security boundary.** Extensions run in `flux host` processes:
+
+| Check | Where |
+|-------|-------|
+| Process isolation is the default; threads only with `[host] isolation = "thread"` in config.toml (development) | `crates/flux-core/src/config.rs` |
+| A host that cannot start leaves the extension *Failed*; it never falls back to a thread | `supervisor.rs` start_record |
+| Declarations (`manifest.lua`, `preferences.lua`) are evaluated in a confined `flux host --eval` | `eval.rs`, `crates/flux-runtime/tests/eval_isolated.rs` |
+| The launcher's broker Lua state only calls Flux's own functions with JSON arguments, never extension code | `broker.rs` |
+| A host stuck in C code is killed, during a command and while unloading | `tests/host.rs`: `a_hung_host_is_killed_for_real`, `a_host_stuck_in_on_unload_is_killed_when_the_extension_reloads` |
+
+Thread mode keeps the old limits (a stuck thread is abandoned, nothing is confined) and says so: its isolation shows as
+"thread, not isolated".
+
+**#3 Views of a reloaded/disabled/crashed extension.** Resolved: the runtime reports the extension's open views in
+`ExtensionReloaded`, `ExtensionUnloaded` and `ExtensionCrashed`, and the launcher closes them with a message
+(`crates/flux-core/src/tests/lifecycle.rs`, `crates/flux-runtime/tests/lifecycle.rs`).
+
 ## Host capabilities (this machine)
 
 - Landlock ABI **10** (`landlock_create_ruleset(VERSION)`), LSM list includes `landlock`.

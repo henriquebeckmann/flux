@@ -7,7 +7,7 @@ flux validate [path] [--json]      manifest, structure, permissions, Lua syntax 
 flux package [path] [-o out]       <name>-<version>.fluxext (reproducible zip)
 flux install <folder|.fluxext> [--force]   validate, then install atomically (newer versions replace, equal/older need --force)
 flux list [--json]                 installed + development extensions with status
-flux remove <id> [--purge]         delete an installed extension (--purge also removes its data and preferences)
+flux remove <id> [--purge]         delete an installed extension (--purge also removes its data, preferences and keyring secrets)
 flux enable|disable <id>           persisted; applies immediately if the launcher runs
 flux logs <id> [-n 50] [-f]        the extension's log file
 flux reload [id]                   ask the running launcher to reload
