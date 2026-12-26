@@ -34,6 +34,24 @@ serialized. The daemon socket is a one-shot line protocol without versioning.
 | 9 | Distribution: no release profile, packaging, static .desktop/icon/unit; `app_id` mismatch; extensions only from cwd | root |
 | 10 | Test gaps: reload/crash with views on the stack, malformed IPC, serde round-trip of requests/events, UI | tests |
 
+## Follow-up: test gaps (#10)
+
+Where each gap from risk #10 is covered now:
+
+| Gap | Covered by |
+|-----|------------|
+| Reload/crash with views on the stack | `crates/flux-core/src/tests/lifecycle.rs` (screens and loading placeholders of the extension close, other extensions keep theirs) |
+| Malformed IPC | wire frames: `crates/flux-api/src/wire.rs` (oversized, truncated, malformed, unknown kinds); daemon socket: `crates/flux-platform/src/ipc.rs` (framing-breaking arguments, oversized line, invalid UTF-8, clients that hang up, `status` without a handler) |
+| Serde round-trip of requests/events | `crates/flux-api/src/wire.rs` (`frames_round_trip_with_header_fields`, `events_survive_the_wire`) |
+| UI | the editing model `src/ui/text_buffer.rs`, and the form widgets' key handling (dropdown, tags, calendar, file chips, typed paths), moved out of GPUI into `src/ui/form_keys.rs` |
+
+Still not covered by automated tests: painting and layout of the GPUI widgets (`launcher/`, `form_ui.rs`,
+`text_input.rs`, `text_area.rs`, including the caret and the vertical movement of `TextArea`, which depend on text
+shaping). `scripts/visual/run.sh` checks them on a real Hyprland session.
+
+The daemon socket serves one client at a time: a client that connects and stays silent delays the next one until its
+2 s read timeout (tested). That is accepted because only the user can open the socket (mode `0600`).
+
 ## Host capabilities (this machine)
 
 - Landlock ABI **10** (`landlock_create_ruleset(VERSION)`), LSM list includes `landlock`.
