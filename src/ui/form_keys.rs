@@ -307,3 +307,213 @@ pub fn typed_path(typed: &str, home: Option<&Path>, multiple: bool, directories:
     }
     Ok(list)
 }
+
+#[cfg(test)]
+mod tests {
+    use flux_api::FormView;
+
+    use super::*;
+
+    const TODAY: Date = Date { year: 2026, month: 12, day: 26 };
+
+    fn opt(value: &str, title: &str) -> FieldOption {
+        FieldOption { value: value.into(), title: title.into(), icon: None, section: None }
+    }
+
+    fn field(kind: FieldKind, value: Option<FieldValue>) -> Field {
+        Field { default: value, ..Field::new("f", kind) }
+    }
+
+    fn state(f: &Field) -> FormState {
+        FormState::new(&FormView { fields: vec![f.clone()], ..Default::default() })
+    }
+
+    fn fruits() -> Field {
+        field(FieldKind::Dropdown { options: vec![opt("a", "Apple"), opt("b", "Banana"), opt("c", "cherry")] }, Some(FieldValue::Text("b".into())))
+    }
+
+    fn text(s: &str) -> FieldValue {
+        FieldValue::Text(s.into())
+    }
+
+    fn list(items: &[&str]) -> FieldValue {
+        FieldValue::List(items.iter().map(|s| s.to_string()).collect())
+    }
+
+    #[test]
+    fn a_dropdown_opens_on_its_value_wraps_around_and_enter_picks_and_closes() {
+        let (f, mut p) = (fruits(), Pickers::default());
+        let st = state(&f);
+        assert_eq!(p.key(&f, &st, FormKey::Up, TODAY), Outcome::Ignored, "Up on a closed dropdown leaves the key to the form");
+        assert_eq!(p.key(&f, &st, FormKey::Down, TODAY), Outcome::Used);
+        assert!(p.is_open("f"));
+        assert_eq!(p.cursor["f"], 1, "opens on the current value");
+        p.key(&f, &st, FormKey::Down, TODAY);
+        p.key(&f, &st, FormKey::Down, TODAY);
+        assert_eq!(p.cursor["f"], 0, "Down past the last option wraps to the first");
+        p.key(&f, &st, FormKey::Up, TODAY);
+        assert_eq!(p.cursor["f"], 2, "Up past the first wraps to the last");
+        assert_eq!(p.key(&f, &st, FormKey::Enter, TODAY), Outcome::Set(text("c")));
+        assert!(!p.is_open("f"));
+    }
+
+    #[test]
+    fn space_opens_a_dropdown_and_typing_a_letter_jumps_to_the_first_option_with_it() {
+        let (f, mut p) = (fruits(), Pickers::default());
+        let st = state(&f);
+        assert_eq!(p.field_key(&f, &st, "c", Some("c"), TODAY), None);
+        assert!(p.cursor.is_empty(), "typing does nothing while the list is closed");
+        p.field_key(&f, &st, "space", Some(" "), TODAY);
+        assert!(p.is_open("f"));
+        p.field_key(&f, &st, "c", Some("C"), TODAY);
+        assert_eq!(p.cursor["f"], 2, "type-ahead ignores case");
+        p.field_key(&f, &st, "z", Some("z"), TODAY);
+        assert_eq!(p.cursor["f"], 2, "a letter no option starts with keeps the cursor");
+    }
+
+    #[test]
+    fn a_tag_picker_toggles_the_tag_under_the_cursor_and_the_cursor_stops_at_the_ends() {
+        let f = field(FieldKind::TagPicker { options: vec![opt("x", "X"), opt("y", "Y")] }, Some(list(&["y"])));
+        let (st, mut p) = (state(&f), Pickers::default());
+        assert_eq!(p.key(&f, &st, FormKey::Enter, TODAY), Outcome::Set(list(&["y", "x"])), "Enter adds the tag under the cursor");
+        assert_eq!(p.key(&f, &st, FormKey::Left, TODAY), Outcome::Used);
+        assert_eq!(p.cursor["f"], 0);
+        p.key(&f, &st, FormKey::Right, TODAY);
+        p.key(&f, &st, FormKey::Right, TODAY);
+        assert_eq!(p.cursor["f"], 1, "Right stops at the last tag");
+        assert_eq!(p.field_key(&f, &st, "space", None, TODAY), Some(list(&[])), "space removes a tag that is on");
+        let empty = field(FieldKind::TagPicker { options: vec![] }, None);
+        assert_eq!(p.key(&empty, &state(&empty), FormKey::Enter, TODAY), Outcome::Ignored);
+    }
+
+    fn date(value: &str, min: Option<&str>, max: Option<&str>, include_time: bool) -> Field {
+        let v = (!value.is_empty()).then(|| text(value));
+        field(FieldKind::DatePicker { include_time, min: min.map(String::from), max: max.map(String::from) }, v)
+    }
+
+    #[test]
+    fn a_calendar_opens_on_the_value_or_today_and_moves_by_day_week_and_month() {
+        let mut p = Pickers::default();
+        let empty = date("", None, None, false);
+        p.key(&empty, &state(&empty), FormKey::Enter, TODAY);
+        assert_eq!(p.calendars["f"].cursor, TODAY, "an empty field opens on today");
+
+        let f = date("2026-01-31", None, None, false);
+        let st = state(&f);
+        let mut p = Pickers::default();
+        assert_eq!(p.key(&f, &st, FormKey::Up, TODAY), Outcome::Ignored);
+        assert_eq!(p.key(&f, &st, FormKey::Left, TODAY), Outcome::Ignored, "arrows sideways only move a calendar that is open");
+        p.key(&f, &st, FormKey::Down, TODAY);
+        let at = |p: &Pickers| p.calendars["f"].cursor.iso();
+        assert_eq!(at(&p), "2026-01-31");
+        p.key(&f, &st, FormKey::Down, TODAY);
+        assert_eq!(at(&p), "2026-02-07", "Down is a week later");
+        p.key(&f, &st, FormKey::Left, TODAY);
+        assert_eq!(at(&p), "2026-02-06");
+        p.field_key(&f, &st, "pageup", None, TODAY);
+        assert_eq!(at(&p), "2026-01-06");
+        p.field_key(&f, &st, "pagedown", None, TODAY);
+        p.field_key(&f, &st, "right", None, TODAY);
+        assert_eq!(at(&p), "2026-02-07");
+        p.field_key(&f, &st, "home", None, TODAY);
+        assert_eq!(p.calendars["f"].cursor, TODAY);
+        assert_eq!(p.key(&f, &st, FormKey::Enter, TODAY), Outcome::Set(text("2026-12-26")));
+        assert!(!p.is_open("f"), "picking a day closes a date-only calendar");
+    }
+
+    #[test]
+    fn days_outside_min_and_max_cannot_be_picked() {
+        let f = date("2026-03-10", Some("2026-03-05"), Some("2026-03-12T18:00"), false);
+        let (st, mut p) = (state(&f), Pickers::default());
+        p.key(&f, &st, FormKey::Enter, TODAY);
+        p.key(&f, &st, FormKey::Down, TODAY); // 03-17, after max
+        assert_eq!(p.key(&f, &st, FormKey::Enter, TODAY), Outcome::Used);
+        assert!(p.is_open("f"), "the calendar stays open");
+        p.key(&f, &st, FormKey::Up, TODAY);
+        p.key(&f, &st, FormKey::Up, TODAY); // 03-03, before min
+        assert_eq!(p.key(&f, &st, FormKey::Enter, TODAY), Outcome::Used);
+        p.key(&f, &st, FormKey::Right, TODAY);
+        p.key(&f, &st, FormKey::Right, TODAY); // 03-05, the min itself
+        assert_eq!(p.key(&f, &st, FormKey::Enter, TODAY), Outcome::Set(text("2026-03-05")));
+    }
+
+    #[test]
+    fn a_date_and_time_goes_through_the_hour_and_the_minute_before_it_is_set() {
+        let empty = date("", None, None, true);
+        let mut p = Pickers::default();
+        p.key(&empty, &state(&empty), FormKey::Enter, TODAY);
+        assert_eq!((p.calendars["f"].hour, p.calendars["f"].minute), (9, 0), "a new date and time starts at 09:00");
+
+        let f = date("2026-05-01T23:55", None, None, true);
+        let (st, mut p) = (state(&f), Pickers::default());
+        p.key(&f, &st, FormKey::Enter, TODAY);
+        assert_eq!(p.key(&f, &st, FormKey::Enter, TODAY), Outcome::Used, "picking the day moves on to the hour");
+        assert_eq!(p.calendars["f"].time_stage, Some(0));
+        p.key(&f, &st, FormKey::Up, TODAY);
+        assert_eq!(p.calendars["f"].hour, 0, "the hour wraps around 24");
+        p.key(&f, &st, FormKey::Right, TODAY);
+        assert_eq!(p.calendars["f"].time_stage, Some(1), "Right goes to the minute");
+        p.key(&f, &st, FormKey::Up, TODAY);
+        assert_eq!(p.calendars["f"].minute, 0, "the minute moves by 5 and wraps around 60");
+        p.key(&f, &st, FormKey::Down, TODAY);
+        assert_eq!(p.calendars["f"].minute, 55);
+        assert_eq!(p.key(&f, &st, FormKey::Enter, TODAY), Outcome::Set(text("2026-05-01T00:55")));
+        assert!(!p.is_open("f"));
+    }
+
+    #[test]
+    fn space_opens_a_closed_calendar_and_backspace_clears_the_date() {
+        let f = date("2026-02-02", None, None, false);
+        let (st, mut p) = (state(&f), Pickers::default());
+        assert_eq!(p.field_key(&f, &st, "backspace", None, TODAY), Some(text("")));
+        assert_eq!(p.field_key(&f, &st, "space", None, TODAY), None);
+        assert_eq!(p.calendars["f"].cursor.iso(), "2026-02-02");
+        assert_eq!(p.field_key(&f, &st, "backspace", None, TODAY), None, "keys go to the open calendar");
+    }
+
+    #[test]
+    fn enter_and_space_toggle_a_checkbox_and_enter_in_a_text_field_moves_on() {
+        let f = field(FieldKind::Checkbox { label: "On".into() }, Some(FieldValue::Bool(true)));
+        let (st, mut p) = (state(&f), Pickers::default());
+        assert_eq!(p.key(&f, &st, FormKey::Enter, TODAY), Outcome::Set(FieldValue::Bool(false)));
+        assert_eq!(p.field_key(&f, &st, "space", None, TODAY), Some(FieldValue::Bool(false)));
+        let t = field(FieldKind::Text, None);
+        assert_eq!(p.key(&t, &state(&t), FormKey::Enter, TODAY), Outcome::AdvanceOrSubmit);
+        assert_eq!(p.key(&t, &state(&t), FormKey::Down, TODAY), Outcome::Ignored);
+    }
+
+    #[test]
+    fn file_chips_move_between_the_ends_and_delete_removes_the_one_under_the_cursor() {
+        let f = field(FieldKind::FilePicker { multiple: true, directories: false, files: true }, Some(list(&["/a", "/b", "/c"])));
+        let (st, mut p) = (state(&f), Pickers::default());
+        assert_eq!(p.key(&f, &st, FormKey::Enter, TODAY), Outcome::FileEnter);
+        for _ in 0..5 {
+            p.key(&f, &st, FormKey::Right, TODAY);
+        }
+        assert_eq!(p.cursor["f"], 2, "Right stops at the last chip");
+        p.key(&f, &st, FormKey::Left, TODAY);
+        assert_eq!(p.field_key(&f, &st, "delete", None, TODAY), Some(list(&["/a", "/c"])));
+        let none = field(FieldKind::FilePicker { multiple: true, directories: false, files: true }, None);
+        assert_eq!(p.field_key(&none, &state(&none), "delete", None, TODAY), None);
+    }
+
+    #[test]
+    fn a_typed_path_must_exist_be_absolute_and_match_what_the_field_takes() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("notes.txt");
+        std::fs::write(&file, "x").unwrap();
+        let (d, f) = (dir.path().to_string_lossy().into_owned(), file.to_string_lossy().into_owned());
+
+        assert_eq!(typed_path("notes.txt", None, true, true, true, &[]), Err("Use an absolute path".into()));
+        assert_eq!(typed_path(&d, None, false, false, true, &[]), Err("That is a folder; this field takes files".into()));
+        assert_eq!(typed_path(&f, None, false, true, false, &[]), Err("That is a file; this field takes folders".into()));
+        assert_eq!(typed_path(&format!("{d}/missing"), None, false, true, true, &[]), Err("No such file or folder".into()));
+        assert_eq!(typed_path("~/notes.txt", Some(dir.path()), false, false, true, &[]), Ok(vec![f.clone()]), "~/ expands to the home folder");
+        assert_eq!(typed_path("~/notes.txt", None, false, false, true, &[]), Err("Use an absolute path".into()), "without a home ~/ stays relative");
+
+        let before = vec!["/other".to_string()];
+        assert_eq!(typed_path(&f, None, true, false, true, &before), Ok(vec!["/other".into(), f.clone()]), "a multiple field adds the path");
+        assert_eq!(typed_path(&f, None, true, false, true, std::slice::from_ref(&f)), Ok(vec![f.clone()]), "without duplicates");
+        assert_eq!(typed_path(&f, None, false, false, true, &before), Ok(vec![f.clone()]), "a single field replaces its path");
+    }
+}
