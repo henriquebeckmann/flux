@@ -1,5 +1,7 @@
 # Flux
 
+[![CI](https://github.com/henriquebeckmann/flux/actions/workflows/ci.yml/badge.svg)](https://github.com/henriquebeckmann/flux/actions/workflows/ci.yml)
+
 Raycast/rofi-style launcher in Rust + GPUI (Zed, via git) with Lua extensions (mlua), SQLite and the system keyring.
 
 ```
@@ -9,6 +11,8 @@ cargo test --workspace
 ```
 Keys: type to search · ↑/↓ or Ctrl+P/N navigate · Enter run · **Ctrl+K Action Panel** · Ctrl+Enter secondary action ·
 Ctrl+↑/↓ search history · Esc back / clear / hide · full text editing (Ctrl+A/C/X/V, Home/End, Ctrl+←/→, Ctrl+Backspace, IME).
+
+CI (GitHub Actions) runs the same checks you can run locally: `cargo fmt --all --check` · `cargo clippy --workspace --all-targets --locked -- -D warnings` · `cargo test --workspace --locked` · `cargo deny check` ([cargo-deny](https://github.com/EmbarkStudios/cargo-deny), config in `deny.toml`). The code was reformatted once with rustfmt; `git config blame.ignoreRevsFile .git-blame-ignore-revs` makes `git blame` skip that commit.
 
 On Wayland it uses layer-shell (centered overlay); elsewhere it falls back to a pop-up window.
 Authoring: `flux create my-ext && cd my-ext && flux dev` · `flux validate|package|install|list|remove` ([CLI](docs/cli.md)).
