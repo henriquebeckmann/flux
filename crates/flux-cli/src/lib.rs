@@ -191,6 +191,8 @@ pub struct Env {
     /// Directories that hold development extensions (for `flux list`).
     pub extension_dirs: Vec<PathBuf>,
     pub daemon: Box<dyn Daemon>,
+    /// Opens the secret store (the keyring) only for the commands that need it (`remove --purge`).
+    pub secrets: Box<dyn Fn() -> Arc<dyn flux_api::SecretStore>>,
     pub out: Box<dyn Write>,
     pub err: Box<dyn Write>,
 }
@@ -208,6 +210,10 @@ impl Env {
             config_dir: Config::config_dir(),
             extension_dirs: config.extension_dirs.iter().filter(|d| **d != config.installed_dir).cloned().collect(),
             daemon: Box::new(SocketDaemon(flux_platform::ipc::socket_path())),
+            secrets: Box::new(|| match flux_platform::KeyringStore::new() {
+                Ok(k) => Arc::new(k),
+                Err(e) => Arc::new(flux_api::UnavailableSecretStore(format!("could not start the keyring client: {e}"))),
+            }),
             out: Box::new(std::io::stdout()),
             err: Box::new(std::io::stderr()),
         }

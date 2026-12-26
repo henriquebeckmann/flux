@@ -158,8 +158,8 @@ impl Manager {
         Ok(InstallOutcome { name, version, replaced, warnings: report.warnings.iter().map(|w| w.to_string()).collect() })
     }
 
-    /// Removes an installed extension. `purge` also forgets its storage and preferences
-    /// (secrets in the keyring are not enumerable and stay; see docs/management.md).
+    /// Removes an installed extension. `purge` also forgets its storage, preferences and data folder
+    /// (`flux remove --purge` then deletes its keyring secrets; see docs/management.md).
     pub fn remove(&self, name: &str, purge: bool, data_root: Option<&Path>) -> Result<(), ExtError> {
         if !valid_name(name) {
             return Err(ExtError::NotInstalled(name.into()));

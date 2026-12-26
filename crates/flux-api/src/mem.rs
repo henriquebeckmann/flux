@@ -24,6 +24,12 @@ impl SecretStore for MemSecretStore {
             Ok(())
         })
     }
+    fn remove_all<'a>(&'a self, ext: &'a str) -> BoxFuture<'a, Result<(), SecretError>> {
+        Box::pin(async move {
+            self.0.lock().unwrap().retain(|(e, _), _| e != ext);
+            Ok(())
+        })
+    }
 }
 
 /// A `SecretStore` that always fails, mimicking a machine without Secret Service.
@@ -37,6 +43,9 @@ impl SecretStore for UnavailableSecretStore {
         Box::pin(async move { Err(SecretError(self.0.clone())) })
     }
     fn remove<'a>(&'a self, _: &'a str, _: &'a str) -> BoxFuture<'a, Result<(), SecretError>> {
+        Box::pin(async move { Err(SecretError(self.0.clone())) })
+    }
+    fn remove_all<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<(), SecretError>> {
         Box::pin(async move { Err(SecretError(self.0.clone())) })
     }
 }

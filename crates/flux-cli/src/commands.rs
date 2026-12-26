@@ -144,10 +144,28 @@ pub fn install(env: &mut Env, source: &Path, force: bool) -> R {
     }
 }
 
+fn remove_secrets(env: &Env, name: &str) -> Result<(), String> {
+    let store = (env.secrets)();
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string())?;
+    rt.block_on(store.remove_all(name)).map_err(|e| e.0)
+}
+
 pub fn remove(env: &mut Env, name: &str, purge: bool) -> R {
     let manager = env.manager()?;
     manager.remove(name, purge, Some(&env.data_dir.join("extensions"))).map_err(|e| CliError::Failed(e.to_string()))?;
-    writeln!(env.out, "Removed {name}{}", if purge { " and its data" } else { "" })?;
+    if !purge {
+        writeln!(env.out, "Removed {name}")?;
+    } else {
+        // The extension is already gone: a locked or missing keyring only leaves its secrets behind, with a way to delete them.
+        match remove_secrets(env, name) {
+            Ok(()) => writeln!(env.out, "Removed {name} and its data and secrets")?,
+            Err(e) => {
+                writeln!(env.out, "Removed {name} and its data")?;
+                writeln!(env.err, "warning: could not delete its secrets from the keyring: {e}")?;
+                writeln!(env.err, "         delete them later with: secret-tool clear application flux extension {name}")?;
+            }
+        }
+    }
     notify(env, DaemonCommand::Reload);
     Ok(())
 }

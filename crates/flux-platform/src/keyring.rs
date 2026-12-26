@@ -103,6 +103,17 @@ impl SecretStore for KeyringStore {
             Ok(())
         })
     }
+
+    fn remove_all<'a>(&'a self, ext: &'a str) -> BoxFuture<'a, Result<(), SecretError>> {
+        let ext = ext.to_string();
+        self.run(move |cell| async move {
+            let k = open(&cell).await?;
+            // The Secret Service matches on a subset of attributes: every key of this extension.
+            let all: Vec<(String, String)> = vec![("application".into(), "flux".into()), ("extension".into(), ext)];
+            k.delete(&all).await.map_err(unavailable)?;
+            Ok(())
+        })
+    }
 }
 
 #[cfg(test)]
@@ -121,6 +132,26 @@ mod tests {
             assert_eq!(store.get("flux-test-b", "k").await.unwrap(), None);
             store.remove("flux-test-a", "k").await.unwrap();
             assert_eq!(store.get("flux-test-a", "k").await.unwrap(), None);
+        });
+    }
+
+    /// Needs a running, unlocked Secret Service: `cargo test -p flux-platform -- --ignored`.
+    #[test]
+    #[ignore = "requires a live Secret Service"]
+    fn real_keyring_remove_all_deletes_one_extension_only() {
+        let store = KeyringStore::new().unwrap();
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(async {
+            for key in ["k1", "pref:password"] {
+                store.set("flux-test-purge", key, "gone").await.unwrap();
+                store.set("flux-test-keep", key, "kept").await.unwrap();
+            }
+            store.remove_all("flux-test-purge").await.unwrap();
+            assert_eq!(store.get("flux-test-purge", "k1").await.unwrap(), None);
+            assert_eq!(store.get("flux-test-purge", "pref:password").await.unwrap(), None);
+            assert_eq!(store.get("flux-test-keep", "pref:password").await.unwrap().as_deref(), Some("kept"));
+            store.remove_all("flux-test-keep").await.unwrap();
+            assert_eq!(store.get("flux-test-keep", "k1").await.unwrap(), None);
         });
     }
 }

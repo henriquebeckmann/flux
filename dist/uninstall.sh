@@ -27,5 +27,11 @@ fi
 rmdir "$ext" "$prefix/share/flux" 2>/dev/null || true
 if [ "$purge" = 1 ]; then
   rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/flux" "${XDG_CONFIG_HOME:-$HOME/.config}/flux" "${XDG_STATE_HOME:-$HOME/.local/state}/flux"
+  # The extensions' secrets (password preferences, storage.secure) are in the keyring, tagged application=flux
+  if command -v secret-tool >/dev/null 2>&1 && secret-tool clear application flux 2>/dev/null; then
+    echo "Deleted Flux's secrets from the keyring."
+  else
+    echo "Flux's secrets may still be in the keyring: delete them with 'secret-tool clear application flux' (libsecret)."
+  fi
 fi
 echo "Flux removed."

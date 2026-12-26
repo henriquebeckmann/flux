@@ -191,6 +191,10 @@ impl SecretStore for RemoteSecrets {
     fn remove<'a>(&'a self, _: &'a str, key: &'a str) -> BoxFuture<'a, Result<(), SecretError>> {
         Box::pin(async move { self.0.call(HostCall::SecretRemove { key: key.into() }).await.map(|_| ()).map_err(SecretError) })
     }
+    /// Purging is the launcher's job (`flux remove --purge`); an extension host never deletes secrets wholesale.
+    fn remove_all<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<(), SecretError>> {
+        Box::pin(async move { Err(SecretError("deleting every secret is not available inside an extension host".into())) })
+    }
 }
 
 // ---------------------------------------------------------------- privileged stubs

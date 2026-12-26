@@ -427,6 +427,8 @@ pub trait SecretStore: Send + Sync + 'static {
     fn get<'a>(&'a self, extension: &'a str, key: &'a str) -> BoxFuture<'a, Result<Option<String>, SecretError>>;
     fn set<'a>(&'a self, extension: &'a str, key: &'a str, value: &'a str) -> BoxFuture<'a, Result<(), SecretError>>;
     fn remove<'a>(&'a self, extension: &'a str, key: &'a str) -> BoxFuture<'a, Result<(), SecretError>>;
+    /// Deletes every secret of `extension` (its password preferences and `storage.secure`): `flux remove --purge`.
+    fn remove_all<'a>(&'a self, extension: &'a str) -> BoxFuture<'a, Result<(), SecretError>>;
 }
 
 // ---------------------------------------------------------------------------

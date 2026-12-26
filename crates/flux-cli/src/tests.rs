@@ -54,11 +54,18 @@ struct T {
     out: Capture,
     err: Capture,
     daemon: Recorder,
+    secrets: Arc<dyn flux_api::SecretStore>,
 }
 
 impl T {
     fn new(daemon_running: bool) -> T {
-        T { root: tempfile::tempdir().unwrap(), out: Capture::default(), err: Capture::default(), daemon: Recorder { running: daemon_running, ..Default::default() } }
+        T {
+            root: tempfile::tempdir().unwrap(),
+            out: Capture::default(),
+            err: Capture::default(),
+            daemon: Recorder { running: daemon_running, ..Default::default() },
+            secrets: Arc::new(flux_api::MemSecretStore::default()),
+        }
     }
 
     fn env(&self) -> Env {
@@ -72,6 +79,10 @@ impl T {
             config_dir: self.root.path().join("config"),
             extension_dirs: vec![self.root.path().join("work")],
             daemon: Box::new(self.daemon.clone()),
+            secrets: {
+                let s = self.secrets.clone();
+                Box::new(move || s.clone())
+            },
             out: Box::new(self.out.clone()),
             err: Box::new(self.err.clone()),
         }
@@ -207,6 +218,52 @@ fn package_install_list_disable_enable_remove_round_trip() {
     assert!(t.sent().contains(&DaemonCommand::Reload));
     assert_eq!(t.code(&["remove", "roundtrip"]), FAILED);
     assert!(t.err.text().contains("not installed"));
+}
+
+fn installed(t: &T, name: &str) {
+    assert_eq!(t.code(&["create", name]), OK);
+    let src = t.work().join(name);
+    assert_eq!(t.code(&["install", src.to_str().unwrap()]), OK, "{}", t.err.text());
+}
+
+fn secret(t: &T, ext: &str, key: &str) -> Option<String> {
+    tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(t.secrets.get(ext, key)).unwrap()
+}
+
+fn set_secret(t: &T, ext: &str, key: &str) {
+    tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(t.secrets.set(ext, key, "s3cret")).unwrap();
+}
+
+#[test]
+fn remove_purge_deletes_the_extensions_secrets_and_only_its_own() {
+    let t = T::new(false);
+    installed(&t, "kept");
+    installed(&t, "purged");
+    installed(&t, "plain");
+    for ext in ["kept", "purged", "plain"] {
+        set_secret(&t, ext, "token");
+        set_secret(&t, ext, "pref:password");
+    }
+    assert_eq!(t.code(&["remove", "plain"]), OK, "{}", t.err.text());
+    assert!(secret(&t, "plain", "token").is_some(), "without --purge the secrets stay");
+
+    assert_eq!(t.code(&["remove", "purged", "--purge"]), OK, "{}", t.err.text());
+    assert!(t.out.text().contains("Removed purged and its data and secrets"), "{}", t.out.text());
+    assert_eq!((secret(&t, "purged", "token"), secret(&t, "purged", "pref:password")), (None, None));
+    assert!(secret(&t, "kept", "token").is_some() && secret(&t, "kept", "pref:password").is_some(), "other extensions keep theirs");
+}
+
+#[test]
+fn remove_purge_without_a_keyring_still_removes_and_says_how_to_clean_up() {
+    let mut t = T::new(false);
+    t.secrets = Arc::new(flux_api::UnavailableSecretStore("no Secret Service available".into()));
+    installed(&t, "locked");
+    assert_eq!(t.code(&["remove", "locked", "--purge"]), OK, "{}", t.err.text());
+    assert!(!t.root.path().join("data/installed/locked").exists());
+    assert!(t.out.text().contains("Removed locked and its data"));
+    let err = t.err.text();
+    assert!(err.contains("could not delete its secrets") && err.contains("no Secret Service available"), "{err}");
+    assert!(err.contains("secret-tool clear application flux extension locked"), "{err}");
 }
 
 #[test]
