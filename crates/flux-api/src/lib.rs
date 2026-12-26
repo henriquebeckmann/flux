@@ -14,8 +14,8 @@ mod view;
 pub mod wire;
 
 pub use mem::{MemSecretStore, UnavailableSecretStore};
-pub use permissions::{Capability, Grants, LEGACY, PermissionSet, RESERVED, UserOverride, UserPermissions};
 pub use patch::{ItemOp, PatchError, SectionOp, ViewPatch, apply as apply_patch, diff as diff_views};
+pub use permissions::{Capability, Grants, LEGACY, PermissionSet, RESERVED, UserOverride, UserPermissions};
 pub use shortcut::{KeyInput, Shortcut};
 pub use view::*;
 
@@ -212,35 +212,74 @@ pub struct PreferenceSpec {
 /// UI → runtime.
 #[derive(Debug, Clone)]
 pub enum RuntimeRequest {
-    RunCommand { command_id: String },
-    InvokeAction { view_id: u64, action_id: u64 },
+    RunCommand {
+        command_id: String,
+    },
+    InvokeAction {
+        view_id: u64,
+        action_id: u64,
+    },
     /// Text submitted from a [`ViewNode::Input`] screen.
-    SubmitInput { view_id: u64, text: String },
+    SubmitInput {
+        view_id: u64,
+        text: String,
+    },
     /// The screen no longer exists (popped, reset): drop its callbacks and cancel its tasks.
-    ViewClosed { view_id: u64 },
+    ViewClosed {
+        view_id: u64,
+    },
     /// The search field of a list/grid changed (only sent if the view declared `on_search_change`).
-    SearchChanged { view_id: u64, text: String },
+    SearchChanged {
+        view_id: u64,
+        text: String,
+    },
     /// The selected item changed (only sent if the view declared `on_selection_change`).
-    SelectionChanged { view_id: u64, key: Option<String> },
+    SelectionChanged {
+        view_id: u64,
+        key: Option<String>,
+    },
     /// The header filter changed (only sent if the view declared `on_filter_change`); `None` = all.
-    FilterChanged { view_id: u64, value: Option<String> },
+    FilterChanged {
+        view_id: u64,
+        value: Option<String>,
+    },
     /// A form field changed (only sent if the field declared `on_change`).
-    FormChanged { view_id: u64, field: String, value: FieldValue },
+    FormChanged {
+        view_id: u64,
+        field: String,
+        value: FieldValue,
+    },
     /// The user submitted a form whose declarative rules passed.
-    FormSubmit { view_id: u64, values: Vec<(String, FieldValue)> },
+    FormSubmit {
+        view_id: u64,
+        values: Vec<(String, FieldValue)>,
+    },
     /// Cancel a command that is still running (e.g. user left the loading screen).
-    CancelCommand { command_id: String },
+    CancelCommand {
+        command_id: String,
+    },
     /// Reloads all extensions (hot reload).
     Reload,
     /// Reloads one extension, identified by its name or by its folder name.
-    ReloadExtension { name: String },
+    ReloadExtension {
+        name: String,
+    },
     /// Also load the extension in this folder (`flux dev`); the folder itself has a `manifest.lua`.
-    AddExtensionDir { path: std::path::PathBuf },
-    RemoveExtensionDir { path: std::path::PathBuf },
+    AddExtensionDir {
+        path: std::path::PathBuf,
+    },
+    RemoveExtensionDir {
+        path: std::path::PathBuf,
+    },
     /// Enables or disables an extension without touching its files.
-    SetEnabled { name: String, enabled: bool },
+    SetEnabled {
+        name: String,
+        enabled: bool,
+    },
     /// Asks for a snapshot of every extension's resource use (`flux status`).
-    Stats { reply: async_channel::Sender<Vec<ExtensionStats>> },
+    Stats {
+        reply: async_channel::Sender<Vec<ExtensionStats>>,
+    },
     Shutdown,
 }
 
@@ -267,16 +306,34 @@ pub struct ExtensionStats {
 /// Navigation changes decided by the runtime. The core's `Navigator` applies them.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum NavEvent {
-    Push { view_id: u64, view: ViewNode },
+    Push {
+        view_id: u64,
+        view: ViewNode,
+    },
     /// Replaces the top screen (`old_view_id`) with a new one.
-    Replace { old_view_id: u64, view_id: u64, view: ViewNode },
-    Pop { view_id: u64 },
+    Replace {
+        old_view_id: u64,
+        view_id: u64,
+        view: ViewNode,
+    },
+    Pop {
+        view_id: u64,
+    },
     /// The extension replaced the text of the screen's search field (`self:set_search`).
-    SetSearch { view_id: u64, text: String },
+    SetSearch {
+        view_id: u64,
+        text: String,
+    },
     /// The extension re-rendered the screen: apply the keyed patch in place.
-    Update { view_id: u64, patch: ViewPatch },
+    Update {
+        view_id: u64,
+        patch: ViewPatch,
+    },
     /// The extension rejected a form submission: (field id, message) pairs.
-    FormErrors { view_id: u64, errors: Vec<(String, String)> },
+    FormErrors {
+        view_id: u64,
+        errors: Vec<(String, String)>,
+    },
 }
 
 /// Runtime → UI.
@@ -287,24 +344,53 @@ pub enum RuntimeEvent {
     Nav(NavEvent),
     CloseLauncher,
     /// A command finished running (with or without error).
-    CommandFinished { command_id: String },
-    ExtensionError { extension: String, message: String },
+    CommandFinished {
+        command_id: String,
+    },
+    ExtensionError {
+        extension: String,
+        message: String,
+    },
     /// A line from `flux.logger` (rate-limited by the runtime).
-    Log { extension: String, level: LogLevel, message: String },
+    Log {
+        extension: String,
+        level: LogLevel,
+        message: String,
+    },
     /// Every discovered extension with its status; sent after each (re)load.
     ExtensionsChanged(Vec<ExtensionInfo>),
     /// A worker for `extension` started (`generation` grows with every start).
-    ExtensionLoaded { extension: String, generation: u64 },
+    ExtensionLoaded {
+        extension: String,
+        generation: u64,
+    },
     /// The extension was disabled or removed. `views` are the screens it owned: they no longer exist.
-    ExtensionUnloaded { extension: String, generation: u64, views: Vec<u64> },
+    ExtensionUnloaded {
+        extension: String,
+        generation: u64,
+        views: Vec<u64>,
+    },
     /// The extension was reloaded. `views` belong to the previous generation and are gone.
-    ExtensionReloaded { extension: String, generation: u64, views: Vec<u64> },
+    ExtensionReloaded {
+        extension: String,
+        generation: u64,
+        views: Vec<u64>,
+    },
     /// The worker died or hung. `views` are gone; a restart may follow (see [`RestartPolicy`]).
-    ExtensionCrashed { extension: String, generation: u64, reason: String, views: Vec<u64> },
+    ExtensionCrashed {
+        extension: String,
+        generation: u64,
+        reason: String,
+        views: Vec<u64>,
+    },
     /// A command began running.
-    CommandStarted { command_id: String },
+    CommandStarted {
+        command_id: String,
+    },
     /// A command was aborted before it finished (the user left, or the extension went away).
-    CommandCancelled { command_id: String },
+    CommandCancelled {
+        command_id: String,
+    },
 }
 
 /// Persistence exposed to the runtime. Implemented by the core (SQLite); the
@@ -362,11 +448,17 @@ pub enum ExtensionStatus {
     Loaded,
     Disabled,
     /// The manifest (or a file it needs) is invalid; the extension is not running.
-    Invalid { errors: Vec<String> },
+    Invalid {
+        errors: Vec<String>,
+    },
     /// The worker crashed or was restarted after hanging.
-    Crashed { message: String },
+    Crashed {
+        message: String,
+    },
     /// The worker kept crashing and will not be restarted until it is reloaded by hand.
-    Failed { message: String },
+    Failed {
+        message: String,
+    },
 }
 
 /// Everything the launcher shows about an extension (Manage Extensions, `flux list`).
@@ -505,7 +597,11 @@ mod tests {
     #[test]
     fn global_actions_follow_item_actions() {
         let view = ListView {
-            sections: vec![Section { key: "s".into(), items: vec![ListItem { key: "x".into(), title: "x".into(), actions: vec![ActionSection { title: None, actions: vec![act(1, None)] }], ..Default::default() }], ..Default::default() }],
+            sections: vec![Section {
+                key: "s".into(),
+                items: vec![ListItem { key: "x".into(), title: "x".into(), actions: vec![ActionSection { title: None, actions: vec![act(1, None)] }], ..Default::default() }],
+                ..Default::default()
+            }],
             actions: vec![ActionSection { title: Some("Global".into()), actions: vec![act(9, None)] }],
             ..Default::default()
         };

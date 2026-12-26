@@ -5,9 +5,9 @@
 use std::ops::Range;
 
 use gpui::{
-    App, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, ElementId, ElementInputHandler, Entity, EntityInputHandler, EventEmitter,
-    FocusHandle, Focusable, GlobalElementId, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString,
-    Style, TextRun, UTF16Selection, UnderlineStyle, Window, WrappedLine, actions, div, fill, point, prelude::*, px, relative, size,
+    App, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, ElementId, ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
+    GlobalElementId, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Style, TextRun, UTF16Selection, UnderlineStyle,
+    Window, WrappedLine, actions, div, fill, point, prelude::*, px, relative, size,
 };
 
 use super::{text_buffer::TextBuffer, text_input::TextInputEvent, theme};
@@ -17,7 +17,10 @@ actions!(flux_text_area, [Newline, Up, Down, SelectUp, SelectDown, DocStart, Doc
 pub const KEY_CONTEXT: &str = "TextArea";
 
 pub fn bind_keys(cx: &mut App) {
-    use super::text_input::{Backspace, Copy, Cut, Delete, DeleteToStart, DeleteWordLeft, DeleteWordRight, End, Home, Left, Paste, Right, SelectAll, SelectEnd, SelectHome, SelectLeft, SelectRight, SelectWordLeft, SelectWordRight, WordLeft, WordRight};
+    use super::text_input::{
+        Backspace, Copy, Cut, Delete, DeleteToStart, DeleteWordLeft, DeleteWordRight, End, Home, Left, Paste, Right, SelectAll, SelectEnd, SelectHome, SelectLeft, SelectRight,
+        SelectWordLeft, SelectWordRight, WordLeft, WordRight,
+    };
     let c = Some(KEY_CONTEXT);
     cx.bind_keys([
         KeyBinding::new("enter", Newline, c),
@@ -169,7 +172,11 @@ impl TextArea {
         } else {
             self.offset_at(target)
         };
-        if extend { self.buffer.select_to(to) } else { self.buffer.move_to(to) }
+        if extend {
+            self.buffer.select_to(to)
+        } else {
+            self.buffer.move_to(to)
+        }
         window.notify_text_selection_changed(&self.focus_handle);
         cx.notify();
     }
@@ -240,7 +247,11 @@ impl TextArea {
     fn on_mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.is_selecting = true;
         let idx = self.mouse_offset(event.position);
-        if event.modifiers.shift { self.buffer.select_to(idx) } else { self.buffer.move_to(idx) }
+        if event.modifiers.shift {
+            self.buffer.select_to(idx)
+        } else {
+            self.buffer.move_to(idx)
+        }
         self.moved(window, cx);
     }
 
@@ -437,7 +448,16 @@ impl gpui::Element for AreaElement {
         Prepaint { paras, line_height, cursor, scroll_y }
     }
 
-    fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&gpui::InspectorElementId>, bounds: Bounds<Pixels>, _: &mut (), pre: &mut Prepaint, window: &mut Window, cx: &mut App) {
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        pre: &mut Prepaint,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         let focus = self.input.read(cx).focus_handle.clone();
         window.handle_input(&focus, ElementInputHandler::new(bounds, self.input.clone()), cx);
         let (lh, scroll_y) = (pre.line_height, pre.scroll_y);

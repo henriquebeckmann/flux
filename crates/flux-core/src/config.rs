@@ -93,7 +93,19 @@ impl Config {
     pub fn new(extension_dirs: Vec<PathBuf>, data_dir: PathBuf, dev: bool) -> Self {
         let installed_dir = data_dir.join("installed");
         let log_dir = data_dir.join("logs");
-        Self { extension_dirs, data_dir, installed_dir, log_dir, dev, hotkey: DEFAULT_HOTKEY.into(), reset_after_secs: 60, limits: Limits::default(), restart: RestartPolicy::default(), host: None, reduce_motion: false }
+        Self {
+            extension_dirs,
+            data_dir,
+            installed_dir,
+            log_dir,
+            dev,
+            hotkey: DEFAULT_HOTKEY.into(),
+            reset_after_secs: 60,
+            limits: Limits::default(),
+            restart: RestartPolicy::default(),
+            host: None,
+            reduce_motion: false,
+        }
     }
 
     pub fn db_path(&self) -> PathBuf {
@@ -101,25 +113,63 @@ impl Config {
     }
 
     pub fn apply(&mut self, file: FileConfig) {
-        if let Some(h) = file.hotkey { self.hotkey = h }
-        if let Some(s) = file.reset_after_secs { self.reset_after_secs = s }
-        if let Some(d) = file.extension_dirs { self.extension_dirs = d }
-        if let Some(v) = file.reduce_motion { self.reduce_motion = v }
-        if let Some(v) = file.limits.memory_mb { self.limits.memory_mb = v }
-        if let Some(v) = file.limits.slice_ms { self.limits.slice_ms = v }
-        if let Some(v) = file.limits.command_timeout_s { self.limits.command_timeout_s = v }
-        if let Some(v) = file.limits.max_http_concurrent { self.limits.max_http_concurrent = v.max(1) }
-        if let Some(v) = file.limits.max_children { self.limits.max_children = v }
-        if let Some(v) = file.limits.exec_output_kb { self.limits.exec_output_kb = v.max(1) }
-        if let Some(v) = file.limits.exec_timeout_max_s { self.limits.exec_timeout_max_s = v.max(1) }
-        if let Some(v) = file.limits.http_max_mb { self.limits.http_max_mb = v.max(1) }
-        if let Some(v) = file.limits.max_coroutines { self.limits.max_coroutines = v.max(16) }
-        if let Some(v) = file.limits.max_tasks { self.limits.max_tasks = v.max(4) }
-        if let Some(v) = file.restart.base_ms { self.restart.base_ms = v }
-        if let Some(v) = file.restart.max_ms { self.restart.max_ms = v }
-        if let Some(v) = file.restart.max_crashes { self.restart.max_crashes = v.max(1) }
-        if let Some(v) = file.restart.window_s { self.restart.window_s = v }
-        if let Some(v) = file.restart.stable_s { self.restart.stable_s = v }
+        if let Some(h) = file.hotkey {
+            self.hotkey = h
+        }
+        if let Some(s) = file.reset_after_secs {
+            self.reset_after_secs = s
+        }
+        if let Some(d) = file.extension_dirs {
+            self.extension_dirs = d
+        }
+        if let Some(v) = file.reduce_motion {
+            self.reduce_motion = v
+        }
+        if let Some(v) = file.limits.memory_mb {
+            self.limits.memory_mb = v
+        }
+        if let Some(v) = file.limits.slice_ms {
+            self.limits.slice_ms = v
+        }
+        if let Some(v) = file.limits.command_timeout_s {
+            self.limits.command_timeout_s = v
+        }
+        if let Some(v) = file.limits.max_http_concurrent {
+            self.limits.max_http_concurrent = v.max(1)
+        }
+        if let Some(v) = file.limits.max_children {
+            self.limits.max_children = v
+        }
+        if let Some(v) = file.limits.exec_output_kb {
+            self.limits.exec_output_kb = v.max(1)
+        }
+        if let Some(v) = file.limits.exec_timeout_max_s {
+            self.limits.exec_timeout_max_s = v.max(1)
+        }
+        if let Some(v) = file.limits.http_max_mb {
+            self.limits.http_max_mb = v.max(1)
+        }
+        if let Some(v) = file.limits.max_coroutines {
+            self.limits.max_coroutines = v.max(16)
+        }
+        if let Some(v) = file.limits.max_tasks {
+            self.limits.max_tasks = v.max(4)
+        }
+        if let Some(v) = file.restart.base_ms {
+            self.restart.base_ms = v
+        }
+        if let Some(v) = file.restart.max_ms {
+            self.restart.max_ms = v
+        }
+        if let Some(v) = file.restart.max_crashes {
+            self.restart.max_crashes = v.max(1)
+        }
+        if let Some(v) = file.restart.window_s {
+            self.restart.window_s = v
+        }
+        if let Some(v) = file.restart.stable_s {
+            self.restart.stable_s = v
+        }
         match file.host.isolation.as_deref() {
             None | Some("process") => {}
             Some("thread") => self.host = None,
@@ -132,12 +182,24 @@ impl Config {
                 Some("off") => h.sandbox = flux_api::wire::SandboxMode::Off,
                 Some(other) => log::warn!("config.toml: host.sandbox '{other}' is not strict, best-effort or off; using strict"),
             }
-            if let Some(v) = file.host.cgroup { h.cgroup = v }
-            if let Some(v) = file.host.memory_mb { h.memory_mb = v.max(64) }
-            if let Some(v) = file.host.cpu_percent { h.cpu_percent = v.clamp(1, 10_000) }
-            if let Some(v) = file.host.max_tasks { h.max_tasks = v.max(8) }
-            if let Some(v) = file.host.max_open_files { h.max_open_files = v.max(32) }
-            if let Some(v) = file.host.ping_timeout_ms { h.ping_timeout_ms = v.max(1000) }
+            if let Some(v) = file.host.cgroup {
+                h.cgroup = v
+            }
+            if let Some(v) = file.host.memory_mb {
+                h.memory_mb = v.max(64)
+            }
+            if let Some(v) = file.host.cpu_percent {
+                h.cpu_percent = v.clamp(1, 10_000)
+            }
+            if let Some(v) = file.host.max_tasks {
+                h.max_tasks = v.max(8)
+            }
+            if let Some(v) = file.host.max_open_files {
+                h.max_open_files = v.max(32)
+            }
+            if let Some(v) = file.host.ping_timeout_ms {
+                h.ping_timeout_ms = v.max(1000)
+            }
         }
     }
 

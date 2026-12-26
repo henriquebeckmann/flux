@@ -16,10 +16,9 @@ fn clip_icon(e: &ClipEntry) -> Icon {
         ClipKind::Color => Icon { kind: IconKind::Text(String::new()), tint: clipboard::color(&e.content) },
         ClipKind::Email => icon("at", "orange"),
         ClipKind::Files => icon("file", "gray"),
-        ClipKind::Image => Icon {
-            kind: IconKind::Image(Image { source: ImageSource::Path(e.content.clone()), mask: ImageMask::RoundedRectangle, fallback: Some("image".into()) }),
-            tint: None,
-        },
+        ClipKind::Image => {
+            Icon { kind: IconKind::Image(Image { source: ImageSource::Path(e.content.clone()), mask: ImageMask::RoundedRectangle, fallback: Some("image".into()) }), tint: None }
+        }
     }
 }
 
@@ -51,7 +50,10 @@ pub fn clipboard_screen(entries: &[ClipEntry], query: &str, now_micros: i64, utc
                 title: clipboard::title(e),
                 icon: Some(clip_icon(e)),
                 accessories: if show_detail { vec![] } else { vec![Accessory { text: Some(ago((now_micros - e.used_at) / 1_000_000)), ..Default::default() }] },
-                actions: vec![ActionSection { title: None, actions: [Some(copy), open].into_iter().flatten().collect() }, ActionSection { title: None, actions: vec![delete, clear] }],
+                actions: vec![
+                    ActionSection { title: None, actions: [Some(copy), open].into_iter().flatten().collect() },
+                    ActionSection { title: None, actions: vec![delete, clear] },
+                ],
                 detail: show_detail.then(|| clipboard_detail(e, utc_offset)),
                 group: Some(e.kind.as_str().into()),
                 ..Default::default()
@@ -65,11 +67,17 @@ pub fn clipboard_screen(entries: &[ClipEntry], query: &str, now_micros: i64, utc
         search_bar_placeholder: Some("Type to filter entries\u{2026}".into()),
         filtering: false,
         is_showing_detail: show_detail,
-        empty: EmptyView { title: Some("Nothing copied yet".into()), description: Some("What you copy shows up here while the launcher runs".into()), icon: Some(icon("clipboard", "gray")) },
+        empty: EmptyView {
+            title: Some("Nothing copied yet".into()),
+            description: Some("What you copy shows up here while the launcher runs".into()),
+            icon: Some(icon("clipboard", "gray")),
+        },
         sections: vec![Section { key: "recent".into(), title: Some("Most recent".into()), items, ..Default::default() }],
         filter: Some(ViewFilter {
             all_label: "All Types".into(),
-            options: [("text", "Text"), ("link", "Links"), ("email", "Emails"), ("color", "Colors"), ("image", "Images"), ("files", "Files")].map(|(v, t)| plain_option(v, t)).into(),
+            options: [("text", "Text"), ("link", "Links"), ("email", "Emails"), ("color", "Colors"), ("image", "Images"), ("files", "Files")]
+                .map(|(v, t)| plain_option(v, t))
+                .into(),
         }),
         actions: vec![ActionSection { title: None, actions: vec![toggle] }],
         ..Default::default()
@@ -179,12 +187,28 @@ mod tests {
     use super::*;
 
     fn clip(id: i64, kind: ClipKind, content: &str, info: &str) -> ClipEntry {
-        ClipEntry { id, kind, content: content.into(), hash: format!("h{id}"), info: info.into(), app: "firefox".into(), times: 2, first_at: 1_000_000_000, used_at: 1_000_000_000 + 120_000_000 }
+        ClipEntry {
+            id,
+            kind,
+            content: content.into(),
+            hash: format!("h{id}"),
+            info: info.into(),
+            app: "firefox".into(),
+            times: 2,
+            first_at: 1_000_000_000,
+            used_at: 1_000_000_000 + 120_000_000,
+        }
     }
 
     #[test]
     fn clipboard_screen_lists_entries_with_their_icons_and_actions() {
-        let entries = [clip(1, ClipKind::Text, "hello", ""), clip(2, ClipKind::Link, "https://a.org", ""), clip(3, ClipKind::Color, "#ff6363", ""), clip(4, ClipKind::Image, "/c/1.png", "4\u{d7}4"), clip(5, ClipKind::Email, "me@a.org", "")];
+        let entries = [
+            clip(1, ClipKind::Text, "hello", ""),
+            clip(2, ClipKind::Link, "https://a.org", ""),
+            clip(3, ClipKind::Color, "#ff6363", ""),
+            clip(4, ClipKind::Image, "/c/1.png", "4\u{d7}4"),
+            clip(5, ClipKind::Email, "me@a.org", ""),
+        ];
         let n = clipboard_screen(&entries, "", 1_000_000_000 + 300_000_000, 0, false);
         let ViewNode::List(l) = &n.node else { panic!() };
         let f = l.filter.as_ref().expect("clipboard has a type filter");
@@ -220,14 +244,24 @@ mod tests {
 
     #[test]
     fn clipboard_detail_previews_the_entry_and_says_where_and_when_it_was_copied() {
-        let entries = [clip(1, ClipKind::Text, "hello", ""), clip(2, ClipKind::Color, "#fa0", ""), clip(3, ClipKind::Image, "/c/1.png", "4\u{d7}4"), clip(4, ClipKind::Files, "file:///h/a%20b.png", "")];
+        let entries = [
+            clip(1, ClipKind::Text, "hello", ""),
+            clip(2, ClipKind::Color, "#fa0", ""),
+            clip(3, ClipKind::Image, "/c/1.png", "4\u{d7}4"),
+            clip(4, ClipKind::Files, "file:///h/a%20b.png", ""),
+        ];
         let n = clipboard_screen(&entries, "", 0, -3 * 3600, true);
         let ViewNode::List(l) = &n.node else { panic!() };
         assert!(l.is_showing_detail);
         let toggle = &l.actions[0].actions[0];
         assert_eq!((toggle.title.as_str(), n.actions[&toggle.id].clone()), ("Hide Detail", NativeAction::ToggleClipboardDetail));
         let d = |i: usize| l.sections[0].items[i].detail.as_ref().unwrap();
-        let label = |i: usize, title: &str| d(i).metadata.iter().find_map(|m| match m { MetaItem::Label { title: t, text, .. } if t == title => Some(text.clone()), _ => None });
+        let label = |i: usize, title: &str| {
+            d(i).metadata.iter().find_map(|m| match m {
+                MetaItem::Label { title: t, text, .. } if t == title => Some(text.clone()),
+                _ => None,
+            })
+        };
         assert_eq!(d(0).blocks, [DetailBlock::Markdown("```\nhello\n```".into())]);
         assert_eq!(d(1).blocks, [DetailBlock::Swatch { color: "#FFAA00".into(), label: Some("#FFAA00".into()) }]);
         assert!(matches!(&d(2).blocks[..], [DetailBlock::Image(Image { source: ImageSource::Path(p), .. })] if p == "/c/1.png"));

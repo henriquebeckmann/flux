@@ -21,9 +21,16 @@ pub fn extensions_list(infos: &[ExtensionInfo], can_remove: impl Fn(&ExtensionIn
         let (label, icon_name, tint, tag_color) = status_text(&i.status);
         let mut sections = vec![ActionSection {
             title: None,
-            actions: vec![ids.action("Show Details", NativeAction::ShowInfo(i.name.clone())), ids.action(if i.enabled { "Disable" } else { "Enable" }, NativeAction::Toggle { name: i.name.clone(), enable: !i.enabled })],
+            actions: vec![
+                ids.action("Show Details", NativeAction::ShowInfo(i.name.clone())),
+                ids.action(if i.enabled { "Disable" } else { "Enable" }, NativeAction::Toggle { name: i.name.clone(), enable: !i.enabled }),
+            ],
         }];
-        let mut more = vec![ids.action("Manage Commands", NativeAction::ShowCommands(i.name.clone())), ids.action("Reload", NativeAction::Reload(i.name.clone())), ids.action("Show Logs", NativeAction::ShowLogs(i.name.clone()))];
+        let mut more = vec![
+            ids.action("Manage Commands", NativeAction::ShowCommands(i.name.clone())),
+            ids.action("Reload", NativeAction::Reload(i.name.clone())),
+            ids.action("Show Logs", NativeAction::ShowLogs(i.name.clone())),
+        ];
         if matches!(i.status, ExtensionStatus::Invalid { .. } | ExtensionStatus::Crashed { .. } | ExtensionStatus::Failed { .. }) {
             more.insert(0, ids.action("Show Errors", NativeAction::ShowErrors(i.name.clone())));
         }
@@ -40,7 +47,8 @@ pub fn extensions_list(infos: &[ExtensionInfo], can_remove: impl Fn(&ExtensionIn
         if !i.version.is_empty() {
             accessories.push(Accessory { text: Some(format!("v{}", i.version)), ..Default::default() });
         }
-        accessories.push(Accessory { tag: Some(Tag { text: if i.source == ExtensionSource::Dev { "dev".into() } else { "installed".into() }, color: None }), ..Default::default() });
+        accessories
+            .push(Accessory { tag: Some(Tag { text: if i.source == ExtensionSource::Dev { "dev".into() } else { "installed".into() }, color: None }), ..Default::default() });
         accessories.push(Accessory { tag: Some(Tag { text: label.into(), color: Some(tag_color.into()) }), ..Default::default() });
         let item = ListItem {
             key: i.name.clone(),
@@ -145,7 +153,10 @@ pub fn errors_detail(info: &ExtensionInfo, recent: &[LogLine]) -> Native {
         md.push_str("\n## Runtime errors\n\n");
         md.push_str(&fence(&recent.iter().map(LogLine::render).collect::<Vec<_>>().join("\n")));
     }
-    Native { node: ViewNode::Detail(DetailView { title: Some(format!("{}: errors", info.title)), blocks: vec![DetailBlock::Markdown(md)], ..Default::default() }), actions: HashMap::new() }
+    Native {
+        node: ViewNode::Detail(DetailView { title: Some(format!("{}: errors", info.title)), blocks: vec![DetailBlock::Markdown(md)], ..Default::default() }),
+        actions: HashMap::new(),
+    }
 }
 
 pub fn info_detail(info: &ExtensionInfo) -> Native {
@@ -174,9 +185,15 @@ pub fn info_detail(info: &ExtensionInfo) -> Native {
         meta.push(label_item("Isolation", &info.isolation));
     }
     meta.push(MetaItem::Separator);
-    meta.push(MetaItem::TagList { title: "Permissions".into(), tags: if info.permissions.is_empty() { vec![Tag { text: "none".into(), color: Some("gray".into()) }] } else { tags(&info.permissions) } });
+    meta.push(MetaItem::TagList {
+        title: "Permissions".into(),
+        tags: if info.permissions.is_empty() { vec![Tag { text: "none".into(), color: Some("gray".into()) }] } else { tags(&info.permissions) },
+    });
     if !info.revoked_permissions.is_empty() {
-        meta.push(MetaItem::TagList { title: "Revoked by you".into(), tags: info.revoked_permissions.iter().map(|t| Tag { text: t.clone(), color: Some("red".into()) }).collect() });
+        meta.push(MetaItem::TagList {
+            title: "Revoked by you".into(),
+            tags: info.revoked_permissions.iter().map(|t| Tag { text: t.clone(), color: Some("red".into()) }).collect(),
+        });
     }
     if !info.allowed_hosts.is_empty() {
         meta.push(MetaItem::TagList { title: "Allowed hosts".into(), tags: tags(&info.allowed_hosts) });
@@ -190,11 +207,16 @@ pub fn info_detail(info: &ExtensionInfo) -> Native {
     for cap in info.permissions.iter().filter(|p| !p.starts_with("credentials.")) {
         let mut a = ids.action(&format!("Revoke {cap}"), NativeAction::SetPermission { name: info.name.clone(), cap: cap.clone(), revoke: true });
         a.style = ActionStyle::Destructive;
-        a.confirm = Some(Confirm { title: format!("Revoke {cap} from {}?", info.title), message: Some("The extension is reloaded without it. You can restore it here later.".into()) });
+        a.confirm =
+            Some(Confirm { title: format!("Revoke {cap} from {}?", info.title), message: Some("The extension is reloaded without it. You can restore it here later.".into()) });
         revoke.push(a);
     }
     let manage_commands = ids.action("Manage Commands", NativeAction::ShowCommands(info.name.clone()));
-    let restore: Vec<ActionSpec> = info.revoked_permissions.iter().map(|cap| ids.action(&format!("Restore {cap}"), NativeAction::SetPermission { name: info.name.clone(), cap: cap.clone(), revoke: false })).collect();
+    let restore: Vec<ActionSpec> = info
+        .revoked_permissions
+        .iter()
+        .map(|cap| ids.action(&format!("Restore {cap}"), NativeAction::SetPermission { name: info.name.clone(), cap: cap.clone(), revoke: false }))
+        .collect();
     // Enter runs the first action: it must be harmless, never a revoke.
     let mut sections = vec![ActionSection {
         title: None,
@@ -206,7 +228,10 @@ pub fn info_detail(info: &ExtensionInfo) -> Native {
     if !revoke.is_empty() {
         sections.push(ActionSection { title: Some("Permissions".into()), actions: revoke });
     }
-    Native { node: ViewNode::Detail(DetailView { title: Some(info.title.clone()), blocks: vec![DetailBlock::Markdown(md)], metadata: meta, actions: sections, ..Default::default() }), actions: ids.map }
+    Native {
+        node: ViewNode::Detail(DetailView { title: Some(info.title.clone()), blocks: vec![DetailBlock::Markdown(md)], metadata: meta, actions: sections, ..Default::default() }),
+        actions: ids.map,
+    }
 }
 
 #[cfg(test)]
@@ -242,7 +267,11 @@ mod tests {
         ];
         let n = extensions_list(&infos, |i| i.source == ExtensionSource::Installed);
         let ViewNode::List(l) = &n.node else { panic!() };
-        assert_eq!(l.sections.iter().map(|s| (s.key.as_str(), s.items.len())).collect::<Vec<_>>(), [("running", 1), ("disabled", 1), ("broken", 1)], "grouped by status, which the header filter picks from");
+        assert_eq!(
+            l.sections.iter().map(|s| (s.key.as_str(), s.items.len())).collect::<Vec<_>>(),
+            [("running", 1), ("disabled", 1), ("broken", 1)],
+            "grouped by status, which the header filter picks from"
+        );
         assert_eq!(l.filter.as_ref().unwrap().options.iter().map(|o| o.value.as_str()).collect::<Vec<_>>(), ["running", "disabled", "broken"]);
         let items: Vec<&ListItem> = l.sections.iter().flat_map(|s| &s.items).collect();
         let titles = |i: usize| -> Vec<String> { items[i].actions.iter().flat_map(|s| s.actions.iter().map(|a| a.title.clone())).collect() };

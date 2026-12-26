@@ -2,12 +2,12 @@
 //! these modules see its private fields.
 
 pub(crate) mod builtins;
-pub(crate) mod model;
-pub(crate) mod selection;
-pub(crate) mod history;
 pub(crate) mod commands;
-pub(crate) mod panel;
-pub(crate) mod forms;
 pub(crate) mod events;
+pub(crate) mod forms;
+pub(crate) mod history;
+pub(crate) mod model;
 pub(crate) mod native;
 pub(crate) mod native_actions;
+pub(crate) mod panel;
+pub(crate) mod selection;

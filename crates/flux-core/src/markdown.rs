@@ -44,11 +44,25 @@ impl Span {
 
 enum Node {
     /// Document, block quote or list item.
-    Blocks { blocks: Vec<Block> },
+    Blocks {
+        blocks: Vec<Block>,
+    },
     /// Paragraph, heading, emphasis, link, table cell… `implicit` = opened by loose text in a tight list item.
-    Inline { kind: Inline, spans: Vec<Span>, implicit: bool },
-    List { ordered: bool, start: u64, items: Vec<Vec<Block>> },
-    Table { header: Vec<Vec<Span>>, rows: Vec<Vec<Vec<Span>>>, row: Vec<Vec<Span>> },
+    Inline {
+        kind: Inline,
+        spans: Vec<Span>,
+        implicit: bool,
+    },
+    List {
+        ordered: bool,
+        start: u64,
+        items: Vec<Vec<Block>>,
+    },
+    Table {
+        header: Vec<Vec<Span>>,
+        rows: Vec<Vec<Vec<Span>>>,
+        row: Vec<Vec<Span>>,
+    },
 }
 
 enum Inline {
@@ -99,9 +113,10 @@ impl Builder {
 
     fn close_implicit(&mut self) {
         if matches!(self.stack.last(), Some(Node::Inline { implicit: true, .. }))
-            && let Some(Node::Inline { spans, .. }) = self.stack.pop() {
-                self.add_block(Block::Paragraph(spans));
-            }
+            && let Some(Node::Inline { spans, .. }) = self.stack.pop()
+        {
+            self.add_block(Block::Paragraph(spans));
+        }
     }
 
     fn pop_spans(&mut self) -> Vec<Span> {
@@ -268,9 +283,10 @@ impl Builder {
             TagEnd::Item => {
                 self.close_implicit();
                 if let Some(Node::Blocks { blocks, .. }) = self.stack.pop()
-                    && let Some(Node::List { items, .. }) = self.stack.last_mut() {
-                        items.push(blocks);
-                    }
+                    && let Some(Node::List { items, .. }) = self.stack.last_mut()
+                {
+                    items.push(blocks);
+                }
             }
             TagEnd::List(_) => {
                 if let Some(Node::List { ordered, start, items }) = self.stack.pop() {

@@ -11,7 +11,10 @@ use std::{
     sync::Arc,
 };
 
-use flux_runtime::{compare_versions, valid_name, validate::{Report, validate_dir}};
+use flux_runtime::{
+    compare_versions, valid_name,
+    validate::{Report, validate_dir},
+};
 
 use crate::db::Db;
 
@@ -24,7 +27,11 @@ const MAX_TOTAL_BYTES: u64 = 50 * 1024 * 1024;
 pub enum ExtError {
     /// The extension does not pass `flux validate`.
     Invalid(Report),
-    AlreadyInstalled { name: String, installed: String, incoming: String },
+    AlreadyInstalled {
+        name: String,
+        installed: String,
+        incoming: String,
+    },
     NotInstalled(String),
     BadPackage(String),
     Io(String),
@@ -40,10 +47,9 @@ impl std::fmt::Display for ExtError {
                 }
                 Ok(())
             }
-            ExtError::AlreadyInstalled { name, installed, incoming } => write!(
-                f,
-                "'{name}' {installed} is already installed and {incoming} is not newer (use --force to replace it)"
-            ),
+            ExtError::AlreadyInstalled { name, installed, incoming } => {
+                write!(f, "'{name}' {installed} is already installed and {incoming} is not newer (use --force to replace it)")
+            }
             ExtError::NotInstalled(n) => write!(f, "'{n}' is not installed"),
             ExtError::BadPackage(m) => write!(f, "invalid package: {m}"),
             ExtError::Io(m) => write!(f, "{m}"),
@@ -164,13 +170,12 @@ impl Manager {
         }
         std::fs::remove_dir_all(&dir).map_err(io("cannot remove the extension"))?;
         self.db.forget_extension(name, purge);
-        if purge
-            && let Some(root) = data_root {
-                let d = root.join(name);
-                if d.is_dir() {
-                    std::fs::remove_dir_all(d).map_err(io("cannot remove the extension's data"))?;
-                }
+        if purge && let Some(root) = data_root {
+            let d = root.join(name);
+            if d.is_dir() {
+                std::fs::remove_dir_all(d).map_err(io("cannot remove the extension's data"))?;
             }
+        }
         Ok(())
     }
 
@@ -334,9 +339,10 @@ fn find_root(dir: &Path) -> Result<PathBuf, ExtError> {
     }
     let subs: Vec<_> = std::fs::read_dir(dir).map_err(io("cannot read the package"))?.flatten().filter(|e| e.path().is_dir()).collect();
     if let [only] = subs.as_slice()
-        && only.path().join("manifest.lua").is_file() {
-            return Ok(only.path());
-        }
+        && only.path().join("manifest.lua").is_file()
+    {
+        return Ok(only.path());
+    }
     Err(ExtError::BadPackage("manifest.lua not found at the root of the package".into()))
 }
 
@@ -462,11 +468,7 @@ mod tests {
         let m = mgr(t.path());
         let manifest: &[u8] = b"return { name='evil', commands={{name='hi'}} }";
         let hi: &[u8] = b"function main() end";
-        for (label, bad) in [
-            ("zip-slip", "../../escape.lua"),
-            ("absolute", "/etc/cron.d/x"),
-            ("backslash", "..\\x.lua"),
-        ] {
+        for (label, bad) in [("zip-slip", "../../escape.lua"), ("absolute", "/etc/cron.d/x"), ("backslash", "..\\x.lua")] {
             let p = t.path().join(format!("{label}.fluxext"));
             zip_with(&p, &[("manifest.lua", manifest, None), ("commands/hi.lua", hi, None), (bad, b"x", None)]);
             let err = m.install(&p, false).unwrap_err();

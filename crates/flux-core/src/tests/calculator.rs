@@ -126,10 +126,7 @@ fn calculator_history_lists_copies_deletes_and_clears() {
     t.core.select_prev();
     assert!(t.core.toggle_panel());
     let titles: Vec<_> = t.core.panel().unwrap().visible().iter().map(|e| e.title.clone()).collect();
-    assert_eq!(
-        titles,
-        ["Edit Expression", "Copy Result", "Continue from Result", "Copy Expression", "Copy Expression and Result", "Delete Entry", "Clear History"]
-    );
+    assert_eq!(titles, ["Edit Expression", "Copy Result", "Continue from Result", "Copy Expression", "Copy Expression and Result", "Delete Entry", "Clear History"]);
     t.core.panel_mut().unwrap().select_next();
     assert_eq!(t.core.run_panel_selected(), [Effect::CopyText("9".into()), Effect::Hide]);
     assert!(t.core.toggle_panel());

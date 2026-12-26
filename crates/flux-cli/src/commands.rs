@@ -4,7 +4,10 @@ use std::{
 };
 
 use flux_core::{ExtError, log_path, package as pack, tail_file};
-use flux_runtime::{valid_name, validate::{Report, validate_dir}};
+use flux_runtime::{
+    valid_name,
+    validate::{Report, validate_dir},
+};
 use serde_json::json;
 
 use crate::{CliError, DaemonCommand, Env, templates};
@@ -77,8 +80,7 @@ pub fn validate(env: &mut Env, path: &Option<PathBuf>, json: bool) -> R {
     let dir = env.resolve(path);
     let report = validate_dir(&dir);
     if json {
-        let v = serde_json::to_string_pretty(&json!({ "path": dir, "valid": report.ok(), "report": report }))
-            .map_err(|e| io_err("cannot encode the report", e))?;
+        let v = serde_json::to_string_pretty(&json!({ "path": dir, "valid": report.ok(), "report": report })).map_err(|e| io_err("cannot encode the report", e))?;
         writeln!(env.out, "{v}")?;
     } else {
         print_report(env, &dir, &report)?;
@@ -190,7 +192,11 @@ pub fn status(env: &mut Env, json: bool) -> R {
         let pid = r.pid.map_or("-".to_string(), |p| p.to_string());
         let rss = r.rss_kb.map_or("-".to_string(), |k| format!("{:.1} MB", k as f64 / 1024.0));
         let cpu = r.cpu_ms.map_or("-".to_string(), |m| format!("{:.1}s", m as f64 / 1000.0));
-        writeln!(env.out, "{:<w$}  {:<10}  {:>7}  {:>8}  {:>7}  {:>5}  {:>4}  {:>5}  {:>6}  {}", r.name, r.state, pid, rss, cpu, r.tasks, r.http_in_flight, r.children, r.recent_crashes, r.isolation)?;
+        writeln!(
+            env.out,
+            "{:<w$}  {:<10}  {:>7}  {:>8}  {:>7}  {:>5}  {:>4}  {:>5}  {:>6}  {}",
+            r.name, r.state, pid, rss, cpu, r.tasks, r.http_in_flight, r.children, r.recent_crashes, r.isolation
+        )?;
     }
     Ok(())
 }
@@ -221,7 +227,10 @@ pub fn permissions(env: &mut Env, name: &str, revoke: &[String], restore: &[Stri
     let dir = find_extension(env, name).ok_or_else(|| CliError::Failed(format!("no extension named '{name}' (see `flux list`)")))?;
     let declared = validate_dir(&dir).permissions.ok_or_else(|| CliError::Failed(format!("{name}: the manifest is invalid (run `flux validate {}`)", dir.display())))?;
 
-    let parse = |s: &String| Capability::parse(s).ok_or_else(|| CliError::Failed(format!("'{s}' is not a permission (one of: {})", Capability::ALL.iter().map(|c| c.as_str()).collect::<Vec<_>>().join(", "))));
+    let parse = |s: &String| {
+        Capability::parse(s)
+            .ok_or_else(|| CliError::Failed(format!("'{s}' is not a permission (one of: {})", Capability::ALL.iter().map(|c| c.as_str()).collect::<Vec<_>>().join(", "))))
+    };
     let changed = !revoke.is_empty() || !restore.is_empty();
     let mut user: UserPermissions = flux_core::perms::load(&env.config_dir).map_err(CliError::Failed)?;
     if changed {
@@ -302,7 +311,14 @@ fn scan(root: &Path, source: &'static str, db: &flux_core::Db, rows: &mut Vec<Ro
         let r = validate_dir(&dir);
         let name = r.name.clone().unwrap_or_else(|| dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
         let enabled = db.extension_enabled(&name);
-        let status = if !r.ok() { "invalid" } else if !enabled { "disabled" } else { "ok" }.to_string();
+        let status = if !r.ok() {
+            "invalid"
+        } else if !enabled {
+            "disabled"
+        } else {
+            "ok"
+        }
+        .to_string();
         rows.push(Row { name, version: r.version.clone().unwrap_or_default(), source, enabled, status, path: dir, errors: r.errors.len(), warnings: r.warnings.len() });
     }
 }

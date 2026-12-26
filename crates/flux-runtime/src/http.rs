@@ -125,9 +125,11 @@ impl HostPolicy {
             return Err(HttpError::new("denied", format!("host '{host}' is not in this extension's allowed_hosts")));
         }
         if let Ok(ip) = host.parse::<IpAddr>()
-            && is_private_ip(ip) && !self.explicitly_listed(&host) {
-                return Err(HttpError::new("denied", format!("'{host}' is a private address; list it in allowed_hosts to reach it")));
-            }
+            && is_private_ip(ip)
+            && !self.explicitly_listed(&host)
+        {
+            return Err(HttpError::new("denied", format!("'{host}' is a private address; list it in allowed_hosts to reach it")));
+        }
         Ok(())
     }
 }
@@ -160,12 +162,7 @@ pub struct HttpState {
 
 impl HttpState {
     pub fn new(allowed_hosts: Vec<String>, version: &str) -> Self {
-        Self {
-            policy: Arc::new(HostPolicy { allowed: allowed_hosts }),
-            version: version.to_string(),
-            redirecting: OnceCell::new(),
-            direct: OnceCell::new(),
-        }
+        Self { policy: Arc::new(HostPolicy { allowed: allowed_hosts }), version: version.to_string(), redirecting: OnceCell::new(), direct: OnceCell::new() }
     }
 
     fn client(&self, follow: bool) -> Result<Client, HttpError> {
@@ -289,9 +286,10 @@ fn parse_opts(lua: &Lua, opts: Option<Table>) -> mlua::Result<Opts> {
         o.body = Some((ser.finish().into_bytes(), Some("application/x-www-form-urlencoded")));
     }
     if let Some((b, _)) = &o.body
-        && b.len() > DEFAULT_MAX_BYTES {
-            return Err(mlua::Error::runtime("flux.http: the request body is larger than 10 MB"));
-        }
+        && b.len() > DEFAULT_MAX_BYTES
+    {
+        return Err(mlua::Error::runtime("flux.http: the request body is larger than 10 MB"));
+    }
     if let Some(s) = t.get::<Option<f64>>("timeout")? {
         if !(s > 0.0 && s <= 600.0) {
             return Err(mlua::Error::runtime("flux.http: timeout must be between 0 and 600 seconds"));
@@ -338,9 +336,10 @@ async fn perform(client: Client, method: Method, url: Url, o: Opts) -> Result<Re
     }
     if let Some((bytes, ct)) = o.body {
         if let Some(ct) = ct
-            && !o.headers.contains_key(reqwest::header::CONTENT_TYPE) {
-                req = req.header(reqwest::header::CONTENT_TYPE, ct);
-            }
+            && !o.headers.contains_key(reqwest::header::CONTENT_TYPE)
+        {
+            req = req.header(reqwest::header::CONTENT_TYPE, ct);
+        }
         req = req.body(bytes);
     }
     let mut resp = req.send().await.map_err(map_err)?;

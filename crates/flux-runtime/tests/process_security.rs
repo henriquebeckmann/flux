@@ -126,7 +126,10 @@ fn flux_processes_are_never_signalled_even_with_grants_kill_user() {
     // the launcher (this test process), and Flux's own hosts by program name
     let d = setup(
         "permissions = { 'process.kill' }, grants = { kill = 'user' }",
-        &format!("local ok, e = pcall(flux.process.kill, {})\nout.launcher = tostring(e)\nlocal ok2, e2 = pcall(flux.process.kill, tonumber(flux.storage.get('host')))\nout.host = tostring(e2)", std::process::id()),
+        &format!(
+            "local ok, e = pcall(flux.process.kill, {})\nout.launcher = tostring(e)\nlocal ok2, e2 = pcall(flux.process.kill, tonumber(flux.storage.get('host')))\nout.host = tostring(e2)",
+            std::process::id()
+        ),
     );
     let h = start_host(d.path(), mode(), |_| {});
     h.next_commands();

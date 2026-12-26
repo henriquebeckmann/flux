@@ -50,9 +50,10 @@ impl Core {
             self.flush_calc();
         }
         if let Some(row) = self.calc_row.clone()
-            && self.history_enabled {
-                self.calc_pending = Some(row);
-            }
+            && self.history_enabled
+        {
+            self.calc_pending = Some(row);
+        }
     }
 
     /// Saves the pending calculation (when the history is on) and forgets it.

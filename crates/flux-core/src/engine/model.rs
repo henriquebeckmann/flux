@@ -60,7 +60,6 @@ fn detail_items(blocks: &[DetailBlock]) -> Vec<DetailItem> {
         .collect()
 }
 
-
 impl Core {
     fn build_model(&self) -> Model {
         let q = self.query();
@@ -140,9 +139,11 @@ impl Core {
     /// Visible items and display rows (memoised until something changes).
     pub fn model(&self) -> Rc<Model> {
         if let Some((rev, cols, m)) = &*self.memo.borrow()
-            && *rev == self.rev && *cols == self.grid_cols {
-                return m.clone();
-            }
+            && *rev == self.rev
+            && *cols == self.grid_cols
+        {
+            return m.clone();
+        }
         let m = Rc::new(self.build_model());
         *self.memo.borrow_mut() = Some((self.rev, self.grid_cols, m.clone()));
         m
@@ -195,7 +196,14 @@ impl Core {
             }),
             Screen::View { node: ViewNode::List(v), .. } => {
                 let it = v.sections.get(vi.section)?.items.get(vi.item)?;
-                Some(ItemData { key: it.key.clone(), title: it.title.clone(), subtitle: it.subtitle.clone(), icon: it.icon.clone(), accessories: it.accessories.clone(), card: false })
+                Some(ItemData {
+                    key: it.key.clone(),
+                    title: it.title.clone(),
+                    subtitle: it.subtitle.clone(),
+                    icon: it.icon.clone(),
+                    accessories: it.accessories.clone(),
+                    card: false,
+                })
             }
             _ => None,
         }
@@ -265,9 +273,10 @@ impl Core {
     pub fn detail(&self) -> Option<Rc<DetailModel>> {
         let Some(ViewNode::Detail(d)) = self.top_node() else { return None };
         if let Some((rev, m)) = &*self.detail_memo.borrow()
-            && *rev == self.rev {
-                return Some(m.clone());
-            }
+            && *rev == self.rev
+        {
+            return Some(m.clone());
+        }
         let m = Rc::new(DetailModel { items: detail_items(&d.blocks), metadata: d.metadata.clone() });
         *self.detail_memo.borrow_mut() = Some((self.rev, m.clone()));
         Some(m)
@@ -293,7 +302,16 @@ impl Core {
     /// Title and shortcut of the primary action of the selected item (for the footer).
     pub fn primary_action_title(&self) -> Option<String> {
         match self.screen() {
-            Screen::Root => self.root_results.get(self.selected()).map(|c| if c.id.starts_with(APP_PREFIX) { "Open" } else if c.id == CALC_RESULT { "Copy" } else { "Run" }.to_string()),
+            Screen::Root => self.root_results.get(self.selected()).map(|c| {
+                if c.id.starts_with(APP_PREFIX) {
+                    "Open"
+                } else if c.id == CALC_RESULT {
+                    "Copy"
+                } else {
+                    "Run"
+                }
+                .to_string()
+            }),
             Screen::View { node: ViewNode::Input(_), .. } => Some("Save".into()),
             Screen::View { node: ViewNode::Form(_), .. } => Some("Submit".into()),
             Screen::View { .. } => {

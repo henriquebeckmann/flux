@@ -508,8 +508,24 @@ fn claim_key(b: &mut Build, key: &str, path: &str) -> R<()> {
 // ------------------------------------------------------------------- List
 
 const LIST_PROPS: &[&str] = &[
-    "title", "search_bar_placeholder", "filtering", "is_loading", "is_showing_detail", "empty", "empty_title", "items", "actions",
-    "selected_key", "filter", "pinnable", "on_search_change", "on_selection_change", "on_filter_change", "on_key", "on_appear", "on_disappear",
+    "title",
+    "search_bar_placeholder",
+    "filtering",
+    "is_loading",
+    "is_showing_detail",
+    "empty",
+    "empty_title",
+    "items",
+    "actions",
+    "selected_key",
+    "filter",
+    "pinnable",
+    "on_search_change",
+    "on_selection_change",
+    "on_filter_change",
+    "on_key",
+    "on_appear",
+    "on_disappear",
 ];
 
 fn list(b: &mut Build, t: &Table) -> R<ListView> {
@@ -645,13 +661,33 @@ fn grid(b: &mut Build, t: &Table) -> R<GridView> {
         t,
         "Grid",
         &[
-            "title", "search_bar_placeholder", "filtering", "is_loading", "size", "columns", "fit", "title_in_footer", "empty", "items", "actions",
-            "selected_key", "filter", "pinnable", "on_search_change", "on_selection_change", "on_filter_change", "on_key", "on_appear", "on_disappear",
+            "title",
+            "search_bar_placeholder",
+            "filtering",
+            "is_loading",
+            "size",
+            "columns",
+            "fit",
+            "title_in_footer",
+            "empty",
+            "items",
+            "actions",
+            "selected_key",
+            "filter",
+            "pinnable",
+            "on_search_change",
+            "on_selection_change",
+            "on_filter_change",
+            "on_key",
+            "on_appear",
+            "on_disappear",
         ],
     )?;
     let size = match p.raw("size")? {
         Value::Nil => GridSize::Medium,
-        Value::String(s) => GridSize::parse(&s.to_string_lossy()).ok_or_else(|| format!("Grid.size: unknown size '{}' (small, medium, large or {{ width, height }})", s.to_string_lossy()))?,
+        Value::String(s) => {
+            GridSize::parse(&s.to_string_lossy()).ok_or_else(|| format!("Grid.size: unknown size '{}' (small, medium, large or {{ width, height }})", s.to_string_lossy()))?
+        }
         Value::Table(tt) => {
             let sp = Props::new(&tt, "Grid.size", &["width", "height"])?;
             let (w, h) = (sp.num("width")?.unwrap_or(0.0), sp.num("height")?.unwrap_or(0.0));
@@ -884,18 +920,27 @@ fn options(c: &Table, path: &str, b: &Build) -> R<Vec<FieldOption>> {
 }
 
 const FIELD_COMMON: &[&str] = &[
-    "id", "title", "info", "placeholder", "default_value", "value", "required", "error", "autofocus", "on_change", "validate",
-    "min_length", "max_length", "format", "min", "max",
+    "id",
+    "title",
+    "info",
+    "placeholder",
+    "default_value",
+    "value",
+    "required",
+    "error",
+    "autofocus",
+    "on_change",
+    "validate",
+    "min_length",
+    "max_length",
+    "format",
+    "min",
+    "max",
 ];
 
 fn form(b: &mut Build, t: &Table) -> R<FormView> {
     let p = Props::new(t, "Form", &["title", "submit_title", "is_loading", "actions", "on_submit", "validate", "on_key", "on_appear", "on_disappear"])?;
-    let mut view = FormView {
-        title: p.str("title")?,
-        submit_title: p.str("submit_title")?,
-        is_loading: p.bool("is_loading")?.unwrap_or(false),
-        ..Default::default()
-    };
+    let mut view = FormView { title: p.str("title")?, submit_title: p.str("submit_title")?, is_loading: p.bool("is_loading")?.unwrap_or(false), ..Default::default() };
     view.events = events(b, &p)?;
     view.actions = action_sections(b, p.raw("actions")?, "global", "Form.actions")?;
     if let Some(f) = p.func("on_submit")? {
@@ -951,9 +996,10 @@ fn form_field(b: &mut Build, c: &Table, path: &str) -> R<Field> {
             };
             for k in ["min", "max"] {
                 if let Some(d) = p.str(k)?
-                    && !valid_iso(&d, include_time) {
-                        return Err(format!("{}: '{d}' is not a valid {} (ISO-8601)", p.at(k), if include_time { "YYYY-MM-DDTHH:MM" } else { "YYYY-MM-DD" }));
-                    }
+                    && !valid_iso(&d, include_time)
+                {
+                    return Err(format!("{}: '{d}' is not a valid {} (ISO-8601)", p.at(k), if include_time { "YYYY-MM-DDTHH:MM" } else { "YYYY-MM-DD" }));
+                }
             }
             (FieldKind::DatePicker { include_time, min: p.str("min")?, max: p.str("max")? }, &["type"])
         }
@@ -1021,11 +1067,5 @@ fn input(b: &mut Build, t: &Table) -> R<InputView> {
     let p = Props::new(t, "Input", &["title", "placeholder", "value", "secure", "on_submit"])?;
     let f = p.func("on_submit")?.ok_or("flux.ui.input needs on_submit (function)")?;
     let id = b.callback("on_submit", f);
-    Ok(InputView {
-        title: p.str("title")?,
-        placeholder: p.str("placeholder")?,
-        value: p.str("value")?,
-        secure: p.bool("secure")?.unwrap_or(false),
-        submit_action: id,
-    })
+    Ok(InputView { title: p.str("title")?, placeholder: p.str("placeholder")?, value: p.str("value")?, secure: p.bool("secure")?.unwrap_or(false), submit_action: id })
 }

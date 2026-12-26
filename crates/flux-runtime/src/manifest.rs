@@ -18,10 +18,8 @@ pub const SUPPORTED_API_VERSIONS: &[u32] = &[1];
 pub const FLUX_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Keys a manifest may contain; others produce a warning in `flux validate`.
-pub const KNOWN_KEYS: &[&str] = &[
-    "name", "title", "description", "version", "author", "license", "homepage", "icon", "api_version", "min_flux_version", "commands", "permissions",
-    "allowed_hosts", "grants",
-];
+pub const KNOWN_KEYS: &[&str] =
+    &["name", "title", "description", "version", "author", "license", "homepage", "icon", "api_version", "min_flux_version", "commands", "permissions", "allowed_hosts", "grants"];
 
 #[derive(Debug, Deserialize)]
 struct RawCommand {
@@ -121,7 +119,8 @@ pub fn valid_name(s: &str) -> bool {
 pub fn valid_semver(v: &str) -> bool {
     let core = v.split(['-', '+']).next().unwrap_or("");
     let parts: Vec<&str> = core.split('.').collect();
-    parts.len() == 3 && parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()) && (p.len() == 1 || !p.starts_with('0')))
+    parts.len() == 3
+        && parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()) && (p.len() == 1 || !p.starts_with('0')))
         && v[core.len()..].chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+'))
 }
 
@@ -146,9 +145,7 @@ impl Manifest {
     /// [`parse`](Self::parse) for a Flux that supports these API versions (lets tests and
     /// future releases exercise the rules of an API this build does not run yet).
     pub fn parse_supporting(lua: &Lua, table: Table, supported: &[u32]) -> Result<Self, Vec<String>> {
-        let raw: RawManifest = lua
-            .from_value(mlua::Value::Table(table))
-            .map_err(|e| vec![format!("invalid manifest: {}", e.to_string().lines().next().unwrap_or(""))])?;
+        let raw: RawManifest = lua.from_value(mlua::Value::Table(table)).map_err(|e| vec![format!("invalid manifest: {}", e.to_string().lines().next().unwrap_or(""))])?;
         let mut errors = Vec::new();
 
         if !valid_name(&raw.name) {
@@ -173,7 +170,14 @@ impl Manifest {
                     Some(n) if supported.contains(&n) => n,
                     Some(n) => {
                         let supported = supported.iter().map(u32::to_string).collect::<Vec<_>>().join(", ");
-                        errors.push(format!("api_version: this extension targets API {n}, but Flux {FLUX_VERSION} supports API {supported}. {}", if n > API_VERSION { "Update Flux, or use an older version of the extension." } else { "Update the extension to a supported API (see docs/api-versioning.md)." }));
+                        errors.push(format!(
+                            "api_version: this extension targets API {n}, but Flux {FLUX_VERSION} supports API {supported}. {}",
+                            if n > API_VERSION {
+                                "Update Flux, or use an older version of the extension."
+                            } else {
+                                "Update the extension to a supported API (see docs/api-versioning.md)."
+                            }
+                        ));
                         API_VERSION
                     }
                     None => {
@@ -199,10 +203,7 @@ impl Manifest {
                 capabilities.extend(expanded.iter().copied());
                 warnings.push(match expanded {
                     [] => format!("permissions: '{p}' has never done anything and can be removed"),
-                    _ => format!(
-                        "permissions: '{p}' is deprecated; use {}",
-                        expanded.iter().map(|c| format!("'{}'", c.as_str())).collect::<Vec<_>>().join(" and ")
-                    ),
+                    _ => format!("permissions: '{p}' is deprecated; use {}", expanded.iter().map(|c| format!("'{}'", c.as_str())).collect::<Vec<_>>().join(" and ")),
                 });
             } else if RESERVED.contains(&p.as_str()) {
                 errors.push(format!("permissions: '{p}' is reserved for an API that does not exist yet"));
@@ -234,7 +235,10 @@ impl Manifest {
                 let bad = entry.trim().is_empty() || entry.contains('\0') || (key != "exec" && !(entry.starts_with('/') || entry.starts_with("~/") || entry == "~"));
                 let bad_exec = key == "exec" && entry.contains('/') && !entry.starts_with('/');
                 if bad || bad_exec {
-                    errors.push(format!("grants.{key}: invalid entry '{entry}' ({})", if key == "exec" { "use a command name like xdg-open or an absolute path" } else { "use an absolute directory or ~/…" }));
+                    errors.push(format!(
+                        "grants.{key}: invalid entry '{entry}' ({})",
+                        if key == "exec" { "use a command name like xdg-open or an absolute path" } else { "use an absolute directory or ~/…" }
+                    ));
                 }
             }
         }
@@ -292,7 +296,15 @@ impl Manifest {
                     continue;
                 }
             };
-            commands.push(ManifestCommand { title: c.title.unwrap_or_else(|| c.name.clone()), name: c.name, description: c.description, icon: c.icon, mode, confirm: c.confirm.map(|k| Confirm { title: k.title, message: k.message }), disabled_by_default: c.disabled_by_default });
+            commands.push(ManifestCommand {
+                title: c.title.unwrap_or_else(|| c.name.clone()),
+                name: c.name,
+                description: c.description,
+                icon: c.icon,
+                mode,
+                confirm: c.confirm.map(|k| Confirm { title: k.title, message: k.message }),
+                disabled_by_default: c.disabled_by_default,
+            });
         }
 
         if !errors.is_empty() {
@@ -383,13 +395,17 @@ mod grant_tests {
 
     #[test]
     fn unconfined_commands_must_be_granted_and_kill_scope_is_validated() {
-        let e = parse2("return { name = 'a', api_version = 1, permissions = { 'process.execute' }, grants = { exec = { 'ps' }, exec_unconfined = { 'notify-send' } } }").unwrap_err().join(" ");
+        let e = parse2("return { name = 'a', api_version = 1, permissions = { 'process.execute' }, grants = { exec = { 'ps' }, exec_unconfined = { 'notify-send' } } }")
+            .unwrap_err()
+            .join(" ");
         assert!(e.contains("must also be listed in grants.exec"), "{e}");
         let e = parse2("return { name = 'a', api_version = 1, permissions = { 'process.kill' }, grants = { kill = 'everyone' } }").unwrap_err().join(" ");
         assert!(e.contains("grants.kill"), "{e}");
         let m = parse2("return { name = 'a', api_version = 1, permissions = { 'process.kill' }, grants = { kill = 'user' } }").unwrap();
         assert!(m.permissions.grants.kill_any);
-        let m = parse2("return { name = 'a', api_version = 1, permissions = { 'process.execute' }, grants = { exec = { 'ps', 'notify-send' }, exec_unconfined = { 'notify-send' } } }").unwrap();
+        let m =
+            parse2("return { name = 'a', api_version = 1, permissions = { 'process.execute' }, grants = { exec = { 'ps', 'notify-send' }, exec_unconfined = { 'notify-send' } } }")
+                .unwrap();
         assert!(!m.permissions.command_confined("notify-send") && m.permissions.command_confined("ps"));
     }
 }

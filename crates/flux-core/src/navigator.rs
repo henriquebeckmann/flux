@@ -11,9 +11,16 @@ use crate::form::FormState;
 pub enum Screen {
     Root,
     /// A command was started and has not produced a view (or finished) yet.
-    Loading { command_id: String, title: String },
+    Loading {
+        command_id: String,
+        title: String,
+    },
     /// A screen described by an extension (or by the core itself, for built-in screens).
-    View { view_id: u64, title: String, node: ViewNode },
+    View {
+        view_id: u64,
+        title: String,
+        node: ViewNode,
+    },
 }
 
 impl Screen {
@@ -408,14 +415,21 @@ mod tests {
     fn form_state_survives_patches_and_receives_extension_errors() {
         let form = |label: &str| {
             ViewNode::Form(FormView {
-                fields: vec![Field::new("a", FieldKind::Text), { let mut f = Field::new("b", FieldKind::Description { text: label.into() }); f.title = Some(label.into()); f }],
+                fields: vec![Field::new("a", FieldKind::Text), {
+                    let mut f = Field::new("b", FieldKind::Description { text: label.into() });
+                    f.title = Some(label.into());
+                    f
+                }],
                 ..Default::default()
             })
         };
         let mut nav = Navigator::default();
         nav.push_loading("x:f", "F");
         nav.apply(NavEvent::Push { view_id: 1, view: form("one") });
-        let view = match nav.top().screen.node() { Some(ViewNode::Form(f)) => f.clone(), _ => panic!() };
+        let view = match nav.top().screen.node() {
+            Some(ViewNode::Form(f)) => f.clone(),
+            _ => panic!(),
+        };
         nav.top_mut().form.as_mut().unwrap().set(&view, "a", FieldValue::Text("typed".into()));
         let patch = diff_views(&form("one"), &form("two")).unwrap();
         nav.apply(NavEvent::Update { view_id: 1, patch });

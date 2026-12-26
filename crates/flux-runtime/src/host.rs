@@ -271,7 +271,12 @@ pub fn selftest(args: &[String]) -> i32 {
             if fd < 0 {
                 return format!("no socket (errno {})", errno());
             }
-            let addr = libc::sockaddr_in { sin_family: libc::AF_INET as u16, sin_port: port.to_be(), sin_addr: libc::in_addr { s_addr: u32::from_be_bytes([127, 0, 0, 1]).to_be() }, sin_zero: [0; 8] };
+            let addr = libc::sockaddr_in {
+                sin_family: libc::AF_INET as u16,
+                sin_port: port.to_be(),
+                sin_addr: libc::in_addr { s_addr: u32::from_be_bytes([127, 0, 0, 1]).to_be() },
+                sin_zero: [0; 8],
+            };
             let r = libc::connect(fd, &addr as *const _ as *const libc::sockaddr, std::mem::size_of::<libc::sockaddr_in>() as u32);
             let e = errno();
             libc::close(fd);
@@ -340,10 +345,11 @@ pub fn exec_main(args: &[String]) -> i32 {
         return 2;
     };
     if let Some(d) = &cwd
-        && let Err(e) = std::env::set_current_dir(d) {
-            eprintln!("flux: cannot enter {d}: {e}");
-            return 126;
-        }
+        && let Err(e) = std::env::set_current_dir(d)
+    {
+        eprintln!("flux: cannot enter {d}: {e}");
+        return 126;
+    }
     if let Err(e) = confine::apply_exec(&confine::ExecPlan { read, write, network: net, max_open_files: 256 }) {
         eprintln!("flux: this command was not run because it cannot be confined: {e}");
         return 126;

@@ -51,10 +51,7 @@ pub fn quicklinks_screen(links: &[Quicklink]) -> Native {
             icon: Some(icon("link", "gray")),
         },
         sections: vec![Section { key: "link".into(), items: found, ..Default::default() }, Section { key: "search".into(), items: searches, ..Default::default() }],
-        filter: Some(ViewFilter {
-            all_label: "All Quicklinks".into(),
-            options: vec![plain_option("link", "Links"), plain_option("search", "Searches")],
-        }),
+        filter: Some(ViewFilter { all_label: "All Quicklinks".into(), options: vec![plain_option("link", "Links"), plain_option("search", "Searches")] }),
         pin_scope: Some("builtin:quicklinks".into()),
         ..Default::default()
     });

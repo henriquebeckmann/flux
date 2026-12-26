@@ -51,7 +51,18 @@ pub struct HostOptions {
 
 impl HostOptions {
     pub fn new(exe: PathBuf) -> Self {
-        Self { exe, eval_exe: None, sandbox: SandboxMode::Strict, cgroup: true, memory_mb: 512, cpu_percent: 100, max_tasks: 64, max_open_files: 256, ping_ms: 500, ping_timeout_ms: 5000 }
+        Self {
+            exe,
+            eval_exe: None,
+            sandbox: SandboxMode::Strict,
+            cgroup: true,
+            memory_mb: 512,
+            cpu_percent: 100,
+            max_tasks: 64,
+            max_open_files: 256,
+            ping_ms: 500,
+            ping_timeout_ms: 5000,
+        }
     }
 }
 
@@ -121,9 +132,10 @@ pub fn spawn_host(ext: &LoadedExt, shared: Shared, opts: &HostOptions, view_id_b
     // A minimal environment: the host needs nothing the launcher has (tokens, session variables…).
     for key in ["PATH", "HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "LANG", "RUST_LOG", "RUST_BACKTRACE"] {
         if let Some(v) = std::env::var_os(key)
-            && (use_scope || !matches!(key, "DBUS_SESSION_BUS_ADDRESS" | "XDG_RUNTIME_DIR")) {
-                cmd.env(key, v);
-            }
+            && (use_scope || !matches!(key, "DBUS_SESSION_BUS_ADDRESS" | "XDG_RUNTIME_DIR"))
+        {
+            cmd.env(key, v);
+        }
     }
     // SAFETY: only async-signal-safe calls (dup2/fcntl) between fork and exec.
     unsafe {
@@ -209,7 +221,8 @@ pub fn spawn_host(ext: &LoadedExt, shared: Shared, opts: &HostOptions, view_id_b
 
     // reader: everything the host says.
     {
-        let (state, dead, fatal, reason, sandbox, hb, broker, live) = (state.clone(), dead.clone(), fatal.clone(), reason.clone(), sandbox.clone(), heartbeat.clone(), broker.clone(), live.clone());
+        let (state, dead, fatal, reason, sandbox, hb, broker, live) =
+            (state.clone(), dead.clone(), fatal.clone(), reason.clone(), sandbox.clone(), heartbeat.clone(), broker.clone(), live.clone());
         let (events, owners, generation, ext_name) = (shared.events.clone(), shared.owners.clone(), shared.generation, name.clone());
         let strict = opts.sandbox == SandboxMode::Strict;
         std::thread::Builder::new().name(format!("flux-host-rx-{name}")).spawn(move || {

@@ -24,10 +24,7 @@ pub fn resolve_program(cmd: &str) -> Result<PathBuf, String> {
         return Ok(PathBuf::from(cmd));
     }
     let path = std::env::var_os("PATH").unwrap_or_default();
-    std::env::split_paths(&path)
-        .map(|d| d.join(cmd))
-        .find(|p| p.is_file() && is_executable(p))
-        .ok_or_else(|| format!("'{cmd}' was not found in PATH"))
+    std::env::split_paths(&path).map(|d| d.join(cmd)).find(|p| p.is_file() && is_executable(p)).ok_or_else(|| format!("'{cmd}' was not found in PATH"))
 }
 
 fn is_executable(p: &Path) -> bool {

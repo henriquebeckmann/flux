@@ -1,4 +1,8 @@
-use std::{path::Path, sync::Mutex, time::{SystemTime, UNIX_EPOCH}};
+use std::{
+    path::Path,
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use flux_api::Storage;
 
@@ -429,12 +433,7 @@ impl Storage for Db {
         .flatten()
     }
     fn cache_set(&self, ext: &str, key: &str, json: &str, ttl_secs: u64) {
-        self.with(|c| {
-            c.execute(
-                "INSERT OR REPLACE INTO cache (ext, key, value, expires_at) VALUES (?1, ?2, ?3, ?4)",
-                params![ext, key, json, now() + ttl_secs as i64],
-            )
-        });
+        self.with(|c| c.execute("INSERT OR REPLACE INTO cache (ext, key, value, expires_at) VALUES (?1, ?2, ?3, ?4)", params![ext, key, json, now() + ttl_secs as i64]));
     }
 }
 
@@ -533,9 +532,7 @@ mod tests {
     #[test]
     fn history_ages_past_the_limit_and_forgets_the_rarely_used() {
         let db = Db::open_in_memory().unwrap();
-        db.with(|c| {
-            c.execute("INSERT INTO history VALUES ('big', 10000, 0), ('tiny', 1, 0)", [])
-        });
+        db.with(|c| c.execute("INSERT INTO history VALUES ('big', 10000, 0), ('tiny', 1, 0)", []));
         db.record_use("big"); // 10001 + 1 > MAX_AGE
         let h: std::collections::HashMap<_, _> = db.history().into_iter().map(|(id, n, _)| (id, n)).collect();
         assert!((h["big"] - 9000.9).abs() < 1e-6, "{h:?}");

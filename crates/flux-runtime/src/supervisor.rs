@@ -15,7 +15,7 @@ use std::{
 
 use async_channel::Sender;
 use flux_api::{
-    CommandInfo, CommandMode, ExtensionInfo, ExtensionSource, ExtensionStatus, Limits, RestartPolicy, RuntimeEvent, UserPermissions, RuntimeRequest, SecretStore, Storage,
+    CommandInfo, CommandMode, ExtensionInfo, ExtensionSource, ExtensionStatus, Limits, RestartPolicy, RuntimeEvent, RuntimeRequest, SecretStore, Storage, UserPermissions,
 };
 
 use crate::{
@@ -454,11 +454,7 @@ impl Supervisor {
     fn announce_stopped(&self, name: &str, stopped: Option<(u64, Vec<u64>)>, restarted: bool) {
         let Some((generation, views)) = stopped else { return };
         let extension = name.to_string();
-        self.emit(if restarted {
-            RuntimeEvent::ExtensionReloaded { extension, generation, views }
-        } else {
-            RuntimeEvent::ExtensionUnloaded { extension, generation, views }
-        });
+        self.emit(if restarted { RuntimeEvent::ExtensionReloaded { extension, generation, views } } else { RuntimeEvent::ExtensionUnloaded { extension, generation, views } });
     }
 
     /// Unloads one worker: `on_unload` hooks run, then the thread is joined. Returns its

@@ -86,10 +86,7 @@ impl TextBuffer {
 
     /// End of the next word, or the end of the text.
     pub fn next_word_boundary(&self, offset: usize) -> usize {
-        self.content
-            .unicode_word_indices()
-            .find_map(|(i, w)| (i + w.len() > offset).then_some(i + w.len()))
-            .unwrap_or(self.content.len())
+        self.content.unicode_word_indices().find_map(|(i, w)| (i + w.len() > offset).then_some(i + w.len())).unwrap_or(self.content.len())
     }
 
     // ------------------------------------------------------------ selection
@@ -259,11 +256,15 @@ impl TextBuffer {
         let empty = s == e;
         // Never split a UTF-8 sequence: an empty range snaps back to a boundary (pure insertion),
         // a non-empty one widens to whole characters.
-        while !self.content.is_char_boundary(s) { s -= 1 }
+        while !self.content.is_char_boundary(s) {
+            s -= 1
+        }
         if empty {
             return s..s;
         }
-        while !self.content.is_char_boundary(e) { e += 1 }
+        while !self.content.is_char_boundary(e) {
+            e += 1
+        }
         s..e
     }
 

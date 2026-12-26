@@ -42,25 +42,31 @@ pub(super) fn item_row(ix: usize, idx: usize, item: ItemData, is_selected: bool,
                 .gap_3()
                 .when(is_selected, |d| {
                     let a: gpui::Hsla = theme::accent().into();
-                    d.bg(linear_gradient(180., linear_color_stop(gpui::Hsla { l: (a.l + 0.04).min(1.), ..a }, 0.), linear_color_stop(gpui::Hsla { l: (a.l - 0.03).max(0.), ..a }, 1.)))
-                        .border_1()
-                        .border_color(gpui::white().opacity(0.18))
+                    d.bg(linear_gradient(
+                        180.,
+                        linear_color_stop(gpui::Hsla { l: (a.l + 0.04).min(1.), ..a }, 0.),
+                        linear_color_stop(gpui::Hsla { l: (a.l - 0.03).max(0.), ..a }, 1.),
+                    ))
+                    .border_1()
+                    .border_color(gpui::white().opacity(0.18))
                 })
                 .when(!is_selected, |d| d.group_hover("row", |h| h.bg(theme::hover())))
-                .child(div().w(px(28.)).flex_none().flex().justify_center().child(match &icon {
-                    Some(ic) => render_tile(ic, 28., cx),
-                    None => div()
-                        .size(px(28.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(theme::RADIUS_ICON))
-                        .bg(theme::chip())
-                        .text_size(px(15.))
-                        .text_color(if is_selected { on_accent } else { theme::text_dim() })
-                        .child(fallback_letter)
-                        .into_any_element(),
-                }))
+                .child(
+                    div().w(px(28.)).flex_none().flex().justify_center().child(match &icon {
+                        Some(ic) => render_tile(ic, 28., cx),
+                        None => div()
+                            .size(px(28.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(theme::RADIUS_ICON))
+                            .bg(theme::chip())
+                            .text_size(px(15.))
+                            .text_color(if is_selected { on_accent } else { theme::text_dim() })
+                            .child(fallback_letter)
+                            .into_any_element(),
+                    }),
+                )
                 .child(
                     div()
                         .flex_1()
@@ -68,7 +74,9 @@ pub(super) fn item_row(ix: usize, idx: usize, item: ItemData, is_selected: bool,
                         .flex()
                         .flex_col()
                         .child(div().font_weight(FontWeight::MEDIUM).text_color(if is_selected { on_accent } else { theme::text() }).truncate().child(item.title.clone()))
-                        .when_some(item.subtitle.clone(), |d, s| d.child(div().text_size(px(12.)).text_color(if is_selected { gpui::Rgba { a: 0.78, ..on_accent } } else { theme::text_faint() }).truncate().child(s))),
+                        .when_some(item.subtitle.clone(), |d, s| {
+                            d.child(div().text_size(px(12.)).text_color(if is_selected { gpui::Rgba { a: 0.78, ..on_accent } } else { theme::text_faint() }).truncate().child(s))
+                        }),
                 )
                 .children(item.accessories.iter().filter(|_| !split).map(|a| accessory(a, is_selected, cx))),
         )
@@ -84,7 +92,15 @@ pub(super) fn item_row(ix: usize, idx: usize, item: ItemData, is_selected: bool,
 }
 
 /// A row of grid cells; `cell` is the cell size and fit, already adjusted to fill the row.
-pub(super) fn grid_row(core: &Entity<Core>, cells: Range<usize>, selected: usize, (cw, ch, fit): (f32, f32, GridFit), titles_in_footer: bool, this: &Entity<Launcher>, cx: &mut App) -> AnyElement {
+pub(super) fn grid_row(
+    core: &Entity<Core>,
+    cells: Range<usize>,
+    selected: usize,
+    (cw, ch, fit): (f32, f32, GridFit),
+    titles_in_footer: bool,
+    this: &Entity<Launcher>,
+    cx: &mut App,
+) -> AnyElement {
     let mut row = div().px_4().py(px(GRID_GAP / 2.)).flex().gap(px(GRID_GAP));
     for i in cells {
         let Some(cell) = core.read(cx).cell(i) else { continue };
@@ -93,8 +109,25 @@ pub(super) fn grid_row(core: &Entity<Core>, cells: Range<usize>, selected: usize
         let fit = if fit == GridFit::Fill { ObjectFit::Cover } else { ObjectFit::Contain };
         let content: AnyElement = match &cell.content {
             GridContent::Image(img) => render_image(img, cw, ch, fit, theme::text_dim().into(), cx),
-            GridContent::Icon(ic) => div().w(px(cw)).h(px(ch)).flex().items_center().justify_center().child(render_icon(ic, (cw.min(ch) * 0.5).clamp(16., 64.), theme::text_dim().into(), cx)).into_any_element(),
-            GridContent::Text(t) => div().w(px(cw)).h(px(ch)).flex().items_center().justify_center().when_some(theme::emoji_base_font(), |d, base| d.font(emoji_font(base))).text_size(px((cw.min(ch) * if titles_in_footer { 0.5 } else { 0.4 }).clamp(14., 48.))).text_color(theme::text()).child(t.clone()).into_any_element(),
+            GridContent::Icon(ic) => div()
+                .w(px(cw))
+                .h(px(ch))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(render_icon(ic, (cw.min(ch) * 0.5).clamp(16., 64.), theme::text_dim().into(), cx))
+                .into_any_element(),
+            GridContent::Text(t) => div()
+                .w(px(cw))
+                .h(px(ch))
+                .flex()
+                .items_center()
+                .justify_center()
+                .when_some(theme::emoji_base_font(), |d, base| d.font(emoji_font(base)))
+                .text_size(px((cw.min(ch) * if titles_in_footer { 0.5 } else { 0.4 }).clamp(14., 48.)))
+                .text_color(theme::text())
+                .child(t.clone())
+                .into_any_element(),
         };
         row = row.child(
             div()

@@ -50,9 +50,11 @@ fn updates(events: Vec<RuntimeEvent>) -> Vec<ViewPatch> {
 
 #[test]
 fn list_builds_sections_items_accessories_icons_and_empty_view() {
-    let (_d, h) = setup(&[], &[(
-        "list",
-        r#"
+    let (_d, h) = setup(
+        &[],
+        &[(
+            "list",
+            r#"
 local ui = flux.ui
 function main()
   return ui.List {
@@ -67,7 +69,8 @@ function main()
     ui.List.EmptyView { title = "Nothing", description = "d", icon = ui.Icon { name = "search", tint = "red" } },
   }
 end"#,
-    )]);
+        )],
+    );
     let (_, v) = push_of(&h, "list");
     let l = list(v);
     assert_eq!((l.title.as_deref(), l.filtering, l.is_loading), (Some("T"), false, true));
@@ -92,10 +95,12 @@ end"#,
 
 #[test]
 fn list_items_carry_a_detail_for_the_split_view() {
-    let (_d, h) = setup(&[], &[
-        (
-            "split",
-            r##"
+    let (_d, h) = setup(
+        &[],
+        &[
+            (
+                "split",
+                r##"
 local ui = flux.ui
 function main()
   return ui.List {
@@ -113,15 +118,19 @@ function main()
     ui.List.Item { key = "b", title = "B" },
   }
 end"##,
-        ),
-        ("plain", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a' } } end"),
-        ("badprop", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = flux.ui.List.Item.Detail { markdwn = 'x' } } } end"),
-        ("badtype", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = 'text' } } end"),
-        ("badchild", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = flux.ui.List.Item.Detail { flux.ui.Icon { name = 'star' } } } } end"),
-        ("badprogress", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = flux.ui.List.Item.Detail { flux.ui.ProgressBar { value = 2 } } } } end"),
-        ("wrongkind", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = flux.ui.Detail { markdown = 'x' } } } end"),
-        ("plain_detail", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = { markdown = 'x' } } } end"),
-    ]);
+            ),
+            ("plain", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a' } } end"),
+            ("badprop", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = flux.ui.List.Item.Detail { markdwn = 'x' } } } end"),
+            ("badtype", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = 'text' } } end"),
+            ("badchild", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = flux.ui.List.Item.Detail { flux.ui.Icon { name = 'star' } } } } end"),
+            (
+                "badprogress",
+                "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = flux.ui.List.Item.Detail { flux.ui.ProgressBar { value = 2 } } } } end",
+            ),
+            ("wrongkind", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = flux.ui.Detail { markdown = 'x' } } } end"),
+            ("plain_detail", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', detail = { markdown = 'x' } } } end"),
+        ],
+    );
     let (_, v) = push_of(&h, "split");
     let l = list(v);
     assert!(l.is_showing_detail);
@@ -160,7 +169,8 @@ end"##,
 
 #[test]
 fn legacy_flux_ui_list_still_works() {
-    let (_d, h) = setup(&[], &[("old", r#"function main() return flux.ui.list { title = "Old", empty_title = "none", items = { { title = "a", subtitle = "b", icon = "?" } } } end"#)]);
+    let (_d, h) =
+        setup(&[], &[("old", r#"function main() return flux.ui.list { title = "Old", empty_title = "none", items = { { title = "a", subtitle = "b", icon = "?" } } } end"#)]);
     let (_, v) = push_of(&h, "old");
     let l = list(v);
     assert_eq!(l.item_count(), 1);
@@ -170,17 +180,23 @@ fn legacy_flux_ui_list_still_works() {
 
 #[test]
 fn component_errors_name_the_offending_path() {
-    let (_d, h) = setup(&["clipboard"], &[
-        ("typo", "function main() return flux.ui.List { titel = 'x' } end"),
-        ("progress", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', accessories = { { progress = 2 } } } } end"),
-        ("dup", "function main() return flux.ui.List { flux.ui.List.Item { key = 'k', title = 'a' }, flux.ui.List.Item { key = 'k', title = 'b' } } end"),
-        ("notitle", "function main() return flux.ui.List { flux.ui.List.Item { key = 'k' } } end"),
-        ("badicon", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', icon = flux.ui.Icon { name = 'nope' } } } end"),
-        ("nonet", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', icon = flux.ui.Icon { image = flux.ui.Image { url = 'https://x.test/a.png' } } } } end"),
-        ("escape", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', icon = flux.ui.Icon { image = flux.ui.Image { path = '../secret.png' } } } } end"),
-        ("notaview", "function main() return flux.ui.List.Item { title = 'a' } end"),
-        ("badcolor", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', accessories = { { tag = { text = 't', color = 'chartreuse' } } } } } end"),
-    ]);
+    let (_d, h) = setup(
+        &["clipboard"],
+        &[
+            ("typo", "function main() return flux.ui.List { titel = 'x' } end"),
+            ("progress", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', accessories = { { progress = 2 } } } } end"),
+            ("dup", "function main() return flux.ui.List { flux.ui.List.Item { key = 'k', title = 'a' }, flux.ui.List.Item { key = 'k', title = 'b' } } end"),
+            ("notitle", "function main() return flux.ui.List { flux.ui.List.Item { key = 'k' } } end"),
+            ("badicon", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', icon = flux.ui.Icon { name = 'nope' } } } end"),
+            (
+                "nonet",
+                "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', icon = flux.ui.Icon { image = flux.ui.Image { url = 'https://x.test/a.png' } } } } end",
+            ),
+            ("escape", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', icon = flux.ui.Icon { image = flux.ui.Image { path = '../secret.png' } } } } end"),
+            ("notaview", "function main() return flux.ui.List.Item { title = 'a' } end"),
+            ("badcolor", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a', accessories = { { tag = { text = 't', color = 'chartreuse' } } } } } end"),
+        ],
+    );
     let e = error_of(&h, "typo");
     assert!(e.contains("List: unknown prop 'titel'") && e.contains("did you mean 'title'"), "{e}");
     let e = error_of(&h, "progress");
@@ -198,10 +214,12 @@ fn component_errors_name_the_offending_path() {
 
 #[test]
 fn grid_builds_sizes_images_icons_and_text_cells() {
-    let (_d, h) = setup(&[], &[
-        (
-            "grid",
-            r#"
+    let (_d, h) = setup(
+        &[],
+        &[
+            (
+                "grid",
+                r#"
 local ui = flux.ui
 function main()
   return ui.Grid { title = "G", size = "large", columns = 4, fit = "fill",
@@ -213,11 +231,12 @@ function main()
       ui.Grid.Item { key = "e", content = "icons/x.png" } },
     ui.Grid.EmptyView { title = "none" } }
 end"#,
-        ),
-        ("custom", "function main() return flux.ui.Grid { size = { width = 120, height = 80 }, flux.ui.Grid.Item { content = 'T' } } end"),
-        ("badsize", "function main() return flux.ui.Grid { size = 'huge' } end"),
-        ("nocontent", "function main() return flux.ui.Grid { flux.ui.Grid.Item { title = 'x' } } end"),
-    ]);
+            ),
+            ("custom", "function main() return flux.ui.Grid { size = { width = 120, height = 80 }, flux.ui.Grid.Item { content = 'T' } } end"),
+            ("badsize", "function main() return flux.ui.Grid { size = 'huge' } end"),
+            ("nocontent", "function main() return flux.ui.Grid { flux.ui.Grid.Item { title = 'x' } } end"),
+        ],
+    );
     let (_, v) = push_of(&h, "grid");
     let ViewNode::Grid(g) = v else { panic!() };
     assert_eq!((g.size, g.columns, g.fit), (GridSize::Large, Some(4), GridFit::Fill));
@@ -239,10 +258,12 @@ end"#,
 
 #[test]
 fn detail_builds_markdown_metadata_and_blocks() {
-    let (_d, h) = setup(&[], &[
-        (
-            "detail",
-            r##"
+    let (_d, h) = setup(
+        &[],
+        &[
+            (
+                "detail",
+                r##"
 local ui = flux.ui
 function main()
   return ui.Detail { title = "D", markdown = "# Hi",
@@ -256,10 +277,14 @@ function main()
       ui.Detail.Metadata.Link { title = "Site", text = "example", url = "https://example.com" },
     } }
 end"##,
-        ),
-        ("badlink", "function main() return flux.ui.Detail { metadata = flux.ui.Detail.Metadata { flux.ui.Detail.Metadata.Link { title = 'x', url = 'javascript:alert(1)' } } } end"),
-        ("badprogress", "function main() return flux.ui.Detail { flux.ui.ProgressBar { value = -1 } } end"),
-    ]);
+            ),
+            (
+                "badlink",
+                "function main() return flux.ui.Detail { metadata = flux.ui.Detail.Metadata { flux.ui.Detail.Metadata.Link { title = 'x', url = 'javascript:alert(1)' } } } end",
+            ),
+            ("badprogress", "function main() return flux.ui.Detail { flux.ui.ProgressBar { value = -1 } } end"),
+        ],
+    );
     let (_, v) = push_of(&h, "detail");
     let ViewNode::Detail(d) = v else { panic!() };
     assert_eq!(d.blocks.len(), 4);
@@ -300,13 +325,16 @@ end"#;
 
 #[test]
 fn form_builds_every_field_kind_with_rules_and_defaults() {
-    let (_d, h) = setup(&[], &[
-        ("form", FORM),
-        ("dupid", "function main() return flux.ui.Form { flux.ui.Form.TextField { id = 'a' }, flux.ui.Form.TextField { id = 'a' } } end"),
-        ("noid", "function main() return flux.ui.Form { flux.ui.Form.TextField { title = 'a' } } end"),
-        ("baddate", "function main() return flux.ui.Form { flux.ui.Form.DatePicker { id = 'd', min = '2026-02-30' } } end"),
-        ("nooptions", "function main() return flux.ui.Form { flux.ui.Form.Dropdown { id = 'd' } } end"),
-    ]);
+    let (_d, h) = setup(
+        &[],
+        &[
+            ("form", FORM),
+            ("dupid", "function main() return flux.ui.Form { flux.ui.Form.TextField { id = 'a' }, flux.ui.Form.TextField { id = 'a' } } end"),
+            ("noid", "function main() return flux.ui.Form { flux.ui.Form.TextField { title = 'a' } } end"),
+            ("baddate", "function main() return flux.ui.Form { flux.ui.Form.DatePicker { id = 'd', min = '2026-02-30' } } end"),
+            ("nooptions", "function main() return flux.ui.Form { flux.ui.Form.Dropdown { id = 'd' } } end"),
+        ],
+    );
     let (_, v) = push_of(&h, "form");
     let ViewNode::Form(f) = v else { panic!() };
     assert_eq!(f.submit_title.as_deref(), Some("Save"));
@@ -353,11 +381,7 @@ fn form_events_validation_and_submit() {
     assert_eq!(h.wait_local("c", "changed"), "\"bob\"");
 
     let values = |name: &str| {
-        vec![
-            ("name".to_string(), FieldValue::Text(name.into())),
-            ("tos".to_string(), FieldValue::Bool(true)),
-            ("tags".to_string(), FieldValue::List(vec!["x".into(), "y".into()])),
-        ]
+        vec![("name".to_string(), FieldValue::Text(name.into())), ("tos".to_string(), FieldValue::Bool(true)), ("tags".to_string(), FieldValue::List(vec!["x".into(), "y".into()]))]
     };
     // per-field validator
     h.handle.send(RuntimeRequest::FormSubmit { view_id, values: values("bad") });
@@ -430,11 +454,14 @@ fn state_changes_are_coalesced_into_one_minimal_patch_with_stable_callback_ids()
 
 #[test]
 fn unchanged_state_produces_no_update() {
-    let (_d, h) = setup(&[], &[(
-        "noop",
-        r#"function main() return flux.ui.view { state = { x = 1 }, render = function(self)
+    let (_d, h) = setup(
+        &[],
+        &[(
+            "noop",
+            r#"function main() return flux.ui.view { state = { x = 1 }, render = function(self)
              return flux.ui.List { flux.ui.List.Item { key = "k", title = "t", actions = { flux.ui.Action { title = "same", on_action = function() self:set { x = 1 } end } } } } end } end"#,
-    )]);
+        )],
+    );
     let (view_id, view) = push_of(&h, "noop");
     h.handle.send(RuntimeRequest::InvokeAction { view_id, action_id: first_action(&view) });
     assert!(updates(h.drain_for(Duration::from_millis(250))).is_empty());
@@ -442,16 +469,19 @@ fn unchanged_state_produces_no_update() {
 
 #[test]
 fn render_errors_keep_the_last_screen_and_recover() {
-    let (_d, h) = setup(&[], &[(
-        "bad",
-        r#"function main() return flux.ui.view { state = { boom = false },
+    let (_d, h) = setup(
+        &[],
+        &[(
+            "bad",
+            r#"function main() return flux.ui.view { state = { boom = false },
              render = function(self)
                if self.state.boom then error("exploded") end
                return flux.ui.List { flux.ui.List.Item { key = "k", title = "ok",
                  actions = { flux.ui.Action { title = "boom", on_action = function() self:set { boom = true } end },
                              flux.ui.Action { title = "fix", on_action = function() self:set { boom = false } end } } } }
              end } end"#,
-    )]);
+        )],
+    );
     let (view_id, view) = push_of(&h, "bad");
     let l = list(view);
     let (boom, fix) = (l.item(0).unwrap().actions[0].actions[0].id, l.item(0).unwrap().actions[0].actions[1].id);
@@ -464,11 +494,14 @@ fn render_errors_keep_the_last_screen_and_recover() {
 
 #[test]
 fn state_is_read_only_and_set_is_forbidden_inside_render() {
-    let (_d, h) = setup(&[], &[
-        ("ro", "function main() return flux.ui.view { state = { a = 1 }, render = function(self) self.state.a = 2 return flux.ui.List {} end } end"),
-        ("inrender", "function main() return flux.ui.view { render = function(self) self:set { a = 1 } return flux.ui.List {} end } end"),
-        ("norender", "function main() return flux.ui.view { state = {} } end"),
-    ]);
+    let (_d, h) = setup(
+        &[],
+        &[
+            ("ro", "function main() return flux.ui.view { state = { a = 1 }, render = function(self) self.state.a = 2 return flux.ui.List {} end } end"),
+            ("inrender", "function main() return flux.ui.view { render = function(self) self:set { a = 1 } return flux.ui.List {} end } end"),
+            ("norender", "function main() return flux.ui.view { state = {} } end"),
+        ],
+    );
     assert!(error_of(&h, "ro").contains("read-only"));
     assert!(error_of(&h, "inrender").contains("while rendering"));
     assert!(error_of(&h, "norender").contains("render"));
@@ -476,9 +509,11 @@ fn state_is_read_only_and_set_is_forbidden_inside_render() {
 
 #[test]
 fn search_and_selection_events_reach_the_view_and_remote_search_is_latest_wins() {
-    let (_d, h) = setup(&["process"], &[(
-        "search",
-        r#"
+    let (_d, h) = setup(
+        &["process"],
+        &[(
+            "search",
+            r#"
 local ui = flux.ui
 function main()
   return ui.view {
@@ -497,7 +532,8 @@ function main()
     end,
   }
 end"#,
-    )]);
+        )],
+    );
     let (view_id, view) = push_of(&h, "search");
     let ViewNode::List(l) = &view else { panic!() };
     assert!(l.events.search_change && l.events.selection_change && !l.filtering);
@@ -515,9 +551,11 @@ end"#,
 
 #[test]
 fn closing_a_view_cancels_its_tasks_and_blocks_late_updates() {
-    let (_d, h) = setup(&["process"], &[(
-        "ticker",
-        r#"
+    let (_d, h) = setup(
+        &["process"],
+        &[(
+            "ticker",
+            r#"
 function main()
   return flux.ui.view {
     state = { n = 0 },
@@ -532,7 +570,8 @@ function main()
     render = function(self) return flux.ui.List { flux.ui.List.Item { key = "n", title = tostring(self.state.n) } } end,
   }
 end"#,
-    )]);
+        )],
+    );
     let (view_id, _) = push_of(&h, "ticker");
     let _ = next_update(&h);
     let _ = next_update(&h);
@@ -544,11 +583,14 @@ end"#,
 
 #[test]
 fn key_bindings_become_callbacks_and_lifecycle_hooks_run() {
-    let (_d, h) = setup(&[], &[(
-        "keys",
-        r#"function main() return flux.ui.List { on_key = { ["ctrl+d"] = function() flux.storage.set("key", "d") end },
+    let (_d, h) = setup(
+        &[],
+        &[(
+            "keys",
+            r#"function main() return flux.ui.List { on_key = { ["ctrl+d"] = function() flux.storage.set("key", "d") end },
              flux.ui.List.Item { key = "a", title = "a" } } end"#,
-    )]);
+        )],
+    );
     let (view_id, view) = push_of(&h, "keys");
     let ViewNode::List(l) = view else { panic!() };
     assert_eq!(l.events.key_bindings.len(), 1);
@@ -559,10 +601,13 @@ fn key_bindings_become_callbacks_and_lifecycle_hooks_run() {
 
 #[test]
 fn on_appear_and_on_disappear_follow_the_screen_lifetime() {
-    let (_d, h) = setup(&[], &[(
-        "life",
-        r#"function main() return flux.ui.view { render = function(self) return flux.ui.List { on_appear = function() flux.storage.set("appeared", true) end, on_disappear = function() flux.storage.set("gone", true) end } end } end"#,
-    )]);
+    let (_d, h) = setup(
+        &[],
+        &[(
+            "life",
+            r#"function main() return flux.ui.view { render = function(self) return flux.ui.List { on_appear = function() flux.storage.set("appeared", true) end, on_disappear = function() flux.storage.set("gone", true) end } end } end"#,
+        )],
+    );
     let (view_id, _) = push_of(&h, "life");
     h.wait_local("c", "appeared");
     h.handle.send(RuntimeRequest::ViewClosed { view_id });
@@ -595,11 +640,14 @@ fn image_urls_obey_network_permission_and_allowed_hosts() {
 
 #[test]
 fn set_search_replaces_the_search_text_of_the_screen() {
-    let (_d, h) = setup(&[], &[(
-        "s",
-        r#"function main() return flux.ui.view { render = function(self) return flux.ui.List { flux.ui.List.Item { key = "a", title = "a",
+    let (_d, h) = setup(
+        &[],
+        &[(
+            "s",
+            r#"function main() return flux.ui.view { render = function(self) return flux.ui.List { flux.ui.List.Item { key = "a", title = "a",
              actions = { flux.ui.Action { title = "clear", on_action = function() self:set_search("") end } } } } end } end"#,
-    )]);
+        )],
+    );
     let (id, v) = push_of(&h, "s");
     h.handle.send(RuntimeRequest::InvokeAction { view_id: id, action_id: first_action(&v) });
     let e = h.wait_event(|e| matches!(e, RuntimeEvent::Nav(NavEvent::SetSearch { .. })).then(|| e.clone()));
@@ -608,14 +656,26 @@ fn set_search_replaces_the_search_text_of_the_screen() {
 
 #[test]
 fn header_filter_is_checked_when_the_view_is_built() {
-    let (_d, h) = setup(&[], &[
-        ("ok", "function main() local ui = flux.ui return ui.List { filter = { all_label = 'Everything', options = { { value = 'a', title = 'A' } } }, ui.List.Section { key = 'a', items = { ui.List.Item { title = 'x' } } } } end"),
-        ("mine", "function main() local ui = flux.ui return ui.List { filter = { options = { { value = 'zzz' } } }, on_filter_change = function() end, ui.List.Section { key = 'a', items = {} } } end"),
-        ("nokey", "function main() local ui = flux.ui return ui.List { filter = { options = { { value = 'b' } } }, ui.List.Section { key = 'a', items = {} } } end"),
-        ("dup", "function main() local ui = flux.ui return ui.Grid { filter = { options = { { value = 'a' }, { value = 'a' } } }, ui.Grid.Section { key = 'a', items = {} } } end"),
-        ("empty", "function main() local ui = flux.ui return ui.List { filter = { options = {} } } end"),
-        ("grouped", "function main() local ui = flux.ui return ui.List { filter = { options = { { value = 'img' } } }, ui.List.Item { title = 'x', group = 'img' } } end"),
-    ]);
+    let (_d, h) = setup(
+        &[],
+        &[
+            (
+                "ok",
+                "function main() local ui = flux.ui return ui.List { filter = { all_label = 'Everything', options = { { value = 'a', title = 'A' } } }, ui.List.Section { key = 'a', items = { ui.List.Item { title = 'x' } } } } end",
+            ),
+            (
+                "mine",
+                "function main() local ui = flux.ui return ui.List { filter = { options = { { value = 'zzz' } } }, on_filter_change = function() end, ui.List.Section { key = 'a', items = {} } } end",
+            ),
+            ("nokey", "function main() local ui = flux.ui return ui.List { filter = { options = { { value = 'b' } } }, ui.List.Section { key = 'a', items = {} } } end"),
+            (
+                "dup",
+                "function main() local ui = flux.ui return ui.Grid { filter = { options = { { value = 'a' }, { value = 'a' } } }, ui.Grid.Section { key = 'a', items = {} } } end",
+            ),
+            ("empty", "function main() local ui = flux.ui return ui.List { filter = { options = {} } } end"),
+            ("grouped", "function main() local ui = flux.ui return ui.List { filter = { options = { { value = 'img' } } }, ui.List.Item { title = 'x', group = 'img' } } end"),
+        ],
+    );
     let (_, v) = push_of(&h, "grouped");
     assert_eq!(list(v).item(0).unwrap().group.as_deref(), Some("img"), "options may name an item group instead of a section");
     let (_, v) = push_of(&h, "ok");
@@ -630,13 +690,16 @@ fn header_filter_is_checked_when_the_view_is_built() {
 
 #[test]
 fn pinnable_scopes_the_pins_to_the_extension() {
-    let (_d, h) = setup(&[], &[
-        ("plain", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a' } } end"),
-        ("on", "function main() return flux.ui.List { pinnable = true, flux.ui.List.Item { title = 'a' } } end"),
-        ("named", "function main() return flux.ui.Grid { pinnable = 'tiles', flux.ui.Grid.Item { content = 'x', title = 'a' } } end"),
-        ("bad", "function main() return flux.ui.List { pinnable = 3 } end"),
-        ("empty", "function main() return flux.ui.List { pinnable = '' } end"),
-    ]);
+    let (_d, h) = setup(
+        &[],
+        &[
+            ("plain", "function main() return flux.ui.List { flux.ui.List.Item { title = 'a' } } end"),
+            ("on", "function main() return flux.ui.List { pinnable = true, flux.ui.List.Item { title = 'a' } } end"),
+            ("named", "function main() return flux.ui.Grid { pinnable = 'tiles', flux.ui.Grid.Item { content = 'x', title = 'a' } } end"),
+            ("bad", "function main() return flux.ui.List { pinnable = 3 } end"),
+            ("empty", "function main() return flux.ui.List { pinnable = '' } end"),
+        ],
+    );
     let (_, v) = push_of(&h, "plain");
     assert_eq!(list(v).pin_scope, None, "not pinnable unless asked");
     let (_, v) = push_of(&h, "on");

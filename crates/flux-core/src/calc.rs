@@ -325,11 +325,7 @@ pub fn format(n: f64) -> String {
     let (mantissa, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
     let exp: i32 = exp.parse().unwrap_or(0);
     let trim = |s: &str| if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s.to_string() };
-    if (-5..12).contains(&exp) {
-        trim(&format!("{:.*}", (11 - exp).max(0) as usize, n))
-    } else {
-        format!("{}e{}{:02}", trim(mantissa), if exp < 0 { '-' } else { '+' }, exp.abs())
-    }
+    if (-5..12).contains(&exp) { trim(&format!("{:.*}", (11 - exp).max(0) as usize, n)) } else { format!("{}e{}{:02}", trim(mantissa), if exp < 0 { '-' } else { '+' }, exp.abs()) }
 }
 
 /// `true` for something that is really a calculation: not a lone number or name (which would put

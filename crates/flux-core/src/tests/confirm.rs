@@ -9,7 +9,10 @@ fn destructive_actions_ask_before_running_from_shortcuts_and_the_panel() {
     let mut kill = act(5, "Kill", Some("ctrl+x"));
     kill.style = ActionStyle::Destructive;
     kill.confirm = Some(Confirm { title: "Kill it?".into(), message: Some("This cannot be undone".into()) });
-    let v = ViewNode::List(ListView { sections: vec![section("s", None, vec![item("p", "Proc", vec![ActionSection { title: None, actions: vec![act(4, "Open", None), kill] }])])], ..Default::default() });
+    let v = ViewNode::List(ListView {
+        sections: vec![section("s", None, vec![item("p", "Proc", vec![ActionSection { title: None, actions: vec![act(4, "Open", None), kill] }])])],
+        ..Default::default()
+    });
     t.core.on_event(RuntimeEvent::Nav(NavEvent::Replace { old_view_id: 1, view_id: 2, view: v }));
     t.sent();
 

@@ -1,4 +1,9 @@
-use std::{cell::RefCell, path::PathBuf, rc::{Rc, Weak}, sync::Arc};
+use std::{
+    cell::RefCell,
+    path::PathBuf,
+    rc::{Rc, Weak},
+    sync::Arc,
+};
 
 use async_channel::Sender;
 use flux_api::{Capability, PermissionSet, PreferenceSpec, RuntimeEvent, SecretStore, Storage};

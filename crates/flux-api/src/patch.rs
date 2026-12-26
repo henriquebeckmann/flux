@@ -34,9 +34,18 @@ pub enum ViewPatch {
     /// The whole tree is replaced (different kind, or no cheaper description).
     Replace(ViewNode),
     /// `props` is the full view with its collection emptied: every non-collection field is overwritten.
-    List { props: Option<Box<ListView>>, sections: Vec<SectionOp<ListItem>> },
-    Grid { props: Option<Box<GridView>>, sections: Vec<SectionOp<GridItem>> },
-    Form { props: Option<Box<FormView>>, fields: Vec<ItemOp<Field>> },
+    List {
+        props: Option<Box<ListView>>,
+        sections: Vec<SectionOp<ListItem>>,
+    },
+    Grid {
+        props: Option<Box<GridView>>,
+        sections: Vec<SectionOp<GridItem>>,
+    },
+    Form {
+        props: Option<Box<FormView>>,
+        fields: Vec<ItemOp<Field>>,
+    },
 }
 
 impl ViewPatch {
@@ -126,9 +135,10 @@ fn diff_items<T: Keyed + Clone + PartialEq>(old: &[T], new: &[T]) -> Option<Vec<
     let old_by_key: HashMap<&str, &T> = old.iter().map(|t| (t.key(), t)).collect();
     for item in new {
         if let Some(prev) = old_by_key.get(item.key())
-            && *prev != item {
-                ops.push(ItemOp::Update { key: item.key().to_string(), item: item.clone() });
-            }
+            && *prev != item
+        {
+            ops.push(ItemOp::Update { key: item.key().to_string(), item: item.clone() });
+        }
     }
     Some(ops)
 }
@@ -196,14 +206,7 @@ fn grid_props(v: &GridView) -> GridView {
 }
 
 fn form_props(v: &FormView) -> FormView {
-    FormView {
-        title: v.title.clone(),
-        submit_title: v.submit_title.clone(),
-        is_loading: v.is_loading,
-        fields: vec![],
-        actions: v.actions.clone(),
-        events: v.events.clone(),
-    }
+    FormView { title: v.title.clone(), submit_title: v.submit_title.clone(), is_loading: v.is_loading, fields: vec![], actions: v.actions.clone(), events: v.events.clone() }
 }
 
 /// `None` = the trees are identical.
@@ -403,12 +406,7 @@ mod tests {
 
     #[test]
     fn form_fields_are_matched_by_id() {
-        let f = |ids: &[&str]| {
-            ViewNode::Form(FormView {
-                fields: ids.iter().map(|i| Field::new(i, FieldKind::Text)).collect(),
-                ..Default::default()
-            })
-        };
+        let f = |ids: &[&str]| ViewNode::Form(FormView { fields: ids.iter().map(|i| Field::new(i, FieldKind::Text)).collect(), ..Default::default() });
         roundtrip(&f(&["a", "b", "c"]), &f(&["c", "a"])).unwrap();
         let mut b = f(&["a", "b"]);
         if let ViewNode::Form(v) = &mut b {
@@ -459,7 +457,10 @@ mod tests {
                         it.detail = match rnd(3) {
                             0 => None,
                             1 => Some(ItemDetail { blocks: vec![DetailBlock::Markdown(format!("m{}", rnd(3)))], metadata: vec![] }),
-                            _ => Some(ItemDetail { blocks: vec![DetailBlock::Markdown(format!("m{}", rnd(3))), DetailBlock::ProgressBar { value: Some(0.5), label: None }], metadata: vec![MetaItem::Label { title: "T".into(), text: format!("v{}", rnd(3)), icon: None }, MetaItem::Separator] }),
+                            _ => Some(ItemDetail {
+                                blocks: vec![DetailBlock::Markdown(format!("m{}", rnd(3))), DetailBlock::ProgressBar { value: Some(0.5), label: None }],
+                                metadata: vec![MetaItem::Label { title: "T".into(), text: format!("v{}", rnd(3)), icon: None }, MetaItem::Separator],
+                            }),
                         };
                         it
                     })

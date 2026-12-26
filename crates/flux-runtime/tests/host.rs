@@ -60,7 +60,10 @@ fn storage_and_secrets_are_served_by_the_launcher() {
     let _serial = serial();
     let d = one(
         "",
-        &[("main", "function main()\n  flux.storage.set('k', { n = 7 })\n  flux.storage.secure.set('tok', 'abc')\n  flux.storage.set('back', { got = flux.storage.secure.get('tok'), n = flux.storage.get('k').n })\nend")],
+        &[(
+            "main",
+            "function main()\n  flux.storage.set('k', { n = 7 })\n  flux.storage.secure.set('tok', 'abc')\n  flux.storage.set('back', { got = flux.storage.secure.get('tok'), n = flux.storage.get('k').n })\nend",
+        )],
     );
     let h = start_host(d.path(), SandboxMode::Off, |_| {});
     h.run("x:main");
@@ -74,8 +77,10 @@ fn privileged_calls_are_performed_by_the_launcher_after_its_own_check() {
     let _serial = serial();
     let d = one(
         "permissions = { 'process.execute' }, grants = { exec = { 'echo' } }",
-        &[("main", "function main()\n  local r = flux.process.exec('echo', { 'hi' })\n  flux.storage.set('out', { out = r.stdout, ok = r.success })\nend"),
-          ("bad", "function main() flux.process.exec('true') end")],
+        &[
+            ("main", "function main()\n  local r = flux.process.exec('echo', { 'hi' })\n  flux.storage.set('out', { out = r.stdout, ok = r.success })\nend"),
+            ("bad", "function main() flux.process.exec('true') end"),
+        ],
     );
     let h = start_host(d.path(), SandboxMode::Off, |_| {});
     h.run("x:main");
@@ -90,8 +95,8 @@ fn a_host_that_lies_about_its_permissions_is_still_refused_by_the_broker() {
     let _serial = serial();
     // The extension declares nothing. Even if its host skipped the first check, the launcher's
     // own policy decides: simulate that by asking the broker directly through the wire.
-    use std::os::unix::net::UnixStream;
     use flux_api::wire::*;
+    use std::os::unix::net::UnixStream;
     let (a, b) = UnixStream::pair().unwrap();
     let sink = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let s2 = sink.clone();
@@ -149,7 +154,15 @@ fn killing_the_host_is_a_crash_and_the_extension_comes_back() {
     assert!(!pids.is_empty());
     // only our child: match by parent pid
     let me = std::process::id();
-    let mine: Vec<i32> = pids.into_iter().filter(|p| std::fs::read_to_string(format!("/proc/{p}/stat")).ok().and_then(|s| s.rsplit(')').next().and_then(|r| r.split_whitespace().nth(1).map(String::from))).is_some_and(|ppid| ppid == me.to_string())).collect();
+    let mine: Vec<i32> = pids
+        .into_iter()
+        .filter(|p| {
+            std::fs::read_to_string(format!("/proc/{p}/stat"))
+                .ok()
+                .and_then(|s| s.rsplit(')').next().and_then(|r| r.split_whitespace().nth(1).map(String::from)))
+                .is_some_and(|ppid| ppid == me.to_string())
+        })
+        .collect();
     assert_eq!(mine.len(), 1, "{mine:?}");
     unsafe { libc::kill(mine[0], libc::SIGKILL) };
     let reason = h.wait_event(|e| if let RuntimeEvent::ExtensionCrashed { reason, .. } = e { Some(reason.clone()) } else { None });
@@ -172,7 +185,6 @@ fn a_strictly_confined_host_works_and_says_so() {
     push(&h);
     assert_eq!(isolation(&h), "process, confined");
 }
-
 
 // ------------------------------------------------------------------ helpers for process checks
 
@@ -246,8 +258,22 @@ fn the_kernel_confines_a_host_without_the_network_capability() {
     }
     // what it must not
     for denied in [
-        "write_own_dir", "write_tmp", "read_etc_passwd", "read_home", "read_ssh", "read_other_proc_environ", "socket_unix", "socket_inet",
-        "socket_packet", "execve", "fork", "ptrace", "kill_parent", "tgkill_other", "unshare_userns", "bpf",
+        "write_own_dir",
+        "write_tmp",
+        "read_etc_passwd",
+        "read_home",
+        "read_ssh",
+        "read_other_proc_environ",
+        "socket_unix",
+        "socket_inet",
+        "socket_packet",
+        "execve",
+        "fork",
+        "ptrace",
+        "kill_parent",
+        "tgkill_other",
+        "unshare_userns",
+        "bpf",
     ] {
         assert!(r[denied].starts_with("errno"), "{denied} was allowed: {}", r[denied]);
     }
@@ -334,10 +360,8 @@ fn a_host_that_stops_answering_pings_is_killed() {
 #[test]
 fn cancelling_a_command_kills_the_process_the_launcher_started_for_it() {
     let _serial = serial();
-    let d = one(
-        "permissions = { 'process.execute' }, grants = { exec = { 'sleep' } }",
-        &[("main", "function main() flux.process.exec('sleep', { '31.11' }, { timeout = 60 }) end")],
-    );
+    let d =
+        one("permissions = { 'process.execute' }, grants = { exec = { 'sleep' } }", &[("main", "function main() flux.process.exec('sleep', { '31.11' }, { timeout = 60 }) end")]);
     let h = start_host(d.path(), SandboxMode::Off, |_| {});
     h.run("x:main");
     wait_until("the command's child to start", || !sleepers("31.11").is_empty());
@@ -349,10 +373,8 @@ fn cancelling_a_command_kills_the_process_the_launcher_started_for_it() {
 #[test]
 fn disabling_an_extension_and_crashing_it_leave_no_children_behind() {
     let _serial = serial();
-    let d = one(
-        "permissions = { 'process.execute' }, grants = { exec = { 'sleep' } }",
-        &[("main", "function main() flux.process.exec('sleep', { '32.22' }, { timeout = 60 }) end")],
-    );
+    let d =
+        one("permissions = { 'process.execute' }, grants = { exec = { 'sleep' } }", &[("main", "function main() flux.process.exec('sleep', { '32.22' }, { timeout = 60 }) end")]);
     let h = start_host(d.path(), SandboxMode::Off, |_| {});
     h.run("x:main");
     wait_until("child", || !sleepers("32.22").is_empty());
@@ -395,7 +417,6 @@ fn a_cgroup_scope_carries_the_limits_when_systemd_is_available() {
     assert_eq!(read("memory.max"), (300u64 * 1024 * 1024).to_string());
     assert_eq!(read("pids.max"), "40");
 }
-
 
 // ------------------------------------------------------------------ a misbehaving host
 
@@ -457,7 +478,11 @@ fn a_host_speaking_an_unsupported_protocol_version_is_refused() {
 fn unknown_message_kinds_from_a_newer_host_are_ignored() {
     let _serial = serial();
     let d = one("", &[("main", LIST)]);
-    let body = format!("{}\n{}\nsleep 30", send_frame(r#"{"v":7,"id":1,"body":{"kind":"telemetry","x":1}}"#), send_frame(r#"{"v":1,"id":2,"body":{"kind":"call","call":{"op":"brand_new"}}}"#));
+    let body = format!(
+        "{}\n{}\nsleep 30",
+        send_frame(r#"{"v":7,"id":1,"body":{"kind":"telemetry","x":1}}"#),
+        send_frame(r#"{"v":1,"id":2,"body":{"kind":"call","call":{"op":"brand_new"}}}"#)
+    );
     let exe = fake_host(d.path(), &body);
     let h = start_host_in(d.path(), &d.path().join(".data"), exe, SandboxMode::Off, |_| {});
     // Nothing crashes: the launcher answers the unknown call with an error and carries on.
@@ -494,10 +519,7 @@ fn status_reports_the_host_process_its_memory_and_its_state() {
 #[test]
 fn status_counts_background_processes_started_for_the_extension() {
     let _serial = serial();
-    let d = one(
-        "permissions = { 'process.execute' }, grants = { exec = { 'sleep' } }",
-        &[("main", "function main() flux.process.spawn('sleep', { '33.33' }) end")],
-    );
+    let d = one("permissions = { 'process.execute' }, grants = { exec = { 'sleep' } }", &[("main", "function main() flux.process.spawn('sleep', { '33.33' }) end")]);
     let h = start_host(d.path(), SandboxMode::Off, |_| {});
     h.run("x:main");
     wait_until("one tracked child", || h.handle.stats().iter().any(|s| s.name == "x" && s.children == 1));
@@ -521,7 +543,12 @@ fn http_is_performed_by_the_launcher_and_binary_bodies_survive() {
     });
     let d = one(
         "permissions = { 'network' }, allowed_hosts = { '127.0.0.1' }",
-        &[("main", &format!("function main()\n  local r = flux.http.get('http://127.0.0.1:{port}/bin')\n  local sum = 0\n  for i = 1, #r.body do sum = sum + r.body:byte(i) end\n  flux.storage.set('out', {{ status = r.status, len = #r.body, sum = sum }})\nend"))],
+        &[(
+            "main",
+            &format!(
+                "function main()\n  local r = flux.http.get('http://127.0.0.1:{port}/bin')\n  local sum = 0\n  for i = 1, #r.body do sum = sum + r.body:byte(i) end\n  flux.storage.set('out', {{ status = r.status, len = #r.body, sum = sum }})\nend"
+            ),
+        )],
     );
     let h = start_host(d.path(), SandboxMode::Off, |_| {});
     h.run("x:main");

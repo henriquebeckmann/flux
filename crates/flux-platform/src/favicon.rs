@@ -43,9 +43,10 @@ pub fn fetch_blocking(key: &str, dir: &Path) -> Result<PathBuf, String> {
         candidates = icon_links(&String::from_utf8_lossy(&html), &page_url);
     }
     if let Ok(default) = origin.join("/favicon.ico")
-        && !candidates.contains(&default) {
-            candidates.push(default);
-        }
+        && !candidates.contains(&default)
+    {
+        candidates.push(default);
+    }
     let mut last = "no icon found".to_string();
     for url in candidates.into_iter().take(MAX_CANDIDATES) {
         let bytes = if same_host(&url, &origin) {
@@ -81,10 +82,11 @@ impl Site {
     async fn connect(origin: &Url) -> Result<Site, String> {
         let host = origin.host_str().ok_or("no host")?.to_string();
         let port = origin.port_or_known_default().unwrap_or(80);
-        let mut builder = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(Duration::from_secs(10))
-            .user_agent(concat!("Flux/", env!("CARGO_PKG_VERSION"), " (favicon loader)"));
+        let mut builder = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(10)).user_agent(concat!(
+            "Flux/",
+            env!("CARGO_PKG_VERSION"),
+            " (favicon loader)"
+        ));
         if host.parse::<IpAddr>().is_err() {
             let addr: SocketAddr = tokio::net::lookup_host((host.as_str(), port)).await.map_err(|e| format!("cannot resolve {host}: {e}"))?.next().ok_or("no address")?;
             builder = builder.resolve(&host, addr);
@@ -144,7 +146,13 @@ pub fn icon_links(html: &str, page: &Url) -> Vec<Url> {
         }
         let Ok(url) = page.join(href.trim()) else { continue };
         let path = url.path().to_ascii_lowercase();
-        let score = if path.ends_with(".ico") { 1 } else if touch { 2 } else { 3 };
+        let score = if path.ends_with(".ico") {
+            1
+        } else if touch {
+            2
+        } else {
+            3
+        };
         if !found.iter().any(|(_, u)| *u == url) {
             found.push((score, url));
         }
@@ -219,7 +227,10 @@ mod tests {
 
     /// A 2-image ICO (16 and 128 px) as a site would serve it.
     fn ico() -> Vec<u8> {
-        use image::{ExtendedColorType, codecs::ico::{IcoEncoder, IcoFrame}};
+        use image::{
+            ExtendedColorType,
+            codecs::ico::{IcoEncoder, IcoFrame},
+        };
         let frame = |n: u32| IcoFrame::as_png(&vec![200u8; (n * n * 4) as usize], n, n, ExtendedColorType::Rgba8).unwrap();
         let mut out = vec![];
         IcoEncoder::new(&mut out).encode_images(&[frame(16), frame(128)]).unwrap();

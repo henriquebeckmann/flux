@@ -137,7 +137,13 @@ pub fn shell_output(command: &str, output: Option<&ShellOutput>) -> Native {
             actions: vec![ids.action("Run Again", NativeAction::RerunShell(command.into())), ids.action("Run in Background", NativeAction::RunShell(command.into()))],
         });
     }
-    let node = ViewNode::Detail(DetailView { title: Some("Output".into()), is_loading: output.is_none(), blocks: vec![DetailBlock::Markdown(md)], actions: sections, ..Default::default() });
+    let node = ViewNode::Detail(DetailView {
+        title: Some("Output".into()),
+        is_loading: output.is_none(),
+        blocks: vec![DetailBlock::Markdown(md)],
+        actions: sections,
+        ..Default::default()
+    });
     Native { node, actions: ids.map }
 }
 

@@ -112,10 +112,7 @@ fn shell_history_detail_is_toggled_by_ctrl_d_and_the_panel_and_remembered() {
     let mut t = T::new(60);
     t.select("Search Shell History");
     t.core.activate();
-    let entries = vec![
-        shell::Entry { command: "FOO=1 cargo test".into(), at: Some(1_719_664_199) },
-        shell::Entry { command: "ls".into(), at: None },
-    ];
+    let entries = vec![shell::Entry { command: "FOO=1 cargo test".into(), at: Some(1_719_664_199) }, shell::Entry { command: "ls".into(), at: None }];
     t.core.set_shell_history(shell::History { shell: "Zsh".into(), entries, utc_offset: -3 * 3600 });
     assert!(!t.core.shows_item_detail());
     assert!(t.core.item_detail().is_none());

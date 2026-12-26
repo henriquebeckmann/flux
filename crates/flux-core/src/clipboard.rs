@@ -104,7 +104,9 @@ pub fn is_email(text: &str) -> bool {
     let Some((local, domain)) = t.split_once('@') else { return false };
     let local_ok = !local.is_empty() && local.chars().all(|c| c.is_ascii_alphanumeric() || "._%+-".contains(c));
     let labels: Vec<&str> = domain.split('.').collect();
-    let domain_ok = labels.len() >= 2 && labels.iter().all(|l| !l.is_empty() && !l.starts_with('-') && !l.ends_with('-') && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')) && labels.last().is_some_and(|tld| tld.len() >= 2);
+    let domain_ok = labels.len() >= 2
+        && labels.iter().all(|l| !l.is_empty() && !l.starts_with('-') && !l.ends_with('-') && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+        && labels.last().is_some_and(|tld| tld.len() >= 2);
     local_ok && domain_ok
 }
 
@@ -147,7 +149,13 @@ pub fn file_name(path: &str) -> &str {
 /// The text shown for a row: the first non-blank line of text (cut), the link, the colour, `Image (756×133)`, or the file name(s).
 pub fn title(e: &ClipEntry) -> String {
     match e.kind {
-        ClipKind::Image => if e.info.is_empty() { "Image".into() } else { format!("Image ({})", e.info) },
+        ClipKind::Image => {
+            if e.info.is_empty() {
+                "Image".into()
+            } else {
+                format!("Image ({})", e.info)
+            }
+        }
         ClipKind::Files => {
             let paths = paths(&e.content);
             match paths.as_slice() {

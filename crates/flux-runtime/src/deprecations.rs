@@ -17,10 +17,7 @@ pub const DEPRECATED: &[Deprecated] = &[
 
 impl Deprecated {
     pub fn message(&self) -> String {
-        format!(
-            "{} is deprecated since Flux {}; use {} (it may be removed in API {})",
-            self.pattern, self.since, self.replacement, self.removal_api
-        )
+        format!("{} is deprecated since Flux {}; use {} (it may be removed in API {})", self.pattern, self.since, self.replacement, self.removal_api)
     }
 }
 

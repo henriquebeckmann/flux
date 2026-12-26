@@ -39,9 +39,7 @@ impl Core {
     pub fn filter_rows(&self) -> Vec<(String, bool)> {
         let Some(f) = self.view_filter() else { return vec![] };
         let cur = self.nav.top().filter.as_deref();
-        std::iter::once((f.all_label.clone(), cur.is_none()))
-            .chain(f.options.iter().map(|o| (o.title.clone(), cur == Some(o.value.as_str()))))
-            .collect()
+        std::iter::once((f.all_label.clone(), cur.is_none())).chain(f.options.iter().map(|o| (o.title.clone(), cur == Some(o.value.as_str())))).collect()
     }
 
     /// Highlighted row of the open filter menu.
@@ -102,10 +100,11 @@ impl Core {
         top.selected_key = None;
         self.resync_selection();
         if let Screen::View { view_id, node, .. } = self.screen()
-            && node.events().is_some_and(|e| e.filter_change) {
-                let view_id = *view_id;
-                self.runtime.send(RuntimeRequest::FilterChanged { view_id, value });
-            }
+            && node.events().is_some_and(|e| e.filter_change)
+        {
+            let view_id = *view_id;
+            self.runtime.send(RuntimeRequest::FilterChanged { view_id, value });
+        }
     }
 
     /// Ctrl+K. Returns whether a panel is now open.
@@ -146,7 +145,14 @@ impl Core {
                     }
                 }
                 // Applications and the Settings / Calculator History screens only list their own actions.
-                if app.is_none() && cmd.id != BUILTIN_SETTINGS && cmd.id != BUILTIN_CALCULATOR && cmd.id != BUILTIN_EMOJIS && cmd.id != BUILTIN_SHELL && cmd.id != BUILTIN_SHELL_EXEC && cmd.id != BUILTIN_CLIPBOARD {
+                if app.is_none()
+                    && cmd.id != BUILTIN_SETTINGS
+                    && cmd.id != BUILTIN_CALCULATOR
+                    && cmd.id != BUILTIN_EMOJIS
+                    && cmd.id != BUILTIN_SHELL
+                    && cmd.id != BUILTIN_SHELL_EXEC
+                    && cmd.id != BUILTIN_CLIPBOARD
+                {
                     if let Some(ext) = &cmd.extension {
                         let prefs = format!("{ext}:__preferences");
                         if cmd.id != prefs && self.extension_commands.iter().any(|c| c.id == prefs) {
@@ -179,20 +185,23 @@ impl Core {
             }
             Screen::View { .. } => {
                 let pinned = self.selected_pinned();
-                self.selected_sections().map(|(view_id, s)| ActionPanelModel::from_sections(view_id, &s)).map(|mut m| {
-                    if let Some(pinned) = pinned {
-                        m.push(PanelEntry {
-                            section: None,
-                            title: if pinned { "Unpin" } else { "Pin" }.into(),
-                            description: None,
-                            shortcut: Shortcut::parse("ctrl+shift+p").ok(),
-                            style: ActionStyle::Default,
-                            confirm: None,
-                            target: PanelTarget::TogglePin,
-                        });
-                    }
-                    m
-                }).filter(|m| !m.is_empty())
+                self.selected_sections()
+                    .map(|(view_id, s)| ActionPanelModel::from_sections(view_id, &s))
+                    .map(|mut m| {
+                        if let Some(pinned) = pinned {
+                            m.push(PanelEntry {
+                                section: None,
+                                title: if pinned { "Unpin" } else { "Pin" }.into(),
+                                description: None,
+                                shortcut: Shortcut::parse("ctrl+shift+p").ok(),
+                                style: ActionStyle::Default,
+                                confirm: None,
+                                target: PanelTarget::TogglePin,
+                            });
+                        }
+                        m
+                    })
+                    .filter(|m| !m.is_empty())
             }
             Screen::Loading { .. } => None,
         };
@@ -213,7 +222,8 @@ impl Core {
         let effects = match entry.target {
             PanelTarget::Runtime { view_id, action_id } => match entry.confirm {
                 Some(c) => {
-                    self.confirm = Some(Confirmation { title: c.title, message: c.message, destructive: entry.style == ActionStyle::Destructive, view_id, action_id, command: None });
+                    self.confirm =
+                        Some(Confirmation { title: c.title, message: c.message, destructive: entry.style == ActionStyle::Destructive, view_id, action_id, command: None });
                     vec![]
                 }
                 None => self.invoke(view_id, action_id),

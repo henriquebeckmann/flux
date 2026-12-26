@@ -3,7 +3,10 @@
 
 mod common;
 
-use std::{sync::Arc, time::{Duration, Instant}};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use common::*;
 use flux_api::*;
@@ -14,10 +17,13 @@ fn limits() -> Limits {
 
 fn setup(body: &str) -> (tempfile::TempDir, Harness) {
     let d = tempfile::tempdir().unwrap();
-    ext(d.path(), "evil", &[], &[("attack", "no-view"), ("ping", "no-view")], &[
-        ("commands/attack.lua", body),
-        ("commands/ping.lua", "function main() flux.storage.set('alive', os.clock()) end"),
-    ]);
+    ext(
+        d.path(),
+        "evil",
+        &[],
+        &[("attack", "no-view"), ("ping", "no-view")],
+        &[("commands/attack.lua", body), ("commands/ping.lua", "function main() flux.storage.set('alive', os.clock()) end")],
+    );
     ext(d.path(), "bystander", &[], &[("ping", "no-view")], &[("commands/ping.lua", "function main() flux.storage.set('pong', 1) end")]);
     let h = start_with(d.path(), limits(), Arc::new(MemSecretStore::default()));
     let _ = h.next();
@@ -54,10 +60,7 @@ fn pcall_cannot_swallow_the_limit() {
 
 #[test]
 fn nested_pcall_cannot_swallow_the_limit() {
-    attack(
-        "function main() while true do pcall(pcall, pcall, function() while true do pcall(function() while true do end end) end end) end end",
-        "execution limit",
-    );
+    attack("function main() while true do pcall(pcall, pcall, function() while true do pcall(function() while true do end end) end end) end end", "execution limit");
 }
 
 #[test]
@@ -72,10 +75,7 @@ fn xpcall_swallowing_loop() {
 
 #[test]
 fn coroutine_resume_cannot_swallow_the_limit() {
-    attack(
-        "function main() local co = coroutine.create(function() while true do end end) while true do coroutine.resume(co) end end",
-        "execution limit",
-    );
+    attack("function main() local co = coroutine.create(function() while true do end end) while true do coroutine.resume(co) end end", "execution limit");
 }
 
 #[test]
@@ -106,9 +106,14 @@ fn string_rep_bomb() {
 #[test]
 fn legitimate_pcall_and_coroutines_still_work() {
     let d = tempfile::tempdir().unwrap();
-    ext(d.path(), "ok", &[], &[("t", "no-view")], &[(
-        "commands/t.lua",
-        r#"function main()
+    ext(
+        d.path(),
+        "ok",
+        &[],
+        &[("t", "no-view")],
+        &[(
+            "commands/t.lua",
+            r#"function main()
   local ok, err = pcall(error, "boom")
   assert(not ok and err == "boom")
   local ok2, v = pcall(function() return 42 end)
@@ -125,7 +130,8 @@ fn legitimate_pcall_and_coroutines_still_work() {
   assert(so == false)
   flux.storage.set("done", "yes")
 end"#,
-    )]);
+        )],
+    );
     let h = start_with(d.path(), Limits { slice_ms: 3000, ..limits() }, Arc::new(MemSecretStore::default()));
     let _ = h.next();
     h.run("ok:t");

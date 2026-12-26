@@ -5,7 +5,10 @@
 use std::collections::HashMap;
 
 use flux_api::{Field, FieldKind, FieldValue, FormView};
-use flux_core::{Core, FormState, dates::{Date, days_in_month, today_utc}};
+use flux_core::{
+    Core, FormState,
+    dates::{Date, days_in_month, today_utc},
+};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight, IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, ScrollHandle, Styled,
     Subscription, Window, div, prelude::*, px,
@@ -208,7 +211,11 @@ impl FormUi {
             Outcome::FileEnter => {
                 // Enter in the path box adds the typed path; on the chips it opens the portal
                 let typed = self.path_inputs.get(&field.id).map(|i| i.read(cx).text().trim().to_string()).unwrap_or_default();
-                if typed.is_empty() { self.browse(&field, cx) } else { self.add_typed_path(&field, &typed, &state, cx) }
+                if typed.is_empty() {
+                    self.browse(&field, cx)
+                } else {
+                    self.add_typed_path(&field, &typed, &state, cx)
+                }
                 true
             }
         };
@@ -368,7 +375,17 @@ impl FormUi {
                 let mut col = div().w_full().flex().flex_col().gap_1().child(header);
                 if is_open {
                     let cursor = self.pickers.cursor.get(&id).copied().unwrap_or(0);
-                    let mut list = div().w_full().max_h(px(180.)).overflow_hidden().rounded_md().border_1().border_color(theme::border()).bg(theme::panel_background()).flex().flex_col().py_1();
+                    let mut list = div()
+                        .w_full()
+                        .max_h(px(180.))
+                        .overflow_hidden()
+                        .rounded_md()
+                        .border_1()
+                        .border_color(theme::border())
+                        .bg(theme::panel_background())
+                        .flex()
+                        .flex_col()
+                        .py_1();
                     let mut last_section: Option<&Option<String>> = None;
                     for (i, o) in options.iter().enumerate() {
                         if last_section != Some(&o.section) {
@@ -438,7 +455,11 @@ impl FormUi {
             }
             FieldKind::DatePicker { include_time, min, max } => {
                 let value = state.text(&id).to_string();
-                let shown = if value.is_empty() { f.placeholder.clone().unwrap_or_else(|| if *include_time { "Pick a date and time".into() } else { "Pick a date".into() }) } else { value.replace('T', "  ") };
+                let shown = if value.is_empty() {
+                    f.placeholder.clone().unwrap_or_else(|| if *include_time { "Pick a date and time".into() } else { "Pick a date".into() })
+                } else {
+                    value.replace('T', "  ")
+                };
                 let this = cx.entity();
                 let (fid2, include_time2) = (id.clone(), *include_time);
                 let header = Self::box_style(focused)
@@ -465,10 +486,9 @@ impl FormUi {
                         })
                     });
                 let mut col = div().w_full().flex().flex_col().gap_1().child(header);
-                if is_open
-                    && let Some(cal) = self.pickers.calendars.get(&id).cloned() {
-                        col = col.child(self.render_calendar(index, &id, &cal, *include_time, min.as_deref(), max.as_deref(), &value, cx));
-                    }
+                if is_open && let Some(cal) = self.pickers.calendars.get(&id).cloned() {
+                    col = col.child(self.render_calendar(index, &id, &cal, *include_time, min.as_deref(), max.as_deref(), &value, cx));
+                }
                 col.into_any_element()
             }
             FieldKind::FilePicker { .. } => {
@@ -493,17 +513,15 @@ impl FormUi {
                             .text_size(px(13.))
                             .text_color(theme::text())
                             .child(name)
-                            .child(
-                                div().id(("rm", index * 1000 + i)).cursor_pointer().text_color(theme::text_dim()).child("✕").on_click(move |_, _, cx| {
-                                    this.update(cx, |this, cx| {
-                                        if let Some((_, st)) = this.form(cx) {
-                                            let mut list = st.list(&fid3).to_vec();
-                                            list.retain(|x| x != &path);
-                                            this.set(&fid3, FieldValue::List(list), cx);
-                                        }
-                                    })
-                                }),
-                            ),
+                            .child(div().id(("rm", index * 1000 + i)).cursor_pointer().text_color(theme::text_dim()).child("✕").on_click(move |_, _, cx| {
+                                this.update(cx, |this, cx| {
+                                    if let Some((_, st)) = this.form(cx) {
+                                        let mut list = st.list(&fid3).to_vec();
+                                        list.retain(|x| x != &path);
+                                        this.set(&fid3, FieldValue::List(list), cx);
+                                    }
+                                })
+                            })),
                     );
                 }
                 let (this, field) = (cx.entity(), f.clone());
@@ -564,11 +582,9 @@ impl FormUi {
         let today = today_utc();
         let month = cal.cursor;
         let mut grid = div().flex().flex_col().gap_0p5();
-        grid = grid.child(
-            div()
-                .flex()
-                .children(["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].iter().map(|d| div().w(px(34.)).flex().justify_center().text_size(px(11.)).text_color(theme::text_faint()).child(*d))),
-        );
+        grid = grid.child(div().flex().children(
+            ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].iter().map(|d| div().w(px(34.)).flex().justify_center().text_size(px(11.)).text_color(theme::text_faint()).child(*d)),
+        ));
         for (w, week) in month.month_grid().into_iter().enumerate() {
             let mut row = div().flex();
             for (d, day) in week.into_iter().enumerate() {
@@ -586,7 +602,13 @@ impl FormUi {
                         .justify_center()
                         .rounded_md()
                         .text_size(px(13.))
-                        .text_color(if !allowed { theme::text_faint() } else if in_month { theme::text() } else { theme::text_dim() })
+                        .text_color(if !allowed {
+                            theme::text_faint()
+                        } else if in_month {
+                            theme::text()
+                        } else {
+                            theme::text_dim()
+                        })
                         .when(day == today, |d| d.border_1().border_color(theme::border()))
                         .when(Some(day) == selected, |d| d.bg(theme::selection_text()))
                         .when(day == cal.cursor && cal.time_stage.is_none(), |d| d.bg(theme::accent()).text_color(gpui::white()))
@@ -667,7 +689,11 @@ impl FormUi {
             );
         }
         panel
-            .child(div().text_size(px(11.)).text_color(theme::text_faint()).child(if include_time { "←→↑↓ move · PgUp/PgDn month · ↵ day, then time" } else { "←→↑↓ move · PgUp/PgDn month · ↵ select · Home today" }))
+            .child(div().text_size(px(11.)).text_color(theme::text_faint()).child(if include_time {
+                "←→↑↓ move · PgUp/PgDn month · ↵ day, then time"
+            } else {
+                "←→↑↓ move · PgUp/PgDn month · ↵ select · Home today"
+            }))
             .into_any_element()
     }
 }

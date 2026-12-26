@@ -187,11 +187,7 @@ pub fn send(path: &Path, cmd: &DaemonCommand) -> io::Result<()> {
     stream.flush()?;
     let mut reply = String::new();
     BufReader::new(&stream).read_line(&mut reply)?;
-    if reply.trim() == "ok" {
-        Ok(())
-    } else {
-        Err(io::Error::other(reply.trim().to_string()))
-    }
+    if reply.trim() == "ok" { Ok(()) } else { Err(io::Error::other(reply.trim().to_string())) }
 }
 
 /// Asks the daemon a read-only question (`status`) and returns its one-line answer.

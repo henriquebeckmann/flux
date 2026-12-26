@@ -3,7 +3,10 @@ use std::{cell::Cell, path::Path, rc::Rc, time::Duration};
 use flux_api::Limits;
 use mlua::{Function, Lua, Table};
 
-use crate::{ctx::CmdCtx, limits::{Heartbeat, SliceGuard}};
+use crate::{
+    ctx::CmdCtx,
+    limits::{Heartbeat, SliceGuard},
+};
 
 /// One isolated Lua state: sandboxed globals, memory limit and time-slice hook.
 pub struct Sandbox {
@@ -27,15 +30,7 @@ impl Sandbox {
         let read_module = lua.create_function(|_, (dir, name): (String, String)| Ok(read_module(Path::new(&dir), &name)))?;
         // The hook is installed after the prelude so that start-up is never limited.
         let guard = SliceGuard::install(&lua, limits.memory_mb, Duration::from_millis(limits.slice_ms), heartbeat, tripped)?;
-        Ok(Self {
-            make_env: prelude.get("make_env")?,
-            new_instance: prelude.get("new_instance")?,
-            extend: prelude.get("extend")?,
-            read_module,
-            base_env,
-            guard,
-            lua,
-        })
+        Ok(Self { make_env: prelude.get("make_env")?, new_instance: prelude.get("new_instance")?, extend: prelude.get("extend")?, read_module, base_env, guard, lua })
     }
 
     /// Evaluates a declarative file (`manifest.lua`, `preferences.lua`) without access to `flux`.
@@ -59,8 +54,7 @@ impl Sandbox {
 
 /// Resolves `require("a.b")` to `<dir>/a/b.lua` or `<dir>/a/b/init.lua`, never leaving `dir`.
 fn read_module(dir: &Path, name: &str) -> (Option<String>, String) {
-    let ok = !name.is_empty()
-        && name.split('.').all(|p| !p.is_empty() && p.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-'));
+    let ok = !name.is_empty() && name.split('.').all(|p| !p.is_empty() && p.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-'));
     if !ok {
         return (None, String::new());
     }

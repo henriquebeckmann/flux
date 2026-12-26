@@ -47,12 +47,14 @@ impl Launcher {
             });
             return;
         }
-        if !panel && !confirming
+        if !panel
+            && !confirming
             && let Some(f) = self.form_ui(cx)
-                && f.update(cx, |f, cx| f.key(FormKey::Enter, window, cx)) {
-                    self.sync(window, cx);
-                    return;
-                }
+            && f.update(cx, |f, cx| f.key(FormKey::Enter, window, cx))
+        {
+            self.sync(window, cx);
+            return;
+        }
         self.run(window, cx, |c| if panel { c.run_panel_selected() } else { c.activate() });
     }
 
@@ -63,9 +65,10 @@ impl Launcher {
         };
         if !blocked
             && let Some(f) = self.form_ui(cx)
-                && f.update(cx, |f, cx| f.close_popup(cx)) {
-                    return;
-                }
+            && f.update(cx, |f, cx| f.close_popup(cx))
+        {
+            return;
+        }
         self.run(window, cx, |c| c.back());
     }
 
@@ -97,7 +100,11 @@ impl Launcher {
             let used = self.form_ui(cx).is_some_and(|f| f.update(cx, |f, cx| f.key(if up { FormKey::Up } else { FormKey::Down }, window, cx)));
             if !used {
                 self.run(window, cx, |c| {
-                    if up { c.form_focus_prev() } else { c.form_focus_next() }
+                    if up {
+                        c.form_focus_prev()
+                    } else {
+                        c.form_focus_next()
+                    }
                     vec![]
                 });
                 self.sync(window, cx);
@@ -113,7 +120,11 @@ impl Launcher {
             return;
         }
         self.run(window, cx, |c| {
-            if up { c.select_up() } else { c.select_down() }
+            if up {
+                c.select_up()
+            } else {
+                c.select_down()
+            }
             vec![]
         });
     }
@@ -129,9 +140,10 @@ impl Launcher {
     pub(super) fn select_left(&mut self, _: &SelectLeft, window: &mut Window, cx: &mut Context<Self>) {
         if self.core.read(cx).panel().is_none()
             && let Some(f) = self.form_ui(cx)
-                && f.update(cx, |f, cx| f.key(FormKey::Left, window, cx)) {
-                    return;
-                }
+            && f.update(cx, |f, cx| f.key(FormKey::Left, window, cx))
+        {
+            return;
+        }
         self.run(window, cx, |c| {
             c.select_left();
             vec![]
@@ -141,9 +153,10 @@ impl Launcher {
     pub(super) fn select_right(&mut self, _: &SelectRight, window: &mut Window, cx: &mut Context<Self>) {
         if self.core.read(cx).panel().is_none()
             && let Some(f) = self.form_ui(cx)
-                && f.update(cx, |f, cx| f.key(FormKey::Right, window, cx)) {
-                    return;
-                }
+            && f.update(cx, |f, cx| f.key(FormKey::Right, window, cx))
+        {
+            return;
+        }
         self.run(window, cx, |c| {
             c.select_right();
             vec![]

@@ -353,7 +353,15 @@ fn github_search_debounces_shows_results_and_loads_the_readme() {
     h.wait_view(did, &mut detail, |v| matches!(v, ViewNode::Detail(d) if matches!(&d.blocks[0], DetailBlock::Markdown(m) if m.contains("Hello from the fake API"))));
     let ViewNode::Detail(dv) = &detail else { panic!() };
     assert!(!dv.is_loading);
-    let label = |t: &str| dv.metadata.iter().find_map(|m| match m { MetaItem::Label { title, text, .. } if title == t => Some(text.clone()), _ => None }).unwrap();
+    let label = |t: &str| {
+        dv.metadata
+            .iter()
+            .find_map(|m| match m {
+                MetaItem::Label { title, text, .. } if title == t => Some(text.clone()),
+                _ => None,
+            })
+            .unwrap()
+    };
     assert_eq!((label("Stars").as_str(), label("Language").as_str(), label("License").as_str(), label("Updated").as_str()), ("1500", "Lua", "MIT", "2026-01-02"));
     assert!(dv.metadata.iter().any(|m| matches!(m, MetaItem::TagList { title, tags } if title == "Topics" && tags.len() == 2)));
     assert!(dv.metadata.iter().any(|m| matches!(m, MetaItem::Link { url, .. } if url == "https://github.com/octo/luau-1")));
@@ -452,7 +460,10 @@ fn the_demo_split_view_toggles_its_detail_panel() {
     let (id, mut view) = h.next_push();
     let ViewNode::List(l) = &view else { panic!("{view:?}") };
     assert!(l.is_showing_detail && l.items().count() == 4);
-    assert!(l.items().all(|i| i.detail.as_ref().is_some_and(|d| matches!(&d.blocks[..], [DetailBlock::Markdown(m)] if m.starts_with("## ")) && d.metadata.len() >= 2)), "every file has a detail");
+    assert!(
+        l.items().all(|i| i.detail.as_ref().is_some_and(|d| matches!(&d.blocks[..], [DetailBlock::Markdown(m)] if m.starts_with("## ")) && d.metadata.len() >= 2)),
+        "every file has a detail"
+    );
     let toggle = l.actions[0].actions[0].clone();
     assert_eq!((toggle.title.as_str(), toggle.shortcut.as_ref().map(|s| s.pretty()).as_deref()), ("Hide Detail", Some("Ctrl+D")));
 
@@ -509,7 +520,8 @@ end"#,
     assert_eq!(out["names"], serde_json::json!(["a", "b", "mail/personal", "mail/work"]));
     assert_eq!(out["full"]["password"], "hunter2");
     assert_eq!(out["full"]["has_otp"], true);
-    let fields: Vec<(String, String)> = out["full"]["fields"].as_array().unwrap().iter().map(|f| (f["name"].as_str().unwrap().into(), f["value"].as_str().unwrap().into())).collect();
+    let fields: Vec<(String, String)> =
+        out["full"]["fields"].as_array().unwrap().iter().map(|f| (f["name"].as_str().unwrap().into(), f["value"].as_str().unwrap().into())).collect();
     assert_eq!(fields, [("user".into(), "alice".into()), ("url".into(), "https://x.test/a:b".into()), ("note".into(), "".into())]);
     assert_eq!(out["plain"]["password"], "only-a-password");
     assert_eq!(out["plain"]["has_otp"], false);

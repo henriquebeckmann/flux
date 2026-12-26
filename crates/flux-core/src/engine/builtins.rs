@@ -16,7 +16,16 @@ fn app_command(app: &AppEntry) -> CommandInfo {
 }
 
 fn quicklink_command(link: &Quicklink) -> CommandInfo {
-    CommandInfo { id: link.command_id(), title: link.name.clone(), subtitle: Some(link.url.clone()), icon: Some("link".into()), mode: CommandMode::NoView, extension: None, confirm: None, disabled_by_default: false }
+    CommandInfo {
+        id: link.command_id(),
+        title: link.name.clone(),
+        subtitle: Some(link.url.clone()),
+        icon: Some("link".into()),
+        mode: CommandMode::NoView,
+        extension: None,
+        confirm: None,
+        disabled_by_default: false,
+    }
 }
 
 /// A command's icon: an absolute path is an image file, anything else a builtin name or text.
@@ -90,7 +99,6 @@ pub(crate) fn builtins() -> Vec<CommandInfo> {
         mk(BUILTIN_QUIT, "Quit Flux", "Closes the launcher", "circle-x"),
     ]
 }
-
 
 impl Core {
     pub fn commands(&self) -> Vec<CommandInfo> {

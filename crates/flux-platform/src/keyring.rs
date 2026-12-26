@@ -34,9 +34,8 @@ impl KeyringStore {
         Fut: std::future::Future<Output = Result<T, SecretError>> + Send + 'static,
     {
         let keyring = self.keyring.clone();
-        let handle = self.rt().spawn(async move {
-            tokio::time::timeout(TIMEOUT, f(keyring)).await.unwrap_or_else(|_| Err(SecretError("timed out talking to the Secret Service".into())))
-        });
+        let handle =
+            self.rt().spawn(async move { tokio::time::timeout(TIMEOUT, f(keyring)).await.unwrap_or_else(|_| Err(SecretError("timed out talking to the Secret Service".into()))) });
         Box::pin(async move { handle.await.map_err(|e| SecretError(format!("keyring task failed: {e}")))? })
     }
 }

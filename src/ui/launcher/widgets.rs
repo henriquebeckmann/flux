@@ -22,7 +22,18 @@ const EMOJI_FONT: &str = "Segoe UI Emoji";
 const EMOJI_FONT: &str = "Noto Color Emoji";
 
 fn key_badge(key: &str) -> Div {
-    div().h(px(18.)).min_w(px(18.)).px_1p5().flex().items_center().justify_center().rounded(px(5.)).bg(theme::chip()).text_size(px(11.)).text_color(theme::text_dim()).child(key.to_string())
+    div()
+        .h(px(18.))
+        .min_w(px(18.))
+        .px_1p5()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(5.))
+        .bg(theme::chip())
+        .text_size(px(11.))
+        .text_color(theme::text_dim())
+        .child(key.to_string())
 }
 
 /// A footer hint: what it does followed by its key badge (just the text when there is no key).
@@ -39,14 +50,7 @@ pub(super) fn accessory(a: &Accessory, selected: bool, cx: &mut App) -> AnyEleme
         row = row.child(render_icon(i, 14., if selected { dim } else { theme::text_dim().into() }, cx));
     }
     if let Some(p) = a.progress {
-        row = row.child(
-            div()
-                .w(px(56.))
-                .h(px(5.))
-                .rounded_full()
-                .bg(theme::chip())
-                .child(div().h_full().w(relative(p.clamp(0., 1.))).rounded_full().bg(theme::accent())),
-        );
+        row = row.child(div().w(px(56.)).h(px(5.)).rounded_full().bg(theme::chip()).child(div().h_full().w(relative(p.clamp(0., 1.))).rounded_full().bg(theme::accent())));
     }
     if let Some(t) = &a.text {
         row = row.child(div().text_size(px(11.5)).text_color(dim).child(t.clone()));
@@ -54,16 +58,7 @@ pub(super) fn accessory(a: &Accessory, selected: bool, cx: &mut App) -> AnyEleme
     if let Some(tag) = &a.tag {
         let color = tag.color.as_deref().map(named_color).unwrap_or_else(|| dim);
         row = row.child(
-            div()
-                .px_1p5()
-                .py_0p5()
-                .rounded_full()
-                .border_1()
-                .border_color(color.opacity(0.5))
-                .bg(color.opacity(0.14))
-                .text_size(px(11.))
-                .text_color(color)
-                .child(tag.text.clone()),
+            div().px_1p5().py_0p5().rounded_full().border_1().border_color(color.opacity(0.5)).bg(color.opacity(0.14)).text_size(px(11.)).text_color(color).child(tag.text.clone()),
         );
     }
     row.into_any_element()
@@ -173,7 +168,9 @@ pub(super) fn progress_block(value: Option<f32>, label: Option<&str>) -> AnyElem
         .flex()
         .flex_col()
         .gap_1()
-        .when_some(label.map(String::from), |d, l| d.child(div().flex().justify_between().text_size(px(12.)).text_color(theme::text_dim()).child(l).when_some(value, |d, v| d.child(format!("{:.0}%", v * 100.)))))
+        .when_some(label.map(String::from), |d, l| {
+            d.child(div().flex().justify_between().text_size(px(12.)).text_color(theme::text_dim()).child(l).when_some(value, |d, v| d.child(format!("{:.0}%", v * 100.))))
+        })
         .child(bar)
         .into_any_element()
 }

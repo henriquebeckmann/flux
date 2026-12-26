@@ -10,9 +10,7 @@ pub fn emoji_grid() -> Native {
     let mut ids = Ids::new();
     let filter = ViewFilter {
         all_label: "All Categories".into(),
-        options: emojis::Group::iter()
-            .map(|g| FieldOption { value: format!("{g:?}"), title: emoji_group_title(g).into(), icon: None, section: None })
-            .collect(),
+        options: emojis::Group::iter().map(|g| FieldOption { value: format!("{g:?}"), title: emoji_group_title(g).into(), icon: None, section: None }).collect(),
     };
     let sections = emojis::Group::iter()
         .map(|group| {

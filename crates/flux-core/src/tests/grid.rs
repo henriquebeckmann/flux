@@ -8,7 +8,14 @@ fn grid(n: usize) -> ViewNode {
         sections: vec![Section {
             key: "g".into(),
             title: Some("Pics".into()),
-            items: (0..n).map(|i| GridItem { key: i.to_string(), title: Some(format!("p{i}")), actions: vec![ActionSection { title: None, actions: vec![act(i as u64 + 1, "Open", None)] }], ..Default::default() }).collect(),
+            items: (0..n)
+                .map(|i| GridItem {
+                    key: i.to_string(),
+                    title: Some(format!("p{i}")),
+                    actions: vec![ActionSection { title: None, actions: vec![act(i as u64 + 1, "Open", None)] }],
+                    ..Default::default()
+                })
+                .collect(),
             ..Default::default()
         }],
         ..Default::default()

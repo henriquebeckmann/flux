@@ -140,9 +140,10 @@ fn parse(id: &str, path: &Path, text: &str, env: &Env, icons: &IconIndex) -> Opt
         return None;
     }
     if let Some(try_exec) = entry.get("TryExec").filter(|t| !t.is_empty())
-        && !executable_exists(try_exec) {
-            return None;
-        }
+        && !executable_exists(try_exec)
+    {
+        return None;
+    }
     let name = localized(entry, "Name", env)?;
     let exec = split_exec(entry.get("Exec")?);
     if exec.is_empty() {
@@ -228,7 +229,9 @@ fn strip_field_codes(arg: String) -> Option<String> {
             out.push(c);
             continue;
         }
-        if let Some('%') = chars.next() { out.push('%') }
+        if let Some('%') = chars.next() {
+            out.push('%')
+        }
     }
     (!out.is_empty()).then_some(out)
 }
@@ -322,7 +325,16 @@ fn terminal() -> Option<Vec<String>> {
         let parts: Vec<String> = t.split_whitespace().map(String::from).collect();
         return Some([parts, vec!["-e".into()]].concat());
     }
-    for (cmd, flag) in [("xdg-terminal-exec", None), ("x-terminal-emulator", Some("-e")), ("kitty", None), ("alacritty", Some("-e")), ("foot", None), ("gnome-terminal", Some("--")), ("konsole", Some("-e")), ("xterm", Some("-e"))] {
+    for (cmd, flag) in [
+        ("xdg-terminal-exec", None),
+        ("x-terminal-emulator", Some("-e")),
+        ("kitty", None),
+        ("alacritty", Some("-e")),
+        ("foot", None),
+        ("gnome-terminal", Some("--")),
+        ("konsole", Some("-e")),
+        ("xterm", Some("-e")),
+    ] {
         if executable_exists(cmd) {
             return Some(std::iter::once(cmd.to_string()).chain(flag.map(String::from)).collect());
         }

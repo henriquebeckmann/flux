@@ -34,10 +34,11 @@ impl Core {
         self.refresh_exec_view();
         self.resync_selection();
         if let Screen::View { view_id, node, .. } = self.screen()
-            && node.events().is_some_and(|e| e.search_change) {
-                let (view_id, text) = (*view_id, self.query().to_string());
-                self.runtime.send(RuntimeRequest::SearchChanged { view_id, text });
-            }
+            && node.events().is_some_and(|e| e.search_change)
+        {
+            let (view_id, text) = (*view_id, self.query().to_string());
+            self.runtime.send(RuntimeRequest::SearchChanged { view_id, text });
+        }
     }
 
     pub fn set_selected(&mut self, index: usize) {

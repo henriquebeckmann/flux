@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, rc::Rc, time::Duration};
 
-use flux_api::{ActionStyle, Accessory, GridContent, GridFit, KeyInput};
+use flux_api::{Accessory, ActionStyle, GridContent, GridFit, KeyInput};
 use flux_core::{Core, DetailItem, DisplayRow, Effect, PanelRow, Screen, columns_for};
 use gpui::{
     Animation, AnimationExt, AnyElement, App, ClickEvent, Context, Div, Entity, FocusHandle, Focusable, FontWeight, IntoElement, KeyBinding, KeyDownEvent, ListAlignment,
@@ -13,8 +13,9 @@ use gpui::{
 use super::{
     form_ui::{FormKey, FormUi},
     icons::{named_color, render_icon, render_image, render_tile},
-    markdown_view, reduce_motion, shell, theme,
+    markdown_view, reduce_motion, shell,
     text_input::{self, TextInput, TextInputEvent},
+    theme,
 };
 
 mod actions;
@@ -151,11 +152,12 @@ impl Launcher {
         // forms: one widget tree per open form screen; drop those no longer on the stack
         if is_form
             && let Some(id) = screen_id
-                && !self.forms.contains_key(&id) {
-                    let core = self.core.clone();
-                    let f = cx.new(|cx| FormUi::new(core, window, cx));
-                    self.forms.insert(id, f);
-                }
+            && !self.forms.contains_key(&id)
+        {
+            let core = self.core.clone();
+            let f = cx.new(|cx| FormUi::new(core, window, cx));
+            self.forms.insert(id, f);
+        }
         let alive: Vec<u64> = self.core.read(cx).navigator_view_ids();
         self.forms.retain(|id, _| alive.contains(id));
         if let Some(f) = self.form_ui(cx) {

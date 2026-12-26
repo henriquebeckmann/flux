@@ -22,7 +22,9 @@ pub(super) fn detail_content(model: &flux_core::DetailModel, on_link: &markdown_
             DetailItem::Markdown(blocks) => markdown_view::render(blocks, on_link),
             DetailItem::ProgressBar { value, label } => progress_block(*value, label.as_deref()),
             DetailItem::Loading { label } => progress_block(None, label.as_deref().or(Some("Loading…"))),
-            DetailItem::Image(image) => div().w_full().flex().justify_center().child(render_image(image, 320., 220., ObjectFit::Contain, theme::text_dim().into(), cx)).into_any_element(),
+            DetailItem::Image(image) => {
+                div().w_full().flex().justify_center().child(render_image(image, 320., 220., ObjectFit::Contain, theme::text_dim().into(), cx)).into_any_element()
+            }
             DetailItem::Swatch { color, label } => div()
                 .w_full()
                 .flex()
@@ -41,7 +43,9 @@ pub(super) fn detail_content(model: &flux_core::DetailModel, on_link: &markdown_
 /// The right-hand side of a list that shows details: the content of the selected item and, under a rule, its metadata.
 pub(super) fn item_detail_panel(model: Option<&flux_core::DetailModel>, on_link: &markdown_view::LinkHandler, cx: &mut App) -> AnyElement {
     let content = model.map(|m| detail_content(m, on_link, cx)).unwrap_or_else(|| div());
-    let meta = model.filter(|m| !m.metadata.is_empty()).map(|m| div().flex_none().border_t_1().border_color(theme::divider()).px_4().py_3().child(metadata_column(&m.metadata, on_link, MetaLayout::Inline, cx)));
+    let meta = model
+        .filter(|m| !m.metadata.is_empty())
+        .map(|m| div().flex_none().border_t_1().border_color(theme::divider()).px_4().py_3().child(metadata_column(&m.metadata, on_link, MetaLayout::Inline, cx)));
     div()
         .flex_1()
         .min_w_0()
@@ -55,7 +59,17 @@ pub(super) fn item_detail_panel(model: Option<&flux_core::DetailModel>, on_link:
 
 /// The metadata of a detail as a column on the right of the screen.
 pub(super) fn metadata_panel(items: &[flux_api::MetaItem], on_link: &markdown_view::LinkHandler, cx: &mut App) -> AnyElement {
-    div().w(px(220.)).flex_none().h_full().border_l_1().border_color(theme::divider()).px_4().py_3().overflow_hidden().child(metadata_column(items, on_link, MetaLayout::Stacked, cx)).into_any_element()
+    div()
+        .w(px(220.))
+        .flex_none()
+        .h_full()
+        .border_l_1()
+        .border_color(theme::divider())
+        .px_4()
+        .py_3()
+        .overflow_hidden()
+        .child(metadata_column(items, on_link, MetaLayout::Stacked, cx))
+        .into_any_element()
 }
 
 /// How a metadata row is laid out: the title above its value (the narrow column of a detail screen) or the
@@ -98,7 +112,16 @@ fn metadata_column(items: &[flux_api::MetaItem], on_link: &markdown_view::LinkHa
                     .when(layout == MetaLayout::Inline, |d| d.justify_end())
                     .children(tags.iter().map(|t| {
                         let color = t.color.as_deref().map(named_color).unwrap_or_else(|| theme::text_dim().into());
-                        div().px_1p5().py_0p5().rounded_full().border_1().border_color(color.opacity(0.5)).bg(color.opacity(0.14)).text_size(px(11.)).text_color(color).child(t.text.clone())
+                        div()
+                            .px_1p5()
+                            .py_0p5()
+                            .rounded_full()
+                            .border_1()
+                            .border_color(color.opacity(0.5))
+                            .bg(color.opacity(0.14))
+                            .text_size(px(11.))
+                            .text_color(color)
+                            .child(t.text.clone())
                     }))
                     .into_any_element(),
             ),

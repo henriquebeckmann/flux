@@ -40,7 +40,8 @@ fn start_plain(root: &std::path::Path) -> Harness {
 
 #[test]
 fn exec_is_limited_to_the_granted_commands() {
-    let (_d, root) = setup("permissions = { 'process.execute' }, grants = { exec = { 'true' } }", "local out = {}\nout.ok = flux.process.exec('true').success\nflux.process.exec('false')");
+    let (_d, root) =
+        setup("permissions = { 'process.execute' }, grants = { exec = { 'true' } }", "local out = {}\nout.ok = flux.process.exec('true').success\nflux.process.exec('false')");
     let h = start_plain(&root);
     let err = run(&h).unwrap_err();
     assert!(err.contains("'false' is not one of the commands") && err.contains("grants.exec"), "{err}");

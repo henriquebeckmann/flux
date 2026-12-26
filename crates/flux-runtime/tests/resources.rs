@@ -30,10 +30,14 @@ fn out(h: &Harness) -> serde_json::Value {
 
 #[test]
 fn coroutines_are_limited_but_finished_ones_do_not_count() {
-    let d = one(&[], "", &[(
-        "main",
-        "function main()\n  local out = {}\n  for i = 1, 500 do\n    local co = coroutine.wrap(function() return i end)\n    co()\n  end\n  out.finished_ok = true\n  local kept = {}\n  local ok, err = pcall(function() for i = 1, 100 do kept[i] = coroutine.create(function() coroutine.yield() end) coroutine.resume(kept[i]) end end)\n  out.over = tostring(err)\n  flux.storage.set('out', out)\nend",
-    )]);
+    let d = one(
+        &[],
+        "",
+        &[(
+            "main",
+            "function main()\n  local out = {}\n  for i = 1, 500 do\n    local co = coroutine.wrap(function() return i end)\n    co()\n  end\n  out.finished_ok = true\n  local kept = {}\n  local ok, err = pcall(function() for i = 1, 100 do kept[i] = coroutine.create(function() coroutine.yield() end) coroutine.resume(kept[i]) end end)\n  out.over = tostring(err)\n  flux.storage.set('out', out)\nend",
+        )],
+    );
     let h = started(&d, Limits { max_coroutines: 50, ..Limits::default() });
     h.run("x:main");
     let o = out(&h);
@@ -46,7 +50,10 @@ fn background_processes_are_limited_and_released_when_they_end() {
     let d = one(
         &["process.execute"],
         "grants = { exec = { 'sleep' } }",
-        &[("main", "function main()\n  local out = {}\n  out.a = flux.process.spawn('sleep', { '1.4' })\n  out.b = flux.process.spawn('sleep', { '1.4' })\n  local ok, err = pcall(flux.process.spawn, 'sleep', { '1.4' })\n  out.third = tostring(err)\n  flux.task.sleep(2.2)\n  out.again = flux.process.spawn('sleep', { '0.1' })\n  flux.storage.set('out', out)\nend")],
+        &[(
+            "main",
+            "function main()\n  local out = {}\n  out.a = flux.process.spawn('sleep', { '1.4' })\n  out.b = flux.process.spawn('sleep', { '1.4' })\n  local ok, err = pcall(flux.process.spawn, 'sleep', { '1.4' })\n  out.third = tostring(err)\n  flux.task.sleep(2.2)\n  out.again = flux.process.spawn('sleep', { '0.1' })\n  flux.storage.set('out', out)\nend",
+        )],
     );
     let h = started(&d, Limits { max_children: 2, ..Limits::default() });
     h.run("x:main");
@@ -60,7 +67,10 @@ fn exec_output_is_capped_and_says_so() {
     let d = one(
         &["process.execute"],
         "grants = { exec = { 'head' } }",
-        &[("main", "function main()\n  local r = flux.process.exec('head', { '-c', '50000', '/dev/zero' })\n  flux.storage.set('out', { len = #r.stdout, truncated = r.truncated, ok = r.success })\nend")],
+        &[(
+            "main",
+            "function main()\n  local r = flux.process.exec('head', { '-c', '50000', '/dev/zero' })\n  flux.storage.set('out', { len = #r.stdout, truncated = r.truncated, ok = r.success })\nend",
+        )],
     );
     let h = started(&d, Limits { exec_output_kb: 2, ..Limits::default() });
     h.run("x:main");
@@ -86,7 +96,10 @@ fn too_many_concurrent_things_are_refused_with_a_message() {
     let d = one(
         &[],
         "",
-        &[("main", "function main()\n  return flux.ui.List { flux.ui.List.Item { title = 'A', actions = { flux.ui.Action { title = 'Slow', on_action = function() flux.task.sleep(5) end } } } }\nend")],
+        &[(
+            "main",
+            "function main()\n  return flux.ui.List { flux.ui.List.Item { title = 'A', actions = { flux.ui.Action { title = 'Slow', on_action = function() flux.task.sleep(5) end } } } }\nend",
+        )],
     );
     let h = started(&d, Limits { max_tasks: 4, ..Limits::default() });
     h.run("x:main");

@@ -107,7 +107,11 @@ impl Launcher {
                         .hover(|h| h.bg(theme::hover()).text_color(theme::text()))
                         .child(svg().path("icons/layout-grid.svg").size(px(14.)).flex_none().text_color(theme::text_dim()))
                         .child(label)
-                        .child(svg().path(if filter_open { "icons/chevron-up.svg" } else { "icons/chevron-down.svg" }).size(px(14.)).flex_none().text_color(if filter_open { theme::text() } else { theme::text_dim() }))
+                        .child(svg().path(if filter_open { "icons/chevron-up.svg" } else { "icons/chevron-down.svg" }).size(px(14.)).flex_none().text_color(if filter_open {
+                            theme::text()
+                        } else {
+                            theme::text_dim()
+                        }))
                         .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.toggle_filter(&ToggleFilter, window, cx))),
                 )
             })
@@ -209,12 +213,7 @@ impl Launcher {
         if split {
             // the list on the left, the selected item's detail on the right
             let panel = item_detail_panel(item_detail.as_ref(), &link_handler(core_entity.clone()), cx);
-            div()
-                .size_full()
-                .flex()
-                .child(div().w(px(SPLIT_LIST_W)).flex_none().h_full().border_r_1().border_color(theme::divider()).child(rows))
-                .child(panel)
-                .into_any_element()
+            div().size_full().flex().child(div().w(px(SPLIT_LIST_W)).flex_none().h_full().border_r_1().border_color(theme::divider()).child(rows)).child(panel).into_any_element()
         } else {
             rows
         }
@@ -297,44 +296,37 @@ impl Launcher {
                 .overflow_hidden()
                 .child(div().h(px(40.)).px_3().flex().items_center().text_size(px(14.)).child(self.panel_input.clone()))
                 .child(div().h(px(1.)).bg(theme::divider()))
-                .child(
-                    div()
-                        .id("panel-rows")
-                        .flex_1()
-                        .overflow_y_scroll()
-                        .py_1()
-                        .children(rows.into_iter().map(|row| match row {
-                            PanelRow::Header(title) => div().px_3().pt_2().pb_1().text_size(px(11.)).text_color(theme::text_faint()).child(title.to_string()).into_any_element(),
-                            PanelRow::Action { index, entry } => {
-                                let color = if entry.style == ActionStyle::Destructive { theme::destructive() } else { theme::text() };
+                .child(div().id("panel-rows").flex_1().overflow_y_scroll().py_1().children(rows.into_iter().map(|row| match row {
+                    PanelRow::Header(title) => div().px_3().pt_2().pb_1().text_size(px(11.)).text_color(theme::text_faint()).child(title.to_string()).into_any_element(),
+                    PanelRow::Action { index, entry } => {
+                        let color = if entry.style == ActionStyle::Destructive { theme::destructive() } else { theme::text() };
+                        div()
+                            .id(("panel-action", index))
+                            .mx_1()
+                            .px_2()
+                            .min_h(px(34.))
+                            .py_1p5() // rows with a description grow instead of squeezing the two lines
+                            .rounded_md()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .when(index == selected, |d| d.bg(theme::selected()))
+                            .child(
                                 div()
-                                    .id(("panel-action", index))
-                                    .mx_1()
-                                    .px_2()
-                                    .min_h(px(34.))
-                                    .py_1p5() // rows with a description grow instead of squeezing the two lines
-                                    .rounded_md()
+                                    .flex_1()
+                                    .min_w_0()
                                     .flex()
-                                    .items_center()
-                                    .gap_2()
-                                    .when(index == selected, |d| d.bg(theme::selected()))
-                                    .child(
-                                        div()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .flex()
-                                            .flex_col()
-                                            .gap_0p5()
-                                            .child(div().text_size(px(13.)).text_color(color).truncate().child(entry.title.clone()))
-                                            .when_some(entry.description.clone(), |d, s| d.child(div().text_size(px(11.)).text_color(theme::text_faint()).truncate().child(s))),
-                                    )
-                                    .when_some(entry.shortcut.as_ref().map(|s| s.pretty()), |d, s| {
-                                        d.child(div().px_1p5().py_0p5().rounded_sm().bg(theme::chip()).text_size(px(11.)).text_color(theme::text_dim()).child(s))
-                                    })
-                                    .into_any_element()
-                            }
-                        })),
-                )
+                                    .flex_col()
+                                    .gap_0p5()
+                                    .child(div().text_size(px(13.)).text_color(color).truncate().child(entry.title.clone()))
+                                    .when_some(entry.description.clone(), |d, s| d.child(div().text_size(px(11.)).text_color(theme::text_faint()).truncate().child(s))),
+                            )
+                            .when_some(entry.shortcut.as_ref().map(|s| s.pretty()), |d, s| {
+                                d.child(div().px_1p5().py_0p5().rounded_sm().bg(theme::chip()).text_size(px(11.)).text_color(theme::text_dim()).child(s))
+                            })
+                            .into_any_element()
+                    }
+                })))
         })
     }
 
@@ -357,63 +349,64 @@ impl Launcher {
                 .bg(theme::panel_background())
                 .shadow_lg()
                 .overflow_hidden()
-                .child(
-                    div().id("filter-rows").flex_1().overflow_y_scroll().py_1().children(rows.into_iter().enumerate().map(|(i, (label, on))| {
-                        div()
-                            .id(("filter-row", i))
-                            .mx_1()
-                            .px_2()
-                            .h(px(32.))
-                            .rounded_md()
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .cursor_pointer()
-                            .text_size(px(13.))
-                            .when(i == selected, |d| d.bg(theme::selected()))
-                            .hover(|h| h.bg(theme::hover()))
-                            .child(div().flex_1().truncate().child(label))
-                            .when(on, |d| d.child(svg().path("icons/check.svg").size(px(14.)).flex_none().text_color(theme::text_dim())))
-                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                                this.run(window, cx, |c| {
-                                    c.filter_menu_set(i);
-                                    c.filter_menu_select();
-                                    vec![]
-                                })
-                            }))
-                    })),
-                )
+                .child(div().id("filter-rows").flex_1().overflow_y_scroll().py_1().children(rows.into_iter().enumerate().map(|(i, (label, on))| {
+                    div()
+                        .id(("filter-row", i))
+                        .mx_1()
+                        .px_2()
+                        .h(px(32.))
+                        .rounded_md()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .cursor_pointer()
+                        .text_size(px(13.))
+                        .when(i == selected, |d| d.bg(theme::selected()))
+                        .hover(|h| h.bg(theme::hover()))
+                        .child(div().flex_1().truncate().child(label))
+                        .when(on, |d| d.child(svg().path("icons/check.svg").size(px(14.)).flex_none().text_color(theme::text_dim())))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                            this.run(window, cx, |c| {
+                                c.filter_menu_set(i);
+                                c.filter_menu_select();
+                                vec![]
+                            })
+                        }))
+                })))
         })
     }
 
     /// The confirmation popup over a dimmed launcher.
     fn render_confirm(&self, cx: &App) -> Option<Div> {
         self.core.read(cx).confirmation().cloned().map(|c| {
-            div()
-                .absolute()
-                .size_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .bg(theme::scrim())
-                .child(
-                    div()
-                        .w(px(380.))
-                        .p_4()
-                        .rounded_lg()
-                        .border_1()
-                        .border_color(theme::border())
-                        .bg(theme::panel_background())
-                        .shadow_lg()
-                        .flex()
-                        .flex_col()
-                        .gap_2()
-                        .child(div().text_size(px(15.)).font_weight(FontWeight::BOLD).text_color(if c.destructive { theme::destructive() } else { theme::text() }).child(c.title.clone()))
-                        .when_some(c.message.clone(), |d, m| d.child(div().text_size(px(13.)).text_color(theme::text_dim()).child(m)))
-                        .child(div().mt_2().flex().justify_end().gap_3().text_size(px(12.)).text_color(theme::text_dim()).child("esc Cancel").child(
-                            div().text_color(if c.destructive { theme::destructive() } else { theme::accent() }).child("↵ Confirm"),
-                        )),
-                )
+            div().absolute().size_full().flex().items_center().justify_center().bg(theme::scrim()).child(
+                div()
+                    .w(px(380.))
+                    .p_4()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(theme::border())
+                    .bg(theme::panel_background())
+                    .shadow_lg()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div().text_size(px(15.)).font_weight(FontWeight::BOLD).text_color(if c.destructive { theme::destructive() } else { theme::text() }).child(c.title.clone()),
+                    )
+                    .when_some(c.message.clone(), |d, m| d.child(div().text_size(px(13.)).text_color(theme::text_dim()).child(m)))
+                    .child(
+                        div()
+                            .mt_2()
+                            .flex()
+                            .justify_end()
+                            .gap_3()
+                            .text_size(px(12.))
+                            .text_color(theme::text_dim())
+                            .child("esc Cancel")
+                            .child(div().text_color(if c.destructive { theme::destructive() } else { theme::accent() }).child("↵ Confirm")),
+                    ),
+            )
         })
     }
 }

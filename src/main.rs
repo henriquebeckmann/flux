@@ -18,10 +18,8 @@ fn main() -> anyhow::Result<()> {
     if std::env::args().nth(1).as_deref() == Some("host") {
         std::process::exit(flux_runtime::host::main());
     }
-    env_logger::Builder::from_env(
-        env_logger::Env::default().default_filter_or("warn,gpui::text_system=error,flux=info,flux_core=info,flux_runtime=info,flux_platform=info"),
-    )
-    .init();
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn,gpui::text_system=error,flux=info,flux_core=info,flux_runtime=info,flux_platform=info"))
+        .init();
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     let dev_flag = args.iter().any(|a| a == "--dev") || std::env::var_os("FLUX_DEV").is_some();
@@ -140,10 +138,7 @@ fn run_daemon(server: ipc::Server, dev: bool, show_on_start: bool, attach: Optio
     let (daemon_tx, daemon_rx) = async_channel::unbounded::<DaemonCommand>();
     let socket = server.path().to_path_buf();
     let status_runtime = core.runtime_handle();
-    server.serve_with(
-        daemon_tx.clone(),
-        Some(Arc::new(move || serde_json::to_string(&status_runtime.stats()).unwrap_or_else(|e| format!("error: {e}")))),
-    );
+    server.serve_with(daemon_tx.clone(), Some(Arc::new(move || serde_json::to_string(&status_runtime.stats()).unwrap_or_else(|e| format!("error: {e}")))));
     hotkey::spawn(config.hotkey.clone(), daemon_tx);
     let (clip_tx, clip_rx) = async_channel::unbounded::<flux_api::ClipCapture>();
     flux_platform::clipboard::watch(config.data_dir.join("clipboard"), clip_tx);

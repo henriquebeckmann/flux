@@ -52,14 +52,7 @@ fn info_carries_version_permissions_hosts_commands_and_source() {
     );
     write(&installed.join("info"), "commands/c.lua", "function main() end");
     ext(&d.path().join("dev"), "devext", &[], &[], &[]);
-    let h = start_dirs(
-        vec![installed.clone(), d.path().join("dev")],
-        d.path(),
-        Limits::default(),
-        Arc::new(MemSecretStore::default()),
-        Some(installed),
-        HashSet::new(),
-    );
+    let h = start_dirs(vec![installed.clone(), d.path().join("dev")], d.path(), Limits::default(), Arc::new(MemSecretStore::default()), Some(installed), HashSet::new());
     let infos = h.next_infos();
     let i = find(&infos, "info");
     assert_eq!((i.version.as_str(), i.author.as_deref(), i.license.as_deref()), ("2.3.4", Some("Ann"), Some("MIT")));

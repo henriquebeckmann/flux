@@ -240,7 +240,12 @@ mod tests {
     fn overrides_only_take_permissions_away() {
         let declared = set(
             &[Capability::Network, Capability::ProcessExecute, Capability::FilesystemRead],
-            Grants { hosts: vec!["api.example.com".into(), "*.cdn.example.com".into()], fs_read: Some(vec!["~/Documents".into()]), exec: Some(vec!["ps".into()]), ..Default::default() },
+            Grants {
+                hosts: vec!["api.example.com".into(), "*.cdn.example.com".into()],
+                fs_read: Some(vec!["~/Documents".into()]),
+                exec: Some(vec!["ps".into()]),
+                ..Default::default()
+            },
         );
         let o = UserOverride {
             revoke: [Capability::ProcessExecute].into(),

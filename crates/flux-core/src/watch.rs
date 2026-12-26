@@ -1,4 +1,10 @@
-use std::{collections::HashMap, path::{Path, PathBuf}, sync::{Arc, Mutex}, thread, time::{Duration, SystemTime}};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+    thread,
+    time::{Duration, SystemTime},
+};
 
 use flux_api::RuntimeRequest;
 use flux_runtime::RuntimeHandle;

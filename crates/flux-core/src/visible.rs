@@ -42,11 +42,17 @@ impl Visible {
 /// What a row of the display list is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DisplayRow {
-    Header { title: Option<String>, subtitle: Option<String> },
+    Header {
+        title: Option<String>,
+        subtitle: Option<String>,
+    },
     /// A list item: index into [`Visible::items`].
     Item(usize),
     /// A grid line: items `start..start+len` of [`Visible::items`].
-    GridRow { start: usize, len: usize },
+    GridRow {
+        start: usize,
+        len: usize,
+    },
 }
 
 trait Searchable {
@@ -217,7 +223,12 @@ mod tests {
         ListView {
             filtering,
             sections: vec![
-                Section { key: "a".into(), title: Some("Apps".into()), items: vec![item("1", "Firefox", &["browser"]), item("2", "Files", &[]), item("3", "Terminal", &[])], ..Default::default() },
+                Section {
+                    key: "a".into(),
+                    title: Some("Apps".into()),
+                    items: vec![item("1", "Firefox", &["browser"]), item("2", "Files", &[]), item("3", "Terminal", &[])],
+                    ..Default::default()
+                },
                 Section { key: "b".into(), title: None, items: vec![item("4", "Fish shell", &["terminal"])], ..Default::default() },
             ],
             ..Default::default()

@@ -241,12 +241,11 @@ pub fn pick_files(field: String, title: String, multiple: bool, directories: boo
     // Hide from a fresh task, not from inside the launcher's own key/click handler: removing a
     // window while it is being updated fails silently and would leave it covering the dialog.
     cx.spawn(async move |cx| {
-        let task = cx
-            .update(|cx| {
-                hide(cx);
-                log::info!("file picker: launcher hidden, opening the dialog");
-                cx.background_executor().spawn(async move { flux_platform::files::pick_blocking(&title, multiple, directories) })
-            });
+        let task = cx.update(|cx| {
+            hide(cx);
+            log::info!("file picker: launcher hidden, opening the dialog");
+            cx.background_executor().spawn(async move { flux_platform::files::pick_blocking(&title, multiple, directories) })
+        });
         let result = task.await;
         log::info!("file picker: dialog finished: {:?}", result.as_ref().map(|p| p.len()));
         cx.update(|cx| {

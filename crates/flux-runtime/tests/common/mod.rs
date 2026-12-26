@@ -17,14 +17,28 @@ pub struct MemStorage {
     pub prefs: Mutex<HashMap<(String, String), String>>,
 }
 impl Storage for MemStorage {
-    fn local_get(&self, e: &str, k: &str) -> Option<String> { self.local.lock().unwrap().get(&(e.into(), k.into())).cloned() }
-    fn local_set(&self, e: &str, k: &str, v: &str) { self.local.lock().unwrap().insert((e.into(), k.into()), v.into()); }
-    fn local_remove(&self, e: &str, k: &str) { self.local.lock().unwrap().remove(&(e.into(), k.into())); }
-    fn local_clear(&self, e: &str) { self.local.lock().unwrap().retain(|(x, _), _| x != e); }
-    fn cache_get(&self, _: &str, _: &str) -> Option<String> { None }
+    fn local_get(&self, e: &str, k: &str) -> Option<String> {
+        self.local.lock().unwrap().get(&(e.into(), k.into())).cloned()
+    }
+    fn local_set(&self, e: &str, k: &str, v: &str) {
+        self.local.lock().unwrap().insert((e.into(), k.into()), v.into());
+    }
+    fn local_remove(&self, e: &str, k: &str) {
+        self.local.lock().unwrap().remove(&(e.into(), k.into()));
+    }
+    fn local_clear(&self, e: &str) {
+        self.local.lock().unwrap().retain(|(x, _), _| x != e);
+    }
+    fn cache_get(&self, _: &str, _: &str) -> Option<String> {
+        None
+    }
     fn cache_set(&self, _: &str, _: &str, _: &str, _: u64) {}
-    fn pref_get(&self, e: &str, n: &str) -> Option<String> { self.prefs.lock().unwrap().get(&(e.into(), n.into())).cloned() }
-    fn pref_set(&self, e: &str, n: &str, v: &str) { self.prefs.lock().unwrap().insert((e.into(), n.into()), v.into()); }
+    fn pref_get(&self, e: &str, n: &str) -> Option<String> {
+        self.prefs.lock().unwrap().get(&(e.into(), n.into())).cloned()
+    }
+    fn pref_set(&self, e: &str, n: &str, v: &str) {
+        self.prefs.lock().unwrap().insert((e.into(), n.into()), v.into());
+    }
 }
 
 pub fn write(dir: &Path, rel: &str, content: &str) {
@@ -157,13 +171,7 @@ pub fn start_user_permissions(root: &Path, file: &Path) -> Harness {
     Harness { handle, rx, storage, secrets }
 }
 
-pub fn start_full(
-    root: &Path,
-    limits: Limits,
-    secrets: Arc<dyn SecretStore>,
-    installed_dir: Option<std::path::PathBuf>,
-    disabled: std::collections::HashSet<String>,
-) -> Harness {
+pub fn start_full(root: &Path, limits: Limits, secrets: Arc<dyn SecretStore>, installed_dir: Option<std::path::PathBuf>, disabled: std::collections::HashSet<String>) -> Harness {
     start_dirs(vec![root.to_path_buf()], root, limits, secrets, installed_dir, disabled)
 }
 
@@ -254,9 +262,10 @@ impl Harness {
         let end = Instant::now() + Duration::from_secs(10);
         while Instant::now() < end {
             if let Some(e) = self.recv(Duration::from_millis(50))
-                && let Some(t) = f(&e) {
-                    return t;
-                }
+                && let Some(t) = f(&e)
+            {
+                return t;
+            }
         }
         panic!("timed out waiting for a matching event");
     }
@@ -340,7 +349,11 @@ pub fn walk(dir: &Path) -> Vec<std::path::PathBuf> {
     let mut out = vec![];
     for e in std::fs::read_dir(dir).unwrap().flatten() {
         let p = e.path();
-        if p.is_dir() { out.extend(walk(&p)) } else if p.extension().is_some_and(|x| x == "lua") { out.push(p) }
+        if p.is_dir() {
+            out.extend(walk(&p))
+        } else if p.extension().is_some_and(|x| x == "lua") {
+            out.push(p)
+        }
     }
     out
 }
@@ -372,4 +385,3 @@ pub fn wait_until_gone(pid: u32) {
     }
     assert!(!pid_exists(pid), "process {pid} must be killed and reaped (no zombie)");
 }
-

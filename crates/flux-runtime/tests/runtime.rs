@@ -1,8 +1,12 @@
 mod common;
 #[allow(unused_imports)]
 use common::*;
-use std::{path::Path, sync::Arc, time::{Duration, Instant}};
 use flux_api::*;
+use std::{
+    path::Path,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 // ------------------------------------------------------------- demo extension
 
@@ -40,13 +44,19 @@ fn no_view_command_uses_isolated_storage() {
 #[test]
 fn permission_denied_and_lua_errors_do_not_crash() {
     let d = tempfile::tempdir().unwrap();
-    ext(d.path(), "bad", &[], &[("perm", "no-view"), ("boom", "no-view"), ("stub", "no-view"), ("sandbox", "no-view"), ("secret", "no-view")], &[
-        ("commands/perm.lua", "function main() flux.clipboard.setText('x') end"),
-        ("commands/boom.lua", "function main() error('kaboom') end"),
-        ("commands/stub.lua", "function main() flux.notification.show('x') end"),
-        ("commands/sandbox.lua", "function main() return io.open('/etc/passwd') end"),
-        ("commands/secret.lua", "function main() flux.process.exec('true') end"),
-    ]);
+    ext(
+        d.path(),
+        "bad",
+        &[],
+        &[("perm", "no-view"), ("boom", "no-view"), ("stub", "no-view"), ("sandbox", "no-view"), ("secret", "no-view")],
+        &[
+            ("commands/perm.lua", "function main() flux.clipboard.setText('x') end"),
+            ("commands/boom.lua", "function main() error('kaboom') end"),
+            ("commands/stub.lua", "function main() flux.notification.show('x') end"),
+            ("commands/sandbox.lua", "function main() return io.open('/etc/passwd') end"),
+            ("commands/secret.lua", "function main() flux.process.exec('true') end"),
+        ],
+    );
     let h = start(d.path());
     let _ = h.next();
     for (cmd, needle) in [("perm", "permission"), ("boom", "kaboom"), ("stub", "not implemented"), ("sandbox", "nil value"), ("secret", "permission")] {
@@ -65,7 +75,10 @@ fn invalid_manifest_is_reported_and_others_still_load() {
     loop {
         match h.next() {
             RuntimeEvent::ExtensionError { .. } => saw_error = true,
-            RuntimeEvent::CommandsRegistered(c) => { assert!(c.iter().any(|c| c.id == "demo:hello")); break }
+            RuntimeEvent::CommandsRegistered(c) => {
+                assert!(c.iter().any(|c| c.id == "demo:hello"));
+                break;
+            }
             _ => {}
         }
     }
@@ -132,11 +145,20 @@ fn actions_are_registered_with_sections_shortcuts_and_global_actions_and_callbac
 #[test]
 fn invalid_action_definitions_are_reported_without_opening_a_view() {
     let d = tempfile::tempdir().unwrap();
-    ext(d.path(), "bad", &[], &[("shortcut", "view"), ("style", "view"), ("nocb", "view")], &[
-        ("commands/shortcut.lua", "function main() return flux.ui.list{items={{title='x',actions={flux.action.new{title='a',shortcut='ctrl+',on_action=function() end}}}}} end"),
-        ("commands/style.lua", "function main() return flux.ui.list{items={{title='x',actions={flux.action.new{title='a',style='loud',on_action=function() end}}}}} end"),
-        ("commands/nocb.lua", "function main() return flux.ui.list{items={{title='x',actions={flux.action.new{title='a'}}}}} end"),
-    ]);
+    ext(
+        d.path(),
+        "bad",
+        &[],
+        &[("shortcut", "view"), ("style", "view"), ("nocb", "view")],
+        &[
+            (
+                "commands/shortcut.lua",
+                "function main() return flux.ui.list{items={{title='x',actions={flux.action.new{title='a',shortcut='ctrl+',on_action=function() end}}}}} end",
+            ),
+            ("commands/style.lua", "function main() return flux.ui.list{items={{title='x',actions={flux.action.new{title='a',style='loud',on_action=function() end}}}}} end"),
+            ("commands/nocb.lua", "function main() return flux.ui.list{items={{title='x',actions={flux.action.new{title='a'}}}}} end"),
+        ],
+    );
     let h = start(d.path());
     let _ = h.next();
     for (cmd, needle) in [("shortcut", "shortcut"), ("style", "unknown style"), ("nocb", "on_action")] {
@@ -228,14 +250,23 @@ fn navigation_pop_emits_event_and_closed_views_drop_their_callbacks() {
 #[test]
 fn closing_a_view_cancels_its_in_flight_work_and_kills_child_processes() {
     let d = tempfile::tempdir().unwrap();
-    ext(d.path(), "slow", &["process"], &[("main", "view")], &[("commands/main.lua", r#"
+    ext(
+        d.path(),
+        "slow",
+        &["process"],
+        &[("main", "view")],
+        &[(
+            "commands/main.lua",
+            r#"
 function main()
   return flux.ui.list { items = {{ title = "slow", actions = { flux.action.new { title = "Run", on_action = function()
     flux.storage.set("started", true)
     flux.process.exec("sleep", { "31.7" })
     flux.storage.set("finished", true)
   end }}}}}
-end"#)]);
+end"#,
+        )],
+    );
     let h = start(d.path());
     let _ = h.next();
     h.run("slow:main");
@@ -254,12 +285,21 @@ end"#)]);
 #[test]
 fn cancel_command_stops_a_running_command() {
     let d = tempfile::tempdir().unwrap();
-    ext(d.path(), "slow", &["process"], &[("run", "no-view")], &[("commands/run.lua", r#"
+    ext(
+        d.path(),
+        "slow",
+        &["process"],
+        &[("run", "no-view")],
+        &[(
+            "commands/run.lua",
+            r#"
 function main()
   flux.storage.set("started", true)
   flux.process.exec("sleep", { "32.9" })
   flux.storage.set("finished", true)
-end"#)]);
+end"#,
+        )],
+    );
     let h = start(d.path());
     let _ = h.next();
     h.run("slow:run");
@@ -297,10 +337,16 @@ fn infinite_loops_are_interrupted_and_other_extensions_stay_responsive() {
 #[test]
 fn memory_limit_stops_memory_bombs() {
     let d = tempfile::tempdir().unwrap();
-    ext(d.path(), "hog", &[], &[("eat", "no-view"), ("fine", "no-view")], &[
-        ("commands/eat.lua", "function main() local t = {} for i = 1, 1e9 do t[i] = string.rep('x', 1000) .. i end end"),
-        ("commands/fine.lua", "function main() flux.storage.set('alive', 1) end"),
-    ]);
+    ext(
+        d.path(),
+        "hog",
+        &[],
+        &[("eat", "no-view"), ("fine", "no-view")],
+        &[
+            ("commands/eat.lua", "function main() local t = {} for i = 1, 1e9 do t[i] = string.rep('x', 1000) .. i end end"),
+            ("commands/fine.lua", "function main() flux.storage.set('alive', 1) end"),
+        ],
+    );
     let h = start_with(d.path(), Limits { memory_mb: 16, slice_ms: 5000, command_timeout_s: 60, ..Limits::default() }, Arc::new(MemSecretStore::default()));
     let _ = h.next();
     h.run("hog:eat");
@@ -328,17 +374,35 @@ fn wall_clock_timeout_cancels_slow_async_work() {
 #[test]
 fn extensions_do_not_share_globals_or_stdlib_state() {
     let d = tempfile::tempdir().unwrap();
-    ext(d.path(), "a", &[], &[("tamper", "no-view")], &[
-        ("init.lua", "shared_global = 'from a'"),
-        ("commands/tamper.lua", r#"function main()
+    ext(
+        d.path(),
+        "a",
+        &[],
+        &[("tamper", "no-view")],
+        &[
+            ("init.lua", "shared_global = 'from a'"),
+            (
+                "commands/tamper.lua",
+                r#"function main()
           string.upper = nil; table.insert = nil; math.floor = nil
           flux.storage.set('mt', tostring(getmetatable('')))
-        end"#),
-    ]);
-    ext(d.path(), "b", &[], &[("look", "no-view")], &[("commands/look.lua", r#"function main()
+        end"#,
+            ),
+        ],
+    );
+    ext(
+        d.path(),
+        "b",
+        &[],
+        &[("look", "no-view")],
+        &[(
+            "commands/look.lua",
+            r#"function main()
         flux.storage.set('global', tostring(shared_global))
         flux.storage.set('upper', string.upper('x') .. tostring(math.floor(1.5)))
-      end"#)]);
+      end"#,
+        )],
+    );
     let h = start(d.path());
     let _ = h.next();
     h.run("a:tamper");
@@ -352,10 +416,19 @@ fn extensions_do_not_share_globals_or_stdlib_state() {
 fn require_cannot_escape_the_extension_directory() {
     let d = tempfile::tempdir().unwrap();
     write(d.path(), "secret.lua", "return 'leaked'");
-    ext(d.path(), "a", &[], &[("x", "no-view")], &[("commands/x.lua", r#"function main()
+    ext(
+        d.path(),
+        "a",
+        &[],
+        &[("x", "no-view")],
+        &[(
+            "commands/x.lua",
+            r#"function main()
       local ok, err = pcall(require, '..secret')
       flux.storage.set('ok', tostring(ok))
-    end"#)]);
+    end"#,
+        )],
+    );
     let h = start(d.path());
     let _ = h.next();
     h.run("a:x");
@@ -393,7 +466,9 @@ fn prefs_ext(root: &Path, main: &str, required_token: bool) {
 #[test]
 fn preferences_defaults_set_get_persist_and_isolate_per_extension() {
     let d = tempfile::tempdir().unwrap();
-    prefs_ext(d.path(), r#"function main()
+    prefs_ext(
+        d.path(),
+        r#"function main()
       flux.storage.set('default', flux.preferences.get('username'))
       flux.preferences.set('username', 'ana')
       flux.preferences.set('verbose', true)
@@ -406,7 +481,9 @@ fn preferences_defaults_set_get_persist_and_isolate_per_extension() {
       flux.storage.set('bad_type', tostring(ok2))
       local ok3 = pcall(flux.preferences.get, 'nope')
       flux.storage.set('unknown', tostring(ok3))
-    end"#, false);
+    end"#,
+        false,
+    );
     ext(d.path(), "other", &[], &[("x", "no-view")], &[("commands/x.lua", "function main() flux.storage.set('p', tostring(pcall(flux.preferences.get, 'username'))) end")]);
     let h = start(d.path());
     let _ = h.next();
@@ -427,13 +504,17 @@ fn preferences_defaults_set_get_persist_and_isolate_per_extension() {
 #[test]
 fn password_preferences_and_secure_storage_never_touch_plain_storage() {
     let d = tempfile::tempdir().unwrap();
-    prefs_ext(d.path(), r#"function main()
+    prefs_ext(
+        d.path(),
+        r#"function main()
       flux.preferences.set('token', 's3cret-token')
       flux.storage.secure.set('refresh', 'r3fresh')
       flux.storage.set('read_back', #flux.preferences.get('token') .. '/' .. #flux.storage.secure.get('refresh'))
       flux.storage.secure.remove('refresh')
       flux.storage.set('removed', tostring(flux.storage.secure.get('refresh')))
-    end"#, false);
+    end"#,
+        false,
+    );
     let h = start(d.path());
     let _ = h.next();
     h.run("p:main");
@@ -581,7 +662,14 @@ fn clipboard_set_text_options_still_need_the_write_permission() {
 #[test]
 fn a_detached_task_survives_the_screen_that_started_it() {
     let d = tempfile::tempdir().unwrap();
-    ext(d.path(), "det", &[], &[("main", "view")], &[("commands/main.lua", r#"function main()
+    ext(
+        d.path(),
+        "det",
+        &[],
+        &[("main", "view")],
+        &[(
+            "commands/main.lua",
+            r#"function main()
   return flux.ui.view {
     render = function(self)
       return flux.ui.List { flux.ui.List.Section { key = "s", items = { flux.ui.List.Item { key = "a", title = "a", actions = { flux.ui.Action { title = "Go", on_action = function()
@@ -589,7 +677,9 @@ fn a_detached_task_survives_the_screen_that_started_it() {
       end } } } } } }
     end,
   }
-end"#)]);
+end"#,
+        )],
+    );
     let h = start(d.path());
     let _ = h.next();
     h.run("det:main");

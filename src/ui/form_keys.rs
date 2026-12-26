@@ -65,11 +65,8 @@ impl Pickers {
 
     /// Opens the calendar of a date field on its value (or on `today`; 09:00 for a new date and time).
     pub fn open_calendar(&mut self, id: &str, include_time: bool, current: &str, today: Date) {
-        let (date, hour, minute) = if include_time {
-            DateTime::parse(current).map(|d| (d.date, d.hour, d.minute)).unwrap_or((today, 9, 0))
-        } else {
-            (Date::parse(current).unwrap_or(today), 0, 0)
-        };
+        let (date, hour, minute) =
+            if include_time { DateTime::parse(current).map(|d| (d.date, d.hour, d.minute)).unwrap_or((today, 9, 0)) } else { (Date::parse(current).unwrap_or(today), 0, 0) };
         self.calendars.insert(id.to_string(), Calendar { cursor: date, hour, minute, time_stage: None });
         self.open = Some(id.to_string());
     }

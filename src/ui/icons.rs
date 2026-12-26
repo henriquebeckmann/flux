@@ -6,7 +6,9 @@ use std::{borrow::Cow, collections::HashMap, path::PathBuf};
 
 use anyhow::Result;
 use flux_api::{COLOR_NAMES, Icon, IconKind, Image, ImageMask, ImageSource};
-use gpui::{AnyElement, AssetSource, Div, Hsla, IntoElement, ObjectFit, Rgba, SharedString, StyledImage, div, img, linear_color_stop, linear_gradient, prelude::*, px, relative, rgb, svg};
+use gpui::{
+    AnyElement, AssetSource, Div, Hsla, IntoElement, ObjectFit, Rgba, SharedString, StyledImage, div, img, linear_color_stop, linear_gradient, prelude::*, px, relative, rgb, svg,
+};
 
 use super::{images::Images, theme};
 
@@ -65,7 +67,14 @@ pub fn render_icon(icon: &Icon, size: f32, fallback_color: Hsla, cx: &mut gpui::
         // local application icons beside them, so they are drawn a little smaller, centred in the same box.
         IconKind::Image(image) if matches!(image.source, ImageSource::Url(_)) => {
             let inner = (size * REMOTE_ICON_SCALE).round();
-            div().size(px(size)).flex_none().flex().items_center().justify_center().child(render_image(image, inner, inner, ObjectFit::Cover, fallback_color, cx)).into_any_element()
+            div()
+                .size(px(size))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(render_image(image, inner, inner, ObjectFit::Cover, fallback_color, cx))
+                .into_any_element()
         }
         IconKind::Image(image) => render_image(image, size, size, ObjectFit::Cover, fallback_color, cx),
     }
@@ -93,9 +102,10 @@ pub fn render_tile(icon: &Icon, size: f32, cx: &mut gpui::App) -> AnyElement {
     let tile = div().size(px(size)).flex_none().flex().items_center().justify_center().rounded(px(theme::RADIUS_ICON));
     // A text icon with no text but a tint is a colour sample: the tile itself is filled with it.
     if let (Some(g), Some(tint)) = (&glyph, &icon.tint)
-        && g.is_empty() {
-            return tile.bg(named_color(tint)).border_1().border_color(theme::divider()).into_any_element();
-        }
+        && g.is_empty()
+    {
+        return tile.bg(named_color(tint)).border_1().border_color(theme::divider()).into_any_element();
+    }
     let base = icon.tint.as_deref().map(named_color).unwrap_or_else(|| tile_color(&key));
     match glyph {
         Some(g) => apple_tile(tile, size, base, div().text_size(px(size * 0.75)).text_color(gpui::white()).child(g).into_any_element()),
@@ -110,7 +120,11 @@ fn apple_tile(tile: Div, size: f32, base: Hsla, content: AnyElement) -> AnyEleme
     let radius = px(size * 0.2237);
     let top = Hsla { l: (base.l + 0.07).min(1.), s: base.s, ..base };
     let bottom = Hsla { l: (base.l - 0.06).max(0.), ..base };
-    let sheen = div().absolute().top_0().left_0().right_0().h(relative(0.5)).rounded_t(radius).bg(linear_gradient(180., linear_color_stop(white.opacity(0.16), 0.), linear_color_stop(white.opacity(0.0), 1.)));
+    let sheen = div().absolute().top_0().left_0().right_0().h(relative(0.5)).rounded_t(radius).bg(linear_gradient(
+        180.,
+        linear_color_stop(white.opacity(0.16), 0.),
+        linear_color_stop(white.opacity(0.0), 1.),
+    ));
     tile.relative()
         .rounded(radius)
         .bg(linear_gradient(180., linear_color_stop(top, 0.), linear_color_stop(bottom, 1.)))

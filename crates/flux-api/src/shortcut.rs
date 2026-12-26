@@ -69,20 +69,24 @@ impl Shortcut {
     }
 
     pub fn matches(&self, input: &KeyInput) -> bool {
-        self.key == normalize_key(&input.key)
-            && self.ctrl == input.ctrl
-            && self.alt == input.alt
-            && self.shift == input.shift
-            && self.meta == input.meta
+        self.key == normalize_key(&input.key) && self.ctrl == input.ctrl && self.alt == input.alt && self.shift == input.shift && self.meta == input.meta
     }
 
     /// Human-readable form for chips, e.g. `Ctrl+Shift+C`, `↵`.
     pub fn pretty(&self) -> String {
         let mut parts: Vec<String> = Vec::new();
-        if self.ctrl { parts.push("Ctrl".into()) }
-        if self.alt { parts.push("Alt".into()) }
-        if self.shift { parts.push("Shift".into()) }
-        if self.meta { parts.push("Super".into()) }
+        if self.ctrl {
+            parts.push("Ctrl".into())
+        }
+        if self.alt {
+            parts.push("Alt".into())
+        }
+        if self.shift {
+            parts.push("Shift".into())
+        }
+        if self.meta {
+            parts.push("Super".into())
+        }
         parts.push(match self.key.as_str() {
             "enter" => "↵".into(),
             "escape" => "Esc".into(),
@@ -104,10 +108,18 @@ impl Shortcut {
 
 impl fmt::Display for Shortcut {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.ctrl { f.write_str("ctrl+")? }
-        if self.alt { f.write_str("alt+")? }
-        if self.shift { f.write_str("shift+")? }
-        if self.meta { f.write_str("super+")? }
+        if self.ctrl {
+            f.write_str("ctrl+")?
+        }
+        if self.alt {
+            f.write_str("alt+")?
+        }
+        if self.shift {
+            f.write_str("shift+")?
+        }
+        if self.meta {
+            f.write_str("super+")?
+        }
         f.write_str(&self.key)
     }
 }

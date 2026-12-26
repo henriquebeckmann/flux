@@ -9,8 +9,11 @@ use std::{
     path::PathBuf,
     pin::Pin,
     rc::Rc,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicU64},
+    },
     task::{Context, Poll},
-    sync::{Arc, Mutex, atomic::{AtomicBool, AtomicU64}},
     thread::JoinHandle,
     time::{Duration, Instant},
 };
@@ -21,7 +24,12 @@ use mlua::{Function, IntoLuaMulti, Value};
 use tokio::{sync::mpsc, task::AbortHandle};
 
 use crate::{
-    api, ctx::CmdCtx, limits::Heartbeat, manifest::Manifest, sandbox::Sandbox, views::{Hooks, Views, ViewsConfig},
+    api,
+    ctx::CmdCtx,
+    limits::Heartbeat,
+    manifest::Manifest,
+    sandbox::Sandbox,
+    views::{Hooks, Views, ViewsConfig},
 };
 
 /// Command name of the built-in preferences screen.
@@ -55,18 +63,45 @@ pub struct LoadedExt {
 }
 
 pub enum WorkerMsg {
-    Run { command_id: String, name: String },
-    Invoke { view_id: u64, action_id: u64 },
-    Submit { view_id: u64, text: String },
-    Search { view_id: u64, text: String },
-    Filter { view_id: u64, value: Option<String> },
-    Selection { view_id: u64, key: Option<String> },
-    FormChanged { view_id: u64, field: String, value: FieldValue },
-    FormSubmit { view_id: u64, values: Vec<(String, FieldValue)> },
+    Run {
+        command_id: String,
+        name: String,
+    },
+    Invoke {
+        view_id: u64,
+        action_id: u64,
+    },
+    Submit {
+        view_id: u64,
+        text: String,
+    },
+    Search {
+        view_id: u64,
+        text: String,
+    },
+    Filter {
+        view_id: u64,
+        value: Option<String>,
+    },
+    Selection {
+        view_id: u64,
+        key: Option<String>,
+    },
+    FormChanged {
+        view_id: u64,
+        field: String,
+        value: FieldValue,
+    },
+    FormSubmit {
+        view_id: u64,
+        values: Vec<(String, FieldValue)>,
+    },
     ViewClosed(u64),
     CancelCommand(String),
     /// Run `on_unload` hooks, cancel everything and stop. `done` fires when finished.
-    Unload { done: std::sync::mpsc::Sender<()> },
+    Unload {
+        done: std::sync::mpsc::Sender<()>,
+    },
 }
 
 /// Where requests for a worker go: its thread's queue, or the connection to its host process.
@@ -612,11 +647,12 @@ impl Worker {
                     }
                 }
                 if let Some((_, vf)) = this.views.named(view_id, "validate")
-                    && let Some(t) = this.limited(vf.call_async::<Option<mlua::Table>>(table.clone())).await? {
-                        for pair in t.pairs::<String, String>() {
-                            errors.push(pair?);
-                        }
+                    && let Some(t) = this.limited(vf.call_async::<Option<mlua::Table>>(table.clone())).await?
+                {
+                    for pair in t.pairs::<String, String>() {
+                        errors.push(pair?);
                     }
+                }
                 if !errors.is_empty() {
                     this.emit(RuntimeEvent::Nav(NavEvent::FormErrors { view_id, errors }));
                     return Ok(Value::Nil);
@@ -658,4 +694,3 @@ impl Worker {
         self.views.clear();
     }
 }
-

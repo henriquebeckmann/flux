@@ -45,12 +45,12 @@ use flux_runtime::{RuntimeConfig, RuntimeHandle};
 pub use form::{FormState, is_focusable, validate as validate_field};
 pub use gridnav::{GridLayout, GridRow, columns_for};
 pub use launcher_size::LauncherSize;
-pub use reset_policy::ResetPolicy;
 pub use logs::{ExtLogs, LogLine, fmt_ts, log_path, tail_file};
 pub use manage::NativeAction;
 pub use navigator::{Closed, Entry, Navigator, Outcome, Screen};
 pub use panel::{ActionPanelModel, PanelEntry, PanelRow, PanelTarget};
 pub use quicklinks::Quicklink;
+pub use reset_policy::ResetPolicy;
 pub use search::{fuzzy_score, search};
 pub use visible::{DisplayRow, VItem, VSection, Visible};
 
@@ -98,7 +98,10 @@ pub enum Effect {
     OpenUrl(String),
     CopyText(String),
     /// Start an installed application, or one of its desktop actions.
-    LaunchApp { app: Box<AppEntry>, action: Option<usize> },
+    LaunchApp {
+        app: Box<AppEntry>,
+        action: Option<usize>,
+    },
     /// Scan the installed applications again and hand them to [`Core::set_apps`].
     RescanApps,
     /// Run a command from the shell history with the user's shell, detached from the launcher.
@@ -107,9 +110,15 @@ pub enum Effect {
     LoadShellHistory,
     /// Run a command with the user's shell, wait for it and hand what it printed to [`Core::set_shell_output`]
     /// for the output screen `view`.
-    ExecShell { view: u64, command: String },
+    ExecShell {
+        view: u64,
+        command: String,
+    },
     /// Put a clipboard-history entry that is not plain text (a saved image, a list of files) on the clipboard.
-    CopyClip { kind: clipboard::ClipKind, content: String },
+    CopyClip {
+        kind: clipboard::ClipKind,
+        content: String,
+    },
     /// Read the local time zone and hand it to [`Core::set_utc_offset`].
     LoadClipboard,
     /// Delete files the clipboard history no longer needs (saved images).

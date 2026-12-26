@@ -44,10 +44,13 @@ pub fn build_flux(lua: &Lua, ctx: &Rc<CmdCtx>, extend: &mlua::Function) -> R<Tab
 fn ui(lua: &Lua, ctx: &Rc<CmdCtx>) -> R<Table> {
     let t = lua.create_table()?;
     let c = ctx.clone();
-    t.set("close", lua.create_function(move |_, ()| {
-        c.emit(RuntimeEvent::CloseLauncher);
-        Ok(())
-    })?)?;
+    t.set(
+        "close",
+        lua.create_function(move |_, ()| {
+            c.emit(RuntimeEvent::CloseLauncher);
+            Ok(())
+        })?,
+    )?;
     Ok(t)
 }
 
@@ -86,28 +89,31 @@ impl LogLimiter {
 fn logger(lua: &Lua, ctx: &Rc<CmdCtx>) -> R<Table> {
     let t = lua.create_table()?;
     let c = ctx.clone();
-    t.set("_log", lua.create_function(move |_, (level, msg): (String, String)| {
-        let tag = c.tag();
-        let Some(note) = c.log_limiter.admit() else { return Ok(()) };
-        let msg: String = if msg.len() > LogLimiter::MAX_LEN { format!("{}… (truncated)", msg.chars().take(LogLimiter::MAX_LEN).collect::<String>()) } else { msg };
-        let lvl = match level.as_str() {
-            "debug" => flux_api::LogLevel::Debug,
-            "warn" => flux_api::LogLevel::Warn,
-            "error" => flux_api::LogLevel::Error,
-            _ => flux_api::LogLevel::Info,
-        };
-        match lvl {
-            flux_api::LogLevel::Debug => log::debug!("[{tag}] {msg}"),
-            flux_api::LogLevel::Warn => log::warn!("[{tag}] {msg}"),
-            flux_api::LogLevel::Error => log::error!("[{tag}] {msg}"),
-            flux_api::LogLevel::Info => log::info!("[{tag}] {msg}"),
-        }
-        if let Some(n) = note {
-            c.emit(RuntimeEvent::Log { extension: c.extension.clone(), level: flux_api::LogLevel::Warn, message: n });
-        }
-        c.emit(RuntimeEvent::Log { extension: c.extension.clone(), level: lvl, message: msg });
-        Ok(())
-    })?)?;
+    t.set(
+        "_log",
+        lua.create_function(move |_, (level, msg): (String, String)| {
+            let tag = c.tag();
+            let Some(note) = c.log_limiter.admit() else { return Ok(()) };
+            let msg: String = if msg.len() > LogLimiter::MAX_LEN { format!("{}… (truncated)", msg.chars().take(LogLimiter::MAX_LEN).collect::<String>()) } else { msg };
+            let lvl = match level.as_str() {
+                "debug" => flux_api::LogLevel::Debug,
+                "warn" => flux_api::LogLevel::Warn,
+                "error" => flux_api::LogLevel::Error,
+                _ => flux_api::LogLevel::Info,
+            };
+            match lvl {
+                flux_api::LogLevel::Debug => log::debug!("[{tag}] {msg}"),
+                flux_api::LogLevel::Warn => log::warn!("[{tag}] {msg}"),
+                flux_api::LogLevel::Error => log::error!("[{tag}] {msg}"),
+                flux_api::LogLevel::Info => log::info!("[{tag}] {msg}"),
+            }
+            if let Some(n) = note {
+                c.emit(RuntimeEvent::Log { extension: c.extension.clone(), level: flux_api::LogLevel::Warn, message: n });
+            }
+            c.emit(RuntimeEvent::Log { extension: c.extension.clone(), level: lvl, message: msg });
+            Ok(())
+        })?,
+    )?;
     Ok(t)
 }
 
@@ -130,41 +136,55 @@ fn storage(lua: &Lua, ctx: &Rc<CmdCtx>) -> R<Table> {
     // LocalStorage lives directly in `flux.storage` (`local` is a reserved word in Lua).
     let local = t.clone();
     let c = ctx.clone();
-    local.set("get", lua.create_function(move |lua, key: String| {
-        match c.storage.local_get(&c.extension, &key) {
+    local.set(
+        "get",
+        lua.create_function(move |lua, key: String| match c.storage.local_get(&c.extension, &key) {
             Some(json) => from_json(lua, &json),
             None => Ok(Value::Nil),
-        }
-    })?)?;
+        })?,
+    )?;
     let c = ctx.clone();
-    local.set("set", lua.create_function(move |lua, (key, value): (String, Value)| {
-        c.storage.local_set(&c.extension, &key, &to_json(lua, value)?);
-        Ok(())
-    })?)?;
+    local.set(
+        "set",
+        lua.create_function(move |lua, (key, value): (String, Value)| {
+            c.storage.local_set(&c.extension, &key, &to_json(lua, value)?);
+            Ok(())
+        })?,
+    )?;
     let c = ctx.clone();
-    local.set("remove", lua.create_function(move |_, key: String| {
-        c.storage.local_remove(&c.extension, &key);
-        Ok(())
-    })?)?;
+    local.set(
+        "remove",
+        lua.create_function(move |_, key: String| {
+            c.storage.local_remove(&c.extension, &key);
+            Ok(())
+        })?,
+    )?;
     let c = ctx.clone();
-    local.set("clear", lua.create_function(move |_, ()| {
-        c.storage.local_clear(&c.extension);
-        Ok(())
-    })?)?;
+    local.set(
+        "clear",
+        lua.create_function(move |_, ()| {
+            c.storage.local_clear(&c.extension);
+            Ok(())
+        })?,
+    )?;
 
     let cache = lua.create_table()?;
     let c = ctx.clone();
-    cache.set("get", lua.create_function(move |lua, key: String| {
-        match c.storage.cache_get(&c.extension, &key) {
+    cache.set(
+        "get",
+        lua.create_function(move |lua, key: String| match c.storage.cache_get(&c.extension, &key) {
             Some(json) => from_json(lua, &json),
             None => Ok(Value::Nil),
-        }
-    })?)?;
+        })?,
+    )?;
     let c = ctx.clone();
-    cache.set("set", lua.create_function(move |lua, (key, value, ttl): (String, Value, f64)| {
-        c.storage.cache_set(&c.extension, &key, &to_json(lua, value)?, ttl.max(0.0) as u64);
-        Ok(())
-    })?)?;
+    cache.set(
+        "set",
+        lua.create_function(move |lua, (key, value, ttl): (String, Value, f64)| {
+            c.storage.cache_set(&c.extension, &key, &to_json(lua, value)?, ttl.max(0.0) as u64);
+            Ok(())
+        })?,
+    )?;
     t.set("cache", cache)?;
     t.set("secure", secure_storage(lua, ctx)?)?;
     Ok(t)
@@ -200,48 +220,52 @@ fn clipboard(lua: &Lua, ctx: &Rc<CmdCtx>) -> R<Table> {
     let t = lua.create_table()?;
 
     let c = ctx.clone();
-    t.set("getText", lua.create_async_function(move |_, ()| {
-        let c = c.clone();
-        async move {
-            c.require(Capability::ClipboardRead)?;
-            let out = run_capture("wl-paste", &["--no-newline"]).await
-                .or(run_capture("xclip", &["-o", "-selection", "clipboard"]).await);
-            Ok(out.ok())
-        }
-    })?)?;
-
-    let c = ctx.clone();
-    t.set("setText", lua.create_async_function(move |_, (text, opts): (String, Option<Table>)| {
-        let c = c.clone();
-        async move {
-            c.require(Capability::ClipboardWrite)?;
-            let sensitive = opts.as_ref().and_then(|o| o.get::<Option<bool>>("sensitive").ok().flatten()).unwrap_or(false);
-            let clear_after = opts.as_ref().and_then(|o| o.get::<Option<f64>>("clear_after").ok().flatten()).filter(|s| *s > 0.0);
-            // `--sensitive` keeps clipboard managers (Flux's own history included) from recording it.
-            let args: &[&str] = if sensitive { &["--sensitive"] } else { &[] };
-            feed("wl-copy", args, &text).await
-                .or(feed("xclip", &["-selection", "clipboard"], &text).await)
-                .map_err(mlua::Error::runtime)?;
-            if let Some(secs) = clear_after {
-                clear_later(text, Duration::from_secs_f64(secs.min(3600.0)));
+    t.set(
+        "getText",
+        lua.create_async_function(move |_, ()| {
+            let c = c.clone();
+            async move {
+                c.require(Capability::ClipboardRead)?;
+                let out = run_capture("wl-paste", &["--no-newline"]).await.or(run_capture("xclip", &["-o", "-selection", "clipboard"]).await);
+                Ok(out.ok())
             }
-            Ok(())
-        }
-    })?)?;
+        })?,
+    )?;
 
     let c = ctx.clone();
-    t.set("clear", lua.create_async_function(move |_, ()| {
-        let c = c.clone();
-        async move {
-            c.require(Capability::ClipboardWrite)?;
-            feed("wl-copy", &["--clear"], "").await.map_err(mlua::Error::runtime)
-        }
-    })?)?;
+    t.set(
+        "setText",
+        lua.create_async_function(move |_, (text, opts): (String, Option<Table>)| {
+            let c = c.clone();
+            async move {
+                c.require(Capability::ClipboardWrite)?;
+                let sensitive = opts.as_ref().and_then(|o| o.get::<Option<bool>>("sensitive").ok().flatten()).unwrap_or(false);
+                let clear_after = opts.as_ref().and_then(|o| o.get::<Option<f64>>("clear_after").ok().flatten()).filter(|s| *s > 0.0);
+                // `--sensitive` keeps clipboard managers (Flux's own history included) from recording it.
+                let args: &[&str] = if sensitive { &["--sensitive"] } else { &[] };
+                feed("wl-copy", args, &text).await.or(feed("xclip", &["-selection", "clipboard"], &text).await).map_err(mlua::Error::runtime)?;
+                if let Some(secs) = clear_after {
+                    clear_later(text, Duration::from_secs_f64(secs.min(3600.0)));
+                }
+                Ok(())
+            }
+        })?,
+    )?;
+
+    let c = ctx.clone();
+    t.set(
+        "clear",
+        lua.create_async_function(move |_, ()| {
+            let c = c.clone();
+            async move {
+                c.require(Capability::ClipboardWrite)?;
+                feed("wl-copy", &["--clear"], "").await.map_err(mlua::Error::runtime)
+            }
+        })?,
+    )?;
 
     for name in ["getImage", "setImage"] {
-        t.set(name, lua.create_function(move |_, ()| -> R<()> {
-            Err(mlua::Error::runtime(format!("flux.clipboard.{name} is not implemented yet")))
-        })?)?;
+        t.set(name, lua.create_function(move |_, ()| -> R<()> { Err(mlua::Error::runtime(format!("flux.clipboard.{name} is not implemented yet"))) })?)?;
     }
     Ok(t)
 }
@@ -260,21 +284,11 @@ fn clear_later(text: String, after: Duration) {
 
 async fn run_capture(bin: &str, args: &[&str]) -> Result<String, String> {
     let out = Command::new(bin).args(args).stdin(Stdio::null()).output().await.map_err(|e| format!("{bin}: {e}"))?;
-    if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-    } else {
-        Err(format!("{bin} failed"))
-    }
+    if out.status.success() { Ok(String::from_utf8_lossy(&out.stdout).into_owned()) } else { Err(format!("{bin} failed")) }
 }
 
 async fn feed(bin: &str, args: &[&str], input: &str) -> Result<(), String> {
-    let mut child = Command::new(bin)
-        .args(args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| format!("{bin}: {e}"))?;
+    let mut child = Command::new(bin).args(args).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|e| format!("{bin}: {e}"))?;
     if let Some(mut stdin) = child.stdin.take() {
         stdin.write_all(input.as_bytes()).await.map_err(|e| e.to_string())?;
     }
@@ -329,119 +343,133 @@ fn process(lua: &Lua, ctx: &Rc<CmdCtx>) -> R<Table> {
 
     // flux.process.exec(cmd, args?, { cwd?, timeout? }) -> { code, success, stdout, stderr }
     let c = ctx.clone();
-    t.set("exec", lua.create_async_function(move |lua, (cmd, args, opts): (String, Option<Vec<String>>, Option<Table>)| {
-        let c = c.clone();
-        async move {
-            c.require(Capability::ProcessExecute)?;
-            allow_command(&c, &cmd)?;
-            let mut timeout = 30.0_f64;
-            let mut signal: Option<crate::http::Token> = None;
-            let mut cwd: Option<String> = None;
-            if let Some(o) = opts {
-                cwd = o.get::<Option<String>>("cwd")?;
-                if let Some(t) = o.get::<Option<f64>>("timeout")? { timeout = t.clamp(0.001, c.res.exec_timeout_max); }
-                signal = o.get::<Option<mlua::UserDataRef<crate::http::Token>>>("signal")?.map(|t| t.clone());
+    t.set(
+        "exec",
+        lua.create_async_function(move |lua, (cmd, args, opts): (String, Option<Vec<String>>, Option<Table>)| {
+            let c = c.clone();
+            async move {
+                c.require(Capability::ProcessExecute)?;
+                allow_command(&c, &cmd)?;
+                let mut timeout = 30.0_f64;
+                let mut signal: Option<crate::http::Token> = None;
+                let mut cwd: Option<String> = None;
+                if let Some(o) = opts {
+                    cwd = o.get::<Option<String>>("cwd")?;
+                    if let Some(t) = o.get::<Option<f64>>("timeout")? {
+                        timeout = t.clamp(0.001, c.res.exec_timeout_max);
+                    }
+                    signal = o.get::<Option<mlua::UserDataRef<crate::http::Token>>>("signal")?.map(|t| t.clone());
+                }
+                let args = args.unwrap_or_default();
+                let mut command = crate::execwrap::command_for(c.exec_wrapper.as_ref(), &c.permissions, &c.data_dir, &cmd, &args, cwd.as_deref())
+                    .map_err(|e| mlua::Error::runtime(format!("could not run '{cmd}': {e}")))?;
+                command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+                let child = tokio::process::Command::from(command).spawn().map_err(|e| mlua::Error::runtime(format!("could not run '{cmd}': {e}")))?;
+                let own = child.id().map(|pid| c.res.own_pid(pid));
+                let mut guard = ChildGuard(Some(child), own);
+                let run = async {
+                    let child = guard.0.as_mut().expect("child is present until completion");
+                    let (mut out, mut err) = (child.stdout.take(), child.stderr.take());
+                    let cap = c.res.exec_output_cap;
+                    let (status, stdout, stderr) = tokio::join!(child.wait(), read_all(&mut out, cap), read_all(&mut err, cap));
+                    status.map(|s| (s, stdout, stderr))
+                };
+                let timed = tokio::time::timeout(Duration::from_secs_f64(timeout), run);
+                let outcome = match signal {
+                    // Dropping `guard` (on the error path) kills and reaps the child.
+                    Some(token) => tokio::select! {
+                        r = timed => r,
+                        _ = token.cancelled() => return Err(mlua::Error::runtime(format!("'{cmd}' was cancelled"))),
+                    },
+                    None => timed.await,
+                };
+                let (status, stdout, stderr) = outcome
+                    .map_err(|_| mlua::Error::runtime(format!("'{cmd}' exceeded the {timeout}s timeout")))?
+                    .map_err(|e| mlua::Error::runtime(format!("could not run '{cmd}': {e}")))?;
+                guard.0 = None; // finished normally: nothing to kill
+                guard.1 = None;
+                let ((stdout, out_cut), (stderr, err_cut)) = (stdout, stderr);
+                let out = std::process::Output { status, stdout, stderr };
+                let r = lua.create_table()?;
+                r.set("code", out.status.code())?;
+                r.set("success", out.status.success())?;
+                r.set("stdout", lua.create_string(&out.stdout)?)?;
+                r.set("stderr", lua.create_string(&out.stderr)?)?;
+                r.set("truncated", out_cut || err_cut)?;
+                Ok(r)
             }
-            let args = args.unwrap_or_default();
-            let mut command = crate::execwrap::command_for(c.exec_wrapper.as_ref(), &c.permissions, &c.data_dir, &cmd, &args, cwd.as_deref())
-                .map_err(|e| mlua::Error::runtime(format!("could not run '{cmd}': {e}")))?;
-            command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-            let child = tokio::process::Command::from(command).spawn().map_err(|e| mlua::Error::runtime(format!("could not run '{cmd}': {e}")))?;
-            let own = child.id().map(|pid| c.res.own_pid(pid));
-            let mut guard = ChildGuard(Some(child), own);
-            let run = async {
-                let child = guard.0.as_mut().expect("child is present until completion");
-                let (mut out, mut err) = (child.stdout.take(), child.stderr.take());
-                let cap = c.res.exec_output_cap;
-                let (status, stdout, stderr) = tokio::join!(child.wait(), read_all(&mut out, cap), read_all(&mut err, cap));
-                status.map(|s| (s, stdout, stderr))
-            };
-            let timed = tokio::time::timeout(Duration::from_secs_f64(timeout), run);
-            let outcome = match signal {
-                // Dropping `guard` (on the error path) kills and reaps the child.
-                Some(token) => tokio::select! {
-                    r = timed => r,
-                    _ = token.cancelled() => return Err(mlua::Error::runtime(format!("'{cmd}' was cancelled"))),
-                },
-                None => timed.await,
-            };
-            let (status, stdout, stderr) = outcome
-                .map_err(|_| mlua::Error::runtime(format!("'{cmd}' exceeded the {timeout}s timeout")))?
-                .map_err(|e| mlua::Error::runtime(format!("could not run '{cmd}': {e}")))?;
-            guard.0 = None; // finished normally: nothing to kill
-            guard.1 = None;
-            let ((stdout, out_cut), (stderr, err_cut)) = (stdout, stderr);
-            let out = std::process::Output { status, stdout, stderr };
-            let r = lua.create_table()?;
-            r.set("code", out.status.code())?;
-            r.set("success", out.status.success())?;
-            r.set("stdout", lua.create_string(&out.stdout)?)?;
-            r.set("stderr", lua.create_string(&out.stderr)?)?;
-            r.set("truncated", out_cut || err_cut)?;
-            Ok(r)
-        }
-    })?)?;
+        })?,
+    )?;
 
     // flux.process.spawn(cmd, args?) -> pid  (in the background, without waiting)
     let c = ctx.clone();
-    t.set("spawn", lua.create_function(move |_, (cmd, args): (String, Option<Vec<String>>)| {
-        c.require(Capability::ProcessExecute)?;
-        allow_command(&c, &cmd)?;
-        let permit = c.res.child().map_err(|e| mlua::Error::runtime(format!("flux.process.spawn: {e}")))?;
-        let args = args.unwrap_or_default();
-        let mut command = crate::execwrap::command_for(c.exec_wrapper.as_ref(), &c.permissions, &c.data_dir, &cmd, &args, None)
-            .map_err(|e| mlua::Error::runtime(format!("could not run '{cmd}': {e}")))?;
-        command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-        let child = tokio::process::Command::from(command).spawn().map_err(|e| mlua::Error::runtime(format!("could not run '{cmd}': {e}")))?;
-        let pid = child.id().unwrap_or(0);
-        let own = c.res.own_pid(pid);
-        tokio::task::spawn_local(async move { let _permit = permit; let _own = own; let mut child = child; let _ = child.wait().await; });
-        Ok(pid)
-    })?)?;
+    t.set(
+        "spawn",
+        lua.create_function(move |_, (cmd, args): (String, Option<Vec<String>>)| {
+            c.require(Capability::ProcessExecute)?;
+            allow_command(&c, &cmd)?;
+            let permit = c.res.child().map_err(|e| mlua::Error::runtime(format!("flux.process.spawn: {e}")))?;
+            let args = args.unwrap_or_default();
+            let mut command = crate::execwrap::command_for(c.exec_wrapper.as_ref(), &c.permissions, &c.data_dir, &cmd, &args, None)
+                .map_err(|e| mlua::Error::runtime(format!("could not run '{cmd}': {e}")))?;
+            command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+            let child = tokio::process::Command::from(command).spawn().map_err(|e| mlua::Error::runtime(format!("could not run '{cmd}': {e}")))?;
+            let pid = child.id().unwrap_or(0);
+            let own = c.res.own_pid(pid);
+            tokio::task::spawn_local(async move {
+                let _permit = permit;
+                let _own = own;
+                let mut child = child;
+                let _ = child.wait().await;
+            });
+            Ok(pid)
+        })?,
+    )?;
 
     // flux.process.kill(pid, signal?) -> true | nil, reason. The kernel only lets the extension
     // signal processes of the same user; pid <= 1 and Flux itself are refused outright.
     let c = ctx.clone();
-    t.set("kill", lua.create_function(move |_, (pid, signal): (i64, Option<Value>)| {
-        c.require(Capability::ProcessKill)?;
-        if pid <= 1 || pid > i32::MAX as i64 {
-            return Err(mlua::Error::runtime(format!("flux.process.kill: refusing pid {pid}")));
-        }
-        let own = c.res.owns(pid as u32);
-        if pid as u32 == std::process::id() || (!own && crate::execwrap::is_flux_process(pid as u32)) {
-            return Err(mlua::Error::runtime("flux.process.kill: an extension cannot signal Flux's own processes"));
-        }
-        if !own && !c.permissions.grants.kill_any {
-            return Err(mlua::Error::runtime(format!(
-                "flux.process.kill: pid {pid} was not started by this extension (grants.kill = \"user\" would let it signal other processes of yours)"
-            )));
-        }
-        let sig = match signal {
-            None | Some(Value::Nil) => libc::SIGTERM,
-            Some(Value::Integer(n)) if (1..=64).contains(&n) => n as i32,
-            Some(Value::String(s)) => match s.to_string_lossy().trim_start_matches("SIG").to_uppercase().as_str() {
-                "TERM" => libc::SIGTERM,
-                "KILL" => libc::SIGKILL,
-                "INT" => libc::SIGINT,
-                "HUP" => libc::SIGHUP,
-                "QUIT" => libc::SIGQUIT,
-                "STOP" => libc::SIGSTOP,
-                "CONT" => libc::SIGCONT,
-                "USR1" => libc::SIGUSR1,
-                "USR2" => libc::SIGUSR2,
-                other => return Err(mlua::Error::runtime(format!("flux.process.kill: unknown signal '{other}'"))),
-            },
-            Some(other) => return Err(mlua::Error::runtime(format!("flux.process.kill: signal must be a name or number, got {}", other.type_name()))),
-        };
-        // SAFETY: plain syscall with validated arguments.
-        let r = unsafe { libc::kill(pid as i32, sig) };
-        if r == 0 { Ok((Some(true), None)) } else { Ok((None, Some(std::io::Error::last_os_error().to_string()))) }
-    })?)?;
+    t.set(
+        "kill",
+        lua.create_function(move |_, (pid, signal): (i64, Option<Value>)| {
+            c.require(Capability::ProcessKill)?;
+            if pid <= 1 || pid > i32::MAX as i64 {
+                return Err(mlua::Error::runtime(format!("flux.process.kill: refusing pid {pid}")));
+            }
+            let own = c.res.owns(pid as u32);
+            if pid as u32 == std::process::id() || (!own && crate::execwrap::is_flux_process(pid as u32)) {
+                return Err(mlua::Error::runtime("flux.process.kill: an extension cannot signal Flux's own processes"));
+            }
+            if !own && !c.permissions.grants.kill_any {
+                return Err(mlua::Error::runtime(format!(
+                    "flux.process.kill: pid {pid} was not started by this extension (grants.kill = \"user\" would let it signal other processes of yours)"
+                )));
+            }
+            let sig = match signal {
+                None | Some(Value::Nil) => libc::SIGTERM,
+                Some(Value::Integer(n)) if (1..=64).contains(&n) => n as i32,
+                Some(Value::String(s)) => match s.to_string_lossy().trim_start_matches("SIG").to_uppercase().as_str() {
+                    "TERM" => libc::SIGTERM,
+                    "KILL" => libc::SIGKILL,
+                    "INT" => libc::SIGINT,
+                    "HUP" => libc::SIGHUP,
+                    "QUIT" => libc::SIGQUIT,
+                    "STOP" => libc::SIGSTOP,
+                    "CONT" => libc::SIGCONT,
+                    "USR1" => libc::SIGUSR1,
+                    "USR2" => libc::SIGUSR2,
+                    other => return Err(mlua::Error::runtime(format!("flux.process.kill: unknown signal '{other}'"))),
+                },
+                Some(other) => return Err(mlua::Error::runtime(format!("flux.process.kill: signal must be a name or number, got {}", other.type_name()))),
+            };
+            // SAFETY: plain syscall with validated arguments.
+            let r = unsafe { libc::kill(pid as i32, sig) };
+            if r == 0 { Ok((Some(true), None)) } else { Ok((None, Some(std::io::Error::last_os_error().to_string()))) }
+        })?,
+    )?;
 
     for name in ["getOutput", "getRunningProcesses"] {
-        t.set(name, lua.create_function(move |_, ()| -> R<()> {
-            Err(mlua::Error::runtime(format!("flux.process.{name} is not implemented yet")))
-        })?)?;
+        t.set(name, lua.create_function(move |_, ()| -> R<()> { Err(mlua::Error::runtime(format!("flux.process.{name} is not implemented yet"))) })?)?;
     }
     Ok(t)
 }
@@ -451,19 +479,27 @@ fn process(lua: &Lua, ctx: &Rc<CmdCtx>) -> R<Table> {
 fn browser(lua: &Lua, ctx: &Rc<CmdCtx>) -> R<Table> {
     let t = lua.create_table()?;
     let c = ctx.clone();
-    t.set("open", lua.create_function(move |_, url: String| {
-        c.require(Capability::BrowserOpen)?;
-        if !(url.starts_with("http://") || url.starts_with("https://") || url.starts_with("mailto:")) {
-            return Err(mlua::Error::runtime("flux.browser.open only accepts http://, https:// and mailto:"));
-        }
-        let child = Command::new("xdg-open")
-            .arg(&url)
-            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
-            .spawn()
-            .map_err(|e| mlua::Error::runtime(format!("xdg-open: {e}")))?;
-        tokio::task::spawn_local(async move { let mut child = child; let _ = child.wait().await; });
-        Ok(())
-    })?)?;
+    t.set(
+        "open",
+        lua.create_function(move |_, url: String| {
+            c.require(Capability::BrowserOpen)?;
+            if !(url.starts_with("http://") || url.starts_with("https://") || url.starts_with("mailto:")) {
+                return Err(mlua::Error::runtime("flux.browser.open only accepts http://, https:// and mailto:"));
+            }
+            let child = Command::new("xdg-open")
+                .arg(&url)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .map_err(|e| mlua::Error::runtime(format!("xdg-open: {e}")))?;
+            tokio::task::spawn_local(async move {
+                let mut child = child;
+                let _ = child.wait().await;
+            });
+            Ok(())
+        })?,
+    )?;
     Ok(t)
 }
 
@@ -474,18 +510,17 @@ fn browser(lua: &Lua, ctx: &Rc<CmdCtx>) -> R<Table> {
 fn navigation(lua: &Lua, ctx: &Rc<CmdCtx>) -> R<Table> {
     let t = lua.create_table()?;
     let c = ctx.clone();
-    t.set("push", lua.create_function(move |_, view: Value| {
-        c.views()?.push(&c.tag(), view).map_err(mlua::Error::runtime)
-    })?)?;
+    t.set("push", lua.create_function(move |_, view: Value| c.views()?.push(&c.tag(), view).map_err(mlua::Error::runtime))?)?;
     let c = ctx.clone();
-    t.set("replace", lua.create_function(move |_, view: Value| {
-        c.views()?.replace(&c.tag(), view).map_err(mlua::Error::runtime)
-    })?)?;
+    t.set("replace", lua.create_function(move |_, view: Value| c.views()?.replace(&c.tag(), view).map_err(mlua::Error::runtime))?)?;
     let c = ctx.clone();
-    t.set("pop", lua.create_function(move |_, ()| {
-        c.views()?.pop();
-        Ok(())
-    })?)?;
+    t.set(
+        "pop",
+        lua.create_function(move |_, ()| {
+            c.views()?.pop();
+            Ok(())
+        })?,
+    )?;
     Ok(t)
 }
 
@@ -495,10 +530,13 @@ fn lifecycle(lua: &Lua, ctx: &Rc<CmdCtx>) -> R<Table> {
     let t = lua.create_table()?;
     let c = ctx.clone();
     // Runs (with a 1 s budget) when the extension is reloaded or the app quits.
-    t.set("on_unload", lua.create_function(move |_, f: mlua::Function| {
-        c.on_unload.borrow_mut().push(f);
-        Ok(())
-    })?)?;
+    t.set(
+        "on_unload",
+        lua.create_function(move |_, f: mlua::Function| {
+            c.on_unload.borrow_mut().push(f);
+            Ok(())
+        })?,
+    )?;
     Ok(t)
 }
 
@@ -513,9 +551,7 @@ fn pref_key(name: &str) -> String {
 }
 
 fn find_spec<'a>(ctx: &'a CmdCtx, name: &str) -> R<&'a PreferenceSpec> {
-    ctx.prefs.iter().find(|p| p.name == name).ok_or_else(|| {
-        mlua::Error::runtime(format!("unknown preference '{name}' (declare it in preferences.lua)"))
-    })
+    ctx.prefs.iter().find(|p| p.name == name).ok_or_else(|| mlua::Error::runtime(format!("unknown preference '{name}' (declare it in preferences.lua)")))
 }
 
 /// Current value of a preference (default applied). Password values come from the secret store.
@@ -545,73 +581,91 @@ fn preferences(lua: &Lua, ctx: &Rc<CmdCtx>) -> R<Table> {
     let t = lua.create_table()?;
 
     let c = ctx.clone();
-    t.set("get", lua.create_async_function(move |lua, name: String| {
-        let c = c.clone();
-        async move {
-            let spec = find_spec(&c, &name)?;
-            match pref_value(&c, spec).await? {
-                Some(v) => to_lua(&lua, &v),
-                None => Ok(Value::Nil),
-            }
-        }
-    })?)?;
-
-    let c = ctx.clone();
-    t.set("getAll", lua.create_async_function(move |lua, ()| {
-        let c = c.clone();
-        async move {
-            let out = lua.create_table()?;
-            for spec in c.prefs.iter() {
-                if let Some(v) = pref_value(&c, spec).await? {
-                    out.set(spec.name.as_str(), to_lua(&lua, &v)?)?;
+    t.set(
+        "get",
+        lua.create_async_function(move |lua, name: String| {
+            let c = c.clone();
+            async move {
+                let spec = find_spec(&c, &name)?;
+                match pref_value(&c, spec).await? {
+                    Some(v) => to_lua(&lua, &v),
+                    None => Ok(Value::Nil),
                 }
             }
-            Ok(out)
-        }
-    })?)?;
+        })?,
+    )?;
 
     let c = ctx.clone();
-    t.set("set", lua.create_async_function(move |lua, (name, value): (String, Value)| {
-        let c = c.clone();
-        async move {
-            let spec = find_spec(&c, &name)?;
-            let v: PrefValue = lua.from_value(value).map_err(|_| mlua::Error::runtime(format!("preference '{name}': expected a string or boolean")))?;
-            match (&spec.kind, &v) {
-                (PreferenceKind::Checkbox, PrefValue::Bool(_)) => {}
-                (PreferenceKind::Dropdown, PrefValue::Text(s)) if spec.options.iter().any(|o| &o.value == s) => {}
-                (PreferenceKind::Dropdown, _) => return Err(mlua::Error::runtime(format!("preference '{name}': value must be one of the declared options"))),
-                (PreferenceKind::Text | PreferenceKind::Password, PrefValue::Text(_)) => {}
-                (PreferenceKind::Checkbox, _) => return Err(mlua::Error::runtime(format!("preference '{name}' is a checkbox: expected a boolean"))),
-                _ => return Err(mlua::Error::runtime(format!("preference '{name}': expected a string"))),
+    t.set(
+        "getAll",
+        lua.create_async_function(move |lua, ()| {
+            let c = c.clone();
+            async move {
+                let out = lua.create_table()?;
+                for spec in c.prefs.iter() {
+                    if let Some(v) = pref_value(&c, spec).await? {
+                        out.set(spec.name.as_str(), to_lua(&lua, &v)?)?;
+                    }
+                }
+                Ok(out)
             }
-            if spec.kind == PreferenceKind::Password {
-                let PrefValue::Text(text) = &v else { unreachable!() };
-                c.secrets.set(&c.extension, &pref_key(&name), text).await.map_err(secret_err)?;
-            } else {
-                c.storage.pref_set(&c.extension, &name, &serde_json::to_string(&v).map_err(mlua::Error::external)?);
+        })?,
+    )?;
+
+    let c = ctx.clone();
+    t.set(
+        "set",
+        lua.create_async_function(move |lua, (name, value): (String, Value)| {
+            let c = c.clone();
+            async move {
+                let spec = find_spec(&c, &name)?;
+                let v: PrefValue = lua.from_value(value).map_err(|_| mlua::Error::runtime(format!("preference '{name}': expected a string or boolean")))?;
+                match (&spec.kind, &v) {
+                    (PreferenceKind::Checkbox, PrefValue::Bool(_)) => {}
+                    (PreferenceKind::Dropdown, PrefValue::Text(s)) if spec.options.iter().any(|o| &o.value == s) => {}
+                    (PreferenceKind::Dropdown, _) => return Err(mlua::Error::runtime(format!("preference '{name}': value must be one of the declared options"))),
+                    (PreferenceKind::Text | PreferenceKind::Password, PrefValue::Text(_)) => {}
+                    (PreferenceKind::Checkbox, _) => return Err(mlua::Error::runtime(format!("preference '{name}' is a checkbox: expected a boolean"))),
+                    _ => return Err(mlua::Error::runtime(format!("preference '{name}': expected a string"))),
+                }
+                if spec.kind == PreferenceKind::Password {
+                    let PrefValue::Text(text) = &v else { unreachable!() };
+                    c.secrets.set(&c.extension, &pref_key(&name), text).await.map_err(secret_err)?;
+                } else {
+                    c.storage.pref_set(&c.extension, &name, &serde_json::to_string(&v).map_err(mlua::Error::external)?);
+                }
+                Ok(())
             }
-            Ok(())
-        }
-    })?)?;
+        })?,
+    )?;
 
     // Declared preferences, used by the built-in "Configure" command.
     let c = ctx.clone();
-    t.set("spec", lua.create_function(move |lua, ()| {
-        let list: Vec<serde_json::Value> = c.prefs.iter().map(|p| serde_json::json!({
-            "name": p.name,
-            "title": p.title,
-            "description": p.description,
-            "type": match p.kind {
-                PreferenceKind::Text => "text",
-                PreferenceKind::Password => "password",
-                PreferenceKind::Checkbox => "checkbox",
-                PreferenceKind::Dropdown => "dropdown",
-            },
-            "required": p.required,
-            "options": p.options.iter().map(|o| serde_json::json!({"title": o.title, "value": o.value})).collect::<Vec<_>>(),
-        })).collect();
-        to_lua(lua, &list)
-    })?)?;
+    t.set(
+        "spec",
+        lua.create_function(move |lua, ()| {
+            let list: Vec<serde_json::Value> = c
+                .prefs
+                .iter()
+                .map(|p| {
+                    serde_json::json!({
+                        "name": p.name,
+                        "title": p.title,
+                        "description": p.description,
+                        "type": match p.kind {
+                            PreferenceKind::Text => "text",
+                            PreferenceKind::Password => "password",
+                            PreferenceKind::Checkbox => "checkbox",
+                            PreferenceKind::Dropdown => "dropdown",
+                        },
+                        "required": p.required,
+                        "options": p.options.iter().map(|o| serde_json::json!({"title": o.title, "value": o.value})).collect::<Vec<_>>(),
+                    })
+                })
+                .collect();
+            to_lua(lua, &list)
+        })?,
+    )?;
     Ok(t)
 }
 
@@ -620,29 +674,38 @@ fn secure_storage(lua: &Lua, ctx: &Rc<CmdCtx>) -> R<Table> {
     let key = |k: &str| format!("secure:{k}");
 
     let c = ctx.clone();
-    t.set("get", lua.create_async_function(move |_, k: String| {
-        let c = c.clone();
-        async move {
-            c.require(Capability::CredentialsRead)?;
-            c.secrets.get(&c.extension, &key(&k)).await.map_err(secret_err)
-        }
-    })?)?;
+    t.set(
+        "get",
+        lua.create_async_function(move |_, k: String| {
+            let c = c.clone();
+            async move {
+                c.require(Capability::CredentialsRead)?;
+                c.secrets.get(&c.extension, &key(&k)).await.map_err(secret_err)
+            }
+        })?,
+    )?;
     let c = ctx.clone();
-    t.set("set", lua.create_async_function(move |_, (k, v): (String, String)| {
-        let c = c.clone();
-        async move {
-            c.require(Capability::CredentialsWrite)?;
-            c.secrets.set(&c.extension, &key(&k), &v).await.map_err(secret_err)
-        }
-    })?)?;
+    t.set(
+        "set",
+        lua.create_async_function(move |_, (k, v): (String, String)| {
+            let c = c.clone();
+            async move {
+                c.require(Capability::CredentialsWrite)?;
+                c.secrets.set(&c.extension, &key(&k), &v).await.map_err(secret_err)
+            }
+        })?,
+    )?;
     let c = ctx.clone();
-    t.set("remove", lua.create_async_function(move |_, k: String| {
-        let c = c.clone();
-        async move {
-            c.require(Capability::CredentialsWrite)?;
-            c.secrets.remove(&c.extension, &key(&k)).await.map_err(secret_err)
-        }
-    })?)?;
+    t.set(
+        "remove",
+        lua.create_async_function(move |_, k: String| {
+            let c = c.clone();
+            async move {
+                c.require(Capability::CredentialsWrite)?;
+                c.secrets.remove(&c.extension, &key(&k)).await.map_err(secret_err)
+            }
+        })?,
+    )?;
     Ok(t)
 }
 
@@ -654,13 +717,16 @@ fn task(lua: &Lua) -> R<Table> {
     t.set("token", lua.create_function(|lua, ()| lua.create_userdata(crate::http::Token::default()))?)?;
     // flux.task.sleep(seconds): waits without blocking anything (debouncing, polling loops).
     // The wait is cancelled with the task that made it.
-    t.set("sleep", lua.create_async_function(|_, secs: f64| async move {
-        if !secs.is_finite() || !(0.0..=3600.0).contains(&secs) {
-            return Err(mlua::Error::runtime("flux.task.sleep: seconds must be between 0 and 3600"));
-        }
-        tokio::time::sleep(Duration::from_secs_f64(secs)).await;
-        Ok(())
-    })?)?;
+    t.set(
+        "sleep",
+        lua.create_async_function(|_, secs: f64| async move {
+            if !secs.is_finite() || !(0.0..=3600.0).contains(&secs) {
+                return Err(mlua::Error::runtime("flux.task.sleep: seconds must be between 0 and 3600"));
+            }
+            tokio::time::sleep(Duration::from_secs_f64(secs)).await;
+            Ok(())
+        })?,
+    )?;
     Ok(t)
 }
 
@@ -668,14 +734,20 @@ fn task(lua: &Lua) -> R<Table> {
 
 fn json(lua: &Lua) -> R<Table> {
     let t = lua.create_table()?;
-    t.set("encode", lua.create_function(|lua, (value, pretty): (Value, Option<bool>)| {
-        let v: serde_json::Value = lua.from_value(value)?;
-        if pretty.unwrap_or(false) { serde_json::to_string_pretty(&v) } else { serde_json::to_string(&v) }.map_err(mlua::Error::external)
-    })?)?;
-    t.set("decode", lua.create_function(|lua, s: mlua::LuaString| {
-        let v: serde_json::Value = serde_json::from_slice(&s.as_bytes()).map_err(|e| mlua::Error::runtime(format!("invalid JSON: {e}")))?;
-        to_lua(lua, &v)
-    })?)?;
+    t.set(
+        "encode",
+        lua.create_function(|lua, (value, pretty): (Value, Option<bool>)| {
+            let v: serde_json::Value = lua.from_value(value)?;
+            if pretty.unwrap_or(false) { serde_json::to_string_pretty(&v) } else { serde_json::to_string(&v) }.map_err(mlua::Error::external)
+        })?,
+    )?;
+    t.set(
+        "decode",
+        lua.create_function(|lua, s: mlua::LuaString| {
+            let v: serde_json::Value = serde_json::from_slice(&s.as_bytes()).map_err(|e| mlua::Error::runtime(format!("invalid JSON: {e}")))?;
+            to_lua(lua, &v)
+        })?,
+    )?;
     Ok(t)
 }
 
@@ -795,7 +867,10 @@ pub(crate) mod fs {
             let inside = granted.iter().flatten().filter_map(|d| expand(d)).any(|d| resolved.starts_with(resolve(&d)));
             if !inside {
                 let what = if write { "writing" } else { "reading" };
-                return Err(mlua::Error::runtime(format!("flux.filesystem: '{raw}' is outside the directories this extension may use for {what} (grants.{})", if write { "fs_write" } else { "fs_read" })));
+                return Err(mlua::Error::runtime(format!(
+                    "flux.filesystem: '{raw}' is outside the directories this extension may use for {what} (grants.{})",
+                    if write { "fs_write" } else { "fs_read" }
+                )));
             }
         }
         Ok(path)
@@ -822,9 +897,10 @@ pub(crate) mod fs {
             return Err("that path is protected (Flux data or credentials)".into());
         }
         if let Some(dirs) = &permissions.grants.fs_read
-            && !dirs.iter().filter_map(|d| expand(d)).any(|d| resolved.starts_with(resolve(&d))) {
-                return Err("that path is outside the directories this extension may read (grants.fs_read)".into());
-            }
+            && !dirs.iter().filter_map(|d| expand(d)).any(|d| resolved.starts_with(resolve(&d)))
+        {
+            return Err("that path is outside the directories this extension may read (grants.fs_read)".into());
+        }
         Ok(())
     }
 
@@ -848,110 +924,136 @@ fn filesystem(lua: &Lua, ctx: &Rc<CmdCtx>) -> R<Table> {
     const MAX_ENTRIES: usize = 20_000;
 
     let c = ctx.clone();
-    t.set("home", lua.create_function(move |_, ()| {
-        c.require(Capability::FilesystemRead)?;
-        Ok(fs::home().map(|h| h.to_string_lossy().into_owned()))
-    })?)?;
+    t.set(
+        "home",
+        lua.create_function(move |_, ()| {
+            c.require(Capability::FilesystemRead)?;
+            Ok(fs::home().map(|h| h.to_string_lossy().into_owned()))
+        })?,
+    )?;
 
     // list(path, { hidden = false }) -> entries (directories first), or nil, reason
     let c = ctx.clone();
-    t.set("list", lua.create_function(move |lua, (path, opts): (String, Option<Table>)| {
-        c.require(Capability::FilesystemRead)?;
-        let dir = fs::check(&c, &path)?;
-        let hidden = opts.map(|o| o.get::<Option<bool>>("hidden")).transpose()?.flatten().unwrap_or(false);
-        let rd = match std::fs::read_dir(&dir) {
-            Ok(rd) => rd,
-            Err(e) => return Ok((Value::Nil, Value::String(lua.create_string(e.to_string())?))),
-        };
-        let mut rows: Vec<(bool, String, Table)> = Vec::new();
-        for entry in rd.flatten().take(MAX_ENTRIES) {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if !hidden && name.starts_with('.') {
-                continue;
+    t.set(
+        "list",
+        lua.create_function(move |lua, (path, opts): (String, Option<Table>)| {
+            c.require(Capability::FilesystemRead)?;
+            let dir = fs::check(&c, &path)?;
+            let hidden = opts.map(|o| o.get::<Option<bool>>("hidden")).transpose()?.flatten().unwrap_or(false);
+            let rd = match std::fs::read_dir(&dir) {
+                Ok(rd) => rd,
+                Err(e) => return Ok((Value::Nil, Value::String(lua.create_string(e.to_string())?))),
+            };
+            let mut rows: Vec<(bool, String, Table)> = Vec::new();
+            for entry in rd.flatten().take(MAX_ENTRIES) {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if !hidden && name.starts_with('.') {
+                    continue;
+                }
+                let p = entry.path();
+                let Ok(lmeta) = std::fs::symlink_metadata(&p) else { continue };
+                let meta = std::fs::metadata(&p).unwrap_or_else(|_| lmeta.clone()); // dangling links show as themselves
+                rows.push((!meta.is_dir(), name.to_lowercase(), fs::entry(lua, &p, &meta, &lmeta)?));
             }
-            let p = entry.path();
-            let Ok(lmeta) = std::fs::symlink_metadata(&p) else { continue };
-            let meta = std::fs::metadata(&p).unwrap_or_else(|_| lmeta.clone()); // dangling links show as themselves
-            rows.push((!meta.is_dir(), name.to_lowercase(), fs::entry(lua, &p, &meta, &lmeta)?));
-        }
-        rows.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
-        let out = lua.create_table()?;
-        for (i, (_, _, e)) in rows.into_iter().enumerate() {
-            out.set(i + 1, e)?;
-        }
-        Ok((Value::Table(out), Value::Nil))
-    })?)?;
+            rows.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+            let out = lua.create_table()?;
+            for (i, (_, _, e)) in rows.into_iter().enumerate() {
+                out.set(i + 1, e)?;
+            }
+            Ok((Value::Table(out), Value::Nil))
+        })?,
+    )?;
 
     let c = ctx.clone();
-    t.set("stat", lua.create_function(move |lua, path: String| {
-        c.require(Capability::FilesystemRead)?;
-        let p = fs::check(&c, &path)?;
-        match (std::fs::metadata(&p), std::fs::symlink_metadata(&p)) {
-            (Ok(m), Ok(l)) => Ok((Value::Table(fs::entry(lua, &p, &m, &l)?), Value::Nil)),
-            (Err(e), _) | (_, Err(e)) => Ok((Value::Nil, Value::String(lua.create_string(e.to_string())?))),
-        }
-    })?)?;
+    t.set(
+        "stat",
+        lua.create_function(move |lua, path: String| {
+            c.require(Capability::FilesystemRead)?;
+            let p = fs::check(&c, &path)?;
+            match (std::fs::metadata(&p), std::fs::symlink_metadata(&p)) {
+                (Ok(m), Ok(l)) => Ok((Value::Table(fs::entry(lua, &p, &m, &l)?), Value::Nil)),
+                (Err(e), _) | (_, Err(e)) => Ok((Value::Nil, Value::String(lua.create_string(e.to_string())?))),
+            }
+        })?,
+    )?;
 
     let c = ctx.clone();
-    t.set("exists", lua.create_function(move |_, path: String| {
-        c.require(Capability::FilesystemRead)?;
-        Ok(fs::check(&c, &path)?.exists())
-    })?)?;
+    t.set(
+        "exists",
+        lua.create_function(move |_, path: String| {
+            c.require(Capability::FilesystemRead)?;
+            Ok(fs::check(&c, &path)?.exists())
+        })?,
+    )?;
 
     // read_text(path, { max_bytes = 65536 }) -> text, truncated   |  nil, reason
     let c = ctx.clone();
-    t.set("read_text", lua.create_function(move |lua, (path, opts): (String, Option<Table>)| {
-        c.require(Capability::FilesystemRead)?;
-        let p = fs::check(&c, &path)?;
-        let max = opts.map(|o| o.get::<Option<usize>>("max_bytes")).transpose()?.flatten().unwrap_or(64 * 1024).min(8 * 1024 * 1024);
-        let file = match std::fs::File::open(&p) {
-            Ok(f) => f,
-            Err(e) => return Ok((Value::Nil, Value::String(lua.create_string(e.to_string())?))),
-        };
-        let mut buf = Vec::new();
-        if let Err(e) = file.take(max as u64 + 1).read_to_end(&mut buf) {
-            return Ok((Value::Nil, Value::String(lua.create_string(e.to_string())?)));
-        }
-        let truncated = buf.len() > max;
-        buf.truncate(max);
-        Ok((Value::String(lua.create_string(String::from_utf8_lossy(&buf).as_bytes())?), Value::Boolean(truncated)))
-    })?)?;
+    t.set(
+        "read_text",
+        lua.create_function(move |lua, (path, opts): (String, Option<Table>)| {
+            c.require(Capability::FilesystemRead)?;
+            let p = fs::check(&c, &path)?;
+            let max = opts.map(|o| o.get::<Option<usize>>("max_bytes")).transpose()?.flatten().unwrap_or(64 * 1024).min(8 * 1024 * 1024);
+            let file = match std::fs::File::open(&p) {
+                Ok(f) => f,
+                Err(e) => return Ok((Value::Nil, Value::String(lua.create_string(e.to_string())?))),
+            };
+            let mut buf = Vec::new();
+            if let Err(e) = file.take(max as u64 + 1).read_to_end(&mut buf) {
+                return Ok((Value::Nil, Value::String(lua.create_string(e.to_string())?)));
+            }
+            let truncated = buf.len() > max;
+            buf.truncate(max);
+            Ok((Value::String(lua.create_string(String::from_utf8_lossy(&buf).as_bytes())?), Value::Boolean(truncated)))
+        })?,
+    )?;
 
     // write_text(path, text, { append = false }) -> true | nil, reason. Only the extension's data
     // directory and `grants.fs_write` are writable; the file must be at most 8 MB.
     let c = ctx.clone();
-    t.set("write_text", lua.create_function(move |lua, (path, text, opts): (String, mlua::LuaString, Option<Table>)| {
-        c.require(Capability::FilesystemWrite)?;
-        let p = fs::check_write(&c, &path)?;
-        if text.as_bytes().len() > 8 * 1024 * 1024 {
-            return Err(mlua::Error::runtime("flux.filesystem.write_text: the text is larger than 8 MB"));
-        }
-        let append = opts.map(|o| o.get::<Option<bool>>("append")).transpose()?.flatten().unwrap_or(false);
-        if let Some(parent) = p.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let result = std::fs::OpenOptions::new().create(true).write(true).append(append).truncate(!append).open(&p).and_then(|mut f| {
-            use std::io::Write;
-            f.write_all(&text.as_bytes())
-        });
-        match result {
-            Ok(()) => Ok((Value::Boolean(true), Value::Nil)),
-            Err(e) => Ok((Value::Nil, Value::String(lua.create_string(e.to_string())?))),
-        }
-    })?)?;
+    t.set(
+        "write_text",
+        lua.create_function(move |lua, (path, text, opts): (String, mlua::LuaString, Option<Table>)| {
+            c.require(Capability::FilesystemWrite)?;
+            let p = fs::check_write(&c, &path)?;
+            if text.as_bytes().len() > 8 * 1024 * 1024 {
+                return Err(mlua::Error::runtime("flux.filesystem.write_text: the text is larger than 8 MB"));
+            }
+            let append = opts.map(|o| o.get::<Option<bool>>("append")).transpose()?.flatten().unwrap_or(false);
+            if let Some(parent) = p.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let result = std::fs::OpenOptions::new().create(true).write(true).append(append).truncate(!append).open(&p).and_then(|mut f| {
+                use std::io::Write;
+                f.write_all(&text.as_bytes())
+            });
+            match result {
+                Ok(()) => Ok((Value::Boolean(true), Value::Nil)),
+                Err(e) => Ok((Value::Nil, Value::String(lua.create_string(e.to_string())?))),
+            }
+        })?,
+    )?;
 
     // open(path): hand the file or folder to the desktop (xdg-open)
     let c = ctx.clone();
-    t.set("open", lua.create_function(move |_, path: String| {
-        c.require(Capability::FilesystemRead)?;
-        let p = fs::check(&c, &path)?;
-        let child = Command::new("xdg-open")
-            .arg(&p)
-            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
-            .spawn()
-            .map_err(|e| mlua::Error::runtime(format!("xdg-open: {e}")))?;
-        tokio::task::spawn_local(async move { let mut child = child; let _ = child.wait().await; });
-        Ok(())
-    })?)?;
+    t.set(
+        "open",
+        lua.create_function(move |_, path: String| {
+            c.require(Capability::FilesystemRead)?;
+            let p = fs::check(&c, &path)?;
+            let child = Command::new("xdg-open")
+                .arg(&p)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .map_err(|e| mlua::Error::runtime(format!("xdg-open: {e}")))?;
+            tokio::task::spawn_local(async move {
+                let mut child = child;
+                let _ = child.wait().await;
+            });
+            Ok(())
+        })?,
+    )?;
     Ok(t)
 }

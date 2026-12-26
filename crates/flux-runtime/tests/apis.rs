@@ -113,9 +113,11 @@ fn filesystem_refuses_relative_paths_and_protected_locations() {
 
 #[test]
 fn process_kill_terminates_and_refuses_dangerous_targets() {
-    let (_d, h) = one(&["process"], &[(
-        "commands/t.lua",
-        r#"function main()
+    let (_d, h) = one(
+        &["process"],
+        &[(
+            "commands/t.lua",
+            r#"function main()
   local pid = flux.process.spawn('sleep', { '37.25' })
   local out = { pid = pid }
   out.refuse1 = tostring(select(2, pcall(flux.process.kill, 1)))
@@ -127,7 +129,8 @@ fn process_kill_terminates_and_refuses_dangerous_targets() {
   out.nosuch = tostring(why)
   flux.storage.set('out', out)
 end"#,
-    )]);
+        )],
+    );
     let o = stored(&h, "t");
     let pid = o["pid"].as_u64().unwrap() as u32;
     assert!(o["refuse1"].as_str().unwrap().contains("refusing pid"));
@@ -177,9 +180,11 @@ fn permission_matrix_every_privileged_api_is_gated() {
 
 #[test]
 fn json_encode_and_decode_roundtrip() {
-    let (_d, h) = one(&[], &[(
-        "commands/t.lua",
-        r#"function main()
+    let (_d, h) = one(
+        &[],
+        &[(
+            "commands/t.lua",
+            r#"function main()
   local j = flux.json
   local s = j.encode({ a = 1, b = { 1, 2, 3 }, c = 'x' })
   local back = j.decode(s)
@@ -188,7 +193,8 @@ fn json_encode_and_decode_roundtrip() {
   out.pretty = j.encode({ 1 }, true) ~= nil
   flux.storage.set('out', out)
 end"#,
-    )]);
+        )],
+    );
     let o = stored(&h, "t");
     assert_eq!((o["sum"].as_i64(), o["c"].as_str(), o["arr"].as_i64()), (Some(4), Some("x"), Some(2)));
     assert!(o["bad"].as_str().unwrap().contains("invalid JSON"));

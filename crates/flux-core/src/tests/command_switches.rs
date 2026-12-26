@@ -17,14 +17,20 @@ fn commands_disabled_by_default_stay_off_the_root_until_enabled_and_the_choice_i
 
     t.core.open_commands("demo");
     let (view, map) = t.core.native.iter().next().map(|(v, m)| (*v, m.clone())).unwrap();
-    let enable = map.iter().find_map(|(id, a)| matches!(a, manage::NativeAction::SetCommandEnabled { id: c, enabled: true, .. } if c == "demo:five").then_some(*id)).expect("an Enable action");
+    let enable = map
+        .iter()
+        .find_map(|(id, a)| matches!(a, manage::NativeAction::SetCommandEnabled { id: c, enabled: true, .. } if c == "demo:five").then_some(*id))
+        .expect("an Enable action");
     t.core.run_native_for_test(view, enable);
     assert!(root(&t).contains(&"Start 5 Minute Timer".to_string()), "turned on: {:?}", root(&t));
     assert_eq!(t.core.db.command_overrides().get("demo:five"), Some(&true), "the choice is stored");
 
     // a command that is on by default can be turned off too
     let map = t.core.native.get(&view).cloned().unwrap();
-    let disable = map.iter().find_map(|(id, a)| matches!(a, manage::NativeAction::SetCommandEnabled { id: c, enabled: false, .. } if c == "demo:custom").then_some(*id)).expect("a Disable action");
+    let disable = map
+        .iter()
+        .find_map(|(id, a)| matches!(a, manage::NativeAction::SetCommandEnabled { id: c, enabled: false, .. } if c == "demo:custom").then_some(*id))
+        .expect("a Disable action");
     t.core.run_native_for_test(view, disable);
     assert!(!root(&t).contains(&"Start Custom Timer".to_string()));
 }

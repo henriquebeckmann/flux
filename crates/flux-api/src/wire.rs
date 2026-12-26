@@ -41,22 +41,53 @@ pub struct Frame<T> {
 pub enum ToHost {
     /// First message: everything the host needs. The host answers [`FromHost::Ready`].
     Init(Init),
-    Run { command_id: String, name: String },
-    Invoke { view_id: u64, action_id: u64 },
-    Submit { view_id: u64, text: String },
-    Search { view_id: u64, text: String },
-    Filter { view_id: u64, value: Option<String> },
-    Selection { view_id: u64, key: Option<String> },
-    FormChanged { view_id: u64, field: String, value: FieldValue },
-    FormSubmit { view_id: u64, values: Vec<(String, FieldValue)> },
-    ViewClosed { view_id: u64 },
-    CancelCommand { command_id: String },
+    Run {
+        command_id: String,
+        name: String,
+    },
+    Invoke {
+        view_id: u64,
+        action_id: u64,
+    },
+    Submit {
+        view_id: u64,
+        text: String,
+    },
+    Search {
+        view_id: u64,
+        text: String,
+    },
+    Filter {
+        view_id: u64,
+        value: Option<String>,
+    },
+    Selection {
+        view_id: u64,
+        key: Option<String>,
+    },
+    FormChanged {
+        view_id: u64,
+        field: String,
+        value: FieldValue,
+    },
+    FormSubmit {
+        view_id: u64,
+        values: Vec<(String, FieldValue)>,
+    },
+    ViewClosed {
+        view_id: u64,
+    },
+    CancelCommand {
+        command_id: String,
+    },
     /// Run `on_unload` hooks, stop everything and answer [`FromHost::Unloaded`].
     Unload,
     /// Liveness probe; answered with [`FromHost::Pong`] by a thread that is not the Lua worker.
     Ping,
     /// Answer to a [`FromHost::Call`] (`corr` is the call's `id`).
-    Reply { result: Result<serde_json::Value, String> },
+    Reply {
+        result: Result<serde_json::Value, String>,
+    },
     #[serde(other)]
     Unknown,
 }
@@ -99,15 +130,29 @@ pub enum SandboxMode {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum FromHost {
     /// The extension is loaded. `sandbox` says what was *actually* applied.
-    Ready { proto: u32, sandbox: SandboxReport },
+    Ready {
+        proto: u32,
+        sandbox: SandboxReport,
+    },
     /// The host could not start (bad manifest, sandbox refused…). It exits right after.
-    Failed { message: String },
-    Event { event: RuntimeEvent },
+    Failed {
+        message: String,
+    },
+    Event {
+        event: RuntimeEvent,
+    },
     /// A request that needs the launcher (storage, secrets, privileged operations).
-    Call { call: HostCall },
+    Call {
+        call: HostCall,
+    },
     /// Abort a pending call (the extension stopped waiting for it).
-    CancelCall { call: u64 },
-    Pong { busy_ms: Option<u64>, stats: Stats },
+    CancelCall {
+        call: u64,
+    },
+    Pong {
+        busy_ms: Option<u64>,
+        stats: Stats,
+    },
     Unloaded,
     #[serde(other)]
     Unknown,
@@ -151,20 +196,49 @@ pub struct Stats {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum HostCall {
-    LocalGet { key: String },
-    LocalSet { key: String, json: String },
-    LocalRemove { key: String },
+    LocalGet {
+        key: String,
+    },
+    LocalSet {
+        key: String,
+        json: String,
+    },
+    LocalRemove {
+        key: String,
+    },
     LocalClear,
-    CacheGet { key: String },
-    CacheSet { key: String, json: String, ttl_secs: u64 },
-    PrefGet { name: String },
-    PrefSet { name: String, json: String },
-    SecretGet { key: String },
-    SecretSet { key: String, value: String },
-    SecretRemove { key: String },
+    CacheGet {
+        key: String,
+    },
+    CacheSet {
+        key: String,
+        json: String,
+        ttl_secs: u64,
+    },
+    PrefGet {
+        name: String,
+    },
+    PrefSet {
+        name: String,
+        json: String,
+    },
+    SecretGet {
+        key: String,
+    },
+    SecretSet {
+        key: String,
+        value: String,
+    },
+    SecretRemove {
+        key: String,
+    },
     /// A privileged `flux.<namespace>.<function>` call, performed by the launcher after it
     /// checks the permission again. `args` are the Lua arguments as JSON.
-    Privileged { namespace: String, function: String, args: Vec<serde_json::Value> },
+    Privileged {
+        namespace: String,
+        function: String,
+        args: Vec<serde_json::Value>,
+    },
     #[serde(other)]
     Unknown,
 }

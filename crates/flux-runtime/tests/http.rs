@@ -126,11 +126,7 @@ fn serve() -> Server {
 fn setup(perms: &str, allowed: &str, cmds: &[(&str, String)]) -> (tempfile::TempDir, Harness) {
     let d = tempfile::tempdir().unwrap();
     let command_list: String = cmds.iter().map(|(n, _)| format!("{{name='{n}',title='{n}',mode='view'}},")).collect();
-    write(
-        &d.path().join("net"),
-        "manifest.lua",
-        &format!("return {{ name='net', commands={{{command_list}}}, permissions={{{perms}}}, allowed_hosts={{{allowed}}} }}"),
-    );
+    write(&d.path().join("net"), "manifest.lua", &format!("return {{ name='net', commands={{{command_list}}}, permissions={{{perms}}}, allowed_hosts={{{allowed}}} }}"));
     for (n, src) in cmds {
         write(&d.path().join("net"), &format!("commands/{n}.lua"), src);
     }
@@ -167,10 +163,13 @@ fn host_list(s: &Server) -> String {
 #[test]
 fn all_methods_headers_query_json_form_and_body() {
     let s = serve();
-    let (_d, h) = setup("'network'", &host_list(&s), &[(
-        "t",
-        script(
-            r#"
+    let (_d, h) = setup(
+        "'network'",
+        &host_list(&s),
+        &[(
+            "t",
+            script(
+                r#"
   local out = {}
   local r = assert(flux.http.get(base .. '/echo', { query = { q = 'a b&c', n = 3, list = { 'x', 'y' } }, headers = { ['X-Token'] = 'abc' } }))
   out.get = r:json(); out.status = r.status; out.ok = r.ok; out.ctype = r.headers['content-type']
@@ -180,9 +179,10 @@ fn all_methods_headers_query_json_form_and_body() {
   out.delete = assert(flux.http.delete(base .. '/echo')):json()
   out.req = assert(flux.http.request { method = 'post', url = base .. '/echo', json = { via = 'request' } }):json()
   flux.storage.set('out', out)"#,
-            s.port,
-        ),
-    )]);
+                s.port,
+            ),
+        )],
+    );
     let o = run_json(&h, "t");
     assert_eq!((o["status"].as_i64(), o["ok"].as_bool()), (Some(200), Some(true)));
     assert_eq!(o["ctype"], "application/json");
@@ -206,17 +206,21 @@ fn all_methods_headers_query_json_form_and_body() {
 #[test]
 fn non_2xx_is_a_response_not_an_error_and_redirects_are_followed() {
     let s = serve();
-    let (_d, h) = setup("'network'", &host_list(&s), &[(
-        "t",
-        script(
-            r#"
+    let (_d, h) = setup(
+        "'network'",
+        &host_list(&s),
+        &[(
+            "t",
+            script(
+                r#"
   local r = flux.http.get(base .. '/missing')
   local f = flux.http.get(base .. '/redirect-in')
   local nf = flux.http.get(base .. '/redirect-in', { follow_redirects = false })
   flux.storage.set('out', { status = r.status, ok = r.ok, text = r:text(), redirected = f.redirected, final = f.url, nofollow = nf.status })"#,
-            s.port,
-        ),
-    )]);
+                s.port,
+            ),
+        )],
+    );
     let o = run_json(&h, "t");
     assert_eq!((o["status"].as_i64(), o["ok"].as_bool(), o["text"].as_str()), (Some(404), Some(false), Some("nope")));
     assert_eq!(o["redirected"], true);
@@ -227,10 +231,13 @@ fn non_2xx_is_a_response_not_an_error_and_redirects_are_followed() {
 #[test]
 fn errors_are_values_with_a_kind() {
     let s = serve();
-    let (_d, h) = setup("'network'", &format!("{}, 'localhost'", host_list(&s)), &[(
-        "t",
-        script(
-            r#"
+    let (_d, h) = setup(
+        "'network'",
+        &format!("{}, 'localhost'", host_list(&s)),
+        &[(
+            "t",
+            script(
+                r#"
   local k = {}
   local function kind(...) local r, e = ...; return r and 'ok' or e.kind end
   k.timeout = kind(flux.http.get(base .. '/slow', { timeout = 0.3 }))
@@ -243,9 +250,10 @@ fn errors_are_values_with_a_kind() {
   local _, e = flux.http.get('http://127.0.0.1:1/')
   k.tostring = tostring(e):sub(1, 5)
   flux.storage.set('out', k)"#,
-            s.port,
-        ),
-    )]);
+                s.port,
+            ),
+        )],
+    );
     let o = run_json(&h, "t");
     assert_eq!(o["timeout"], "timeout");
     assert_eq!(o["big"], "too_large");
@@ -261,13 +269,14 @@ fn errors_are_values_with_a_kind() {
 fn hosts_are_restricted_by_allowed_hosts_on_every_redirect_hop() {
     let s = serve();
     // 127.0.0.1 is listed, `localhost` (the redirect target) is not
-    let (_d, h) = setup("'network'", &host_list(&s), &[
-        (
-            "redirect",
-            script("local _, e = flux.http.get(base .. '/redirect-out') flux.storage.set('out', { kind = e and e.kind, msg = e and e.message })", s.port),
-        ),
-        ("other", script("local _, e = flux.http.get('http://example.com/') flux.storage.set('out', { kind = e.kind })", s.port)),
-    ]);
+    let (_d, h) = setup(
+        "'network'",
+        &host_list(&s),
+        &[
+            ("redirect", script("local _, e = flux.http.get(base .. '/redirect-out') flux.storage.set('out', { kind = e and e.kind, msg = e and e.message })", s.port)),
+            ("other", script("local _, e = flux.http.get('http://example.com/') flux.storage.set('out', { kind = e.kind })", s.port)),
+        ],
+    );
     let o = run_json(&h, "redirect");
     assert_eq!(o["kind"], "denied", "{o}");
     assert!(o["msg"].as_str().unwrap().contains("allowed_hosts"));
@@ -277,19 +286,23 @@ fn hosts_are_restricted_by_allowed_hosts_on_every_redirect_hop() {
 #[test]
 fn private_addresses_are_denied_unless_explicitly_listed() {
     let s = serve();
-    let (_d, h) = setup("'network'", "", &[(
-        "t",
-        script(
-            r#"
+    let (_d, h) = setup(
+        "'network'",
+        "",
+        &[(
+            "t",
+            script(
+                r#"
   local out = {}
   for _, u in ipairs { base .. '/echo', 'http://localhost:1/', 'http://[::1]:1/', 'http://10.0.0.1/', 'http://192.168.1.1/', 'http://169.254.169.254/latest/meta-data/', 'http://0.0.0.0/' } do
     local _, e = flux.http.get(u)
     out[#out + 1] = e and e.kind or 'ok'
   end
   flux.storage.set('out', out)"#,
-            s.port,
-        ),
-    )]);
+                s.port,
+            ),
+        )],
+    );
     let o = run_json(&h, "t");
     assert!(o.as_array().unwrap().iter().all(|k| k == "denied"), "{o}");
     assert_eq!(s.hits.load(Ordering::SeqCst), 0, "no request may reach the server");
@@ -310,12 +323,16 @@ fn network_permission_is_required_and_options_are_validated() {
     let (_d, h) = setup("", "", &[("t", script("flux.http.get(base .. '/echo')", s.port))]);
     h.run("net:t");
     assert!(h.next_error().contains("'network' permission"));
-    let (_d2, h2) = setup("'network'", &host_list(&s), &[
-        ("opt", script("flux.http.get(base .. '/echo', { tiemout = 1 })", s.port)),
-        ("both", script("flux.http.post(base .. '/echo', { json = {}, body = 'x' })", s.port)),
-        ("hdr", script("flux.http.get(base .. '/echo', { headers = { ['bad name'] = 'x' } })", s.port)),
-        ("tmo", script("flux.http.get(base .. '/echo', { timeout = -1 })", s.port)),
-    ]);
+    let (_d2, h2) = setup(
+        "'network'",
+        &host_list(&s),
+        &[
+            ("opt", script("flux.http.get(base .. '/echo', { tiemout = 1 })", s.port)),
+            ("both", script("flux.http.post(base .. '/echo', { json = {}, body = 'x' })", s.port)),
+            ("hdr", script("flux.http.get(base .. '/echo', { headers = { ['bad name'] = 'x' } })", s.port)),
+            ("tmo", script("flux.http.get(base .. '/echo', { timeout = -1 })", s.port)),
+        ],
+    );
     for (cmd, needle) in [("opt", "unknown option 'tiemout'"), ("both", "only one of"), ("hdr", "invalid header name"), ("tmo", "timeout must be")] {
         h2.run(&format!("net:{cmd}"));
         let m = h2.next_error();

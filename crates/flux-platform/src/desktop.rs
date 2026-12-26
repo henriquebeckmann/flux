@@ -14,10 +14,7 @@ pub fn entry_path() -> PathBuf {
 }
 
 pub fn entry_contents(exe: &Path) -> String {
-    format!(
-        "[Desktop Entry]\nType=Application\nName=Flux\nComment=Extensible launcher\nExec={} toggle\nTerminal=false\nNoDisplay=true\nCategories=Utility;\n",
-        exe.display()
-    )
+    format!("[Desktop Entry]\nType=Application\nName=Flux\nComment=Extensible launcher\nExec={} toggle\nTerminal=false\nNoDisplay=true\nCategories=Utility;\n", exe.display())
 }
 
 /// Writes the desktop entry at `path` (creating directories).

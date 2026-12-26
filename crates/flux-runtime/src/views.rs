@@ -8,7 +8,10 @@ use std::{
     collections::HashMap,
     path::PathBuf,
     rc::{Rc, Weak},
-    sync::{Arc, Mutex, atomic::{AtomicU64, Ordering}},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 use async_channel::Sender;
@@ -166,7 +169,15 @@ impl Views {
     }
 
     fn build(&self, interner: &mut Interner, value: Value) -> R<(ViewNode, HashMap<u64, Function>)> {
-        let policy = Policy { dir: &self.dir, hosts: &self.hosts, network: self.network, filesystem: self.filesystem, permissions: &self.permissions, data_dir: &self.data_dir, ext: &self.ext };
+        let policy = Policy {
+            dir: &self.dir,
+            hosts: &self.hosts,
+            network: self.network,
+            filesystem: self.filesystem,
+            permissions: &self.permissions,
+            data_dir: &self.data_dir,
+            ext: &self.ext,
+        };
         let mut b = Build::new(policy, interner);
         let node = build_view(&mut b, value)?;
         Ok((node, b.callbacks))
@@ -242,10 +253,9 @@ impl Views {
         self.instances.borrow_mut().remove(&id);
         self.owners.lock().unwrap().remove(&id);
         self.dirty.borrow_mut().retain(|v| *v != id);
-        if runtime_initiated
-            && let Some(h) = self.hooks() {
-                (h.view_closed)(id);
-            }
+        if runtime_initiated && let Some(h) = self.hooks() {
+            (h.view_closed)(id);
+        }
     }
 
     /// Forgets every screen (a new command session starts, or the extension unloads).
@@ -307,60 +317,92 @@ impl Views {
         let mk = |r: mlua::Result<Function>| r.map_err(|e| e.to_string());
 
         let w = weak.clone();
-        host.set("invalidate", mk(self.lua.create_function(move |_, ()| {
-            if let Some(v) = w.upgrade() {
-                v.invalidate(view_id)?;
-            }
-            Ok(())
-        }))?).map_err(|e| e.to_string())?;
+        host.set(
+            "invalidate",
+            mk(self.lua.create_function(move |_, ()| {
+                if let Some(v) = w.upgrade() {
+                    v.invalidate(view_id)?;
+                }
+                Ok(())
+            }))?,
+        )
+        .map_err(|e| e.to_string())?;
         let w = weak.clone();
-        host.set("set_search", mk(self.lua.create_function(move |_, text: String| {
-            if let Some(v) = w.upgrade() {
-                v.emit(RuntimeEvent::Nav(NavEvent::SetSearch { view_id, text }));
-            }
-            Ok(())
-        }))?).map_err(|e| e.to_string())?;
+        host.set(
+            "set_search",
+            mk(self.lua.create_function(move |_, text: String| {
+                if let Some(v) = w.upgrade() {
+                    v.emit(RuntimeEvent::Nav(NavEvent::SetSearch { view_id, text }));
+                }
+                Ok(())
+            }))?,
+        )
+        .map_err(|e| e.to_string())?;
         let w = weak.clone();
-        host.set("task", mk(self.lua.create_function(move |_, (name, f): (String, Function)| {
-            if let Some(h) = w.upgrade().and_then(|v| v.hooks()) {
-                (h.start_task)(view_id, name, f);
-            }
-            Ok(())
-        }))?).map_err(|e| e.to_string())?;
+        host.set(
+            "task",
+            mk(self.lua.create_function(move |_, (name, f): (String, Function)| {
+                if let Some(h) = w.upgrade().and_then(|v| v.hooks()) {
+                    (h.start_task)(view_id, name, f);
+                }
+                Ok(())
+            }))?,
+        )
+        .map_err(|e| e.to_string())?;
         let w = weak.clone();
-        host.set("detach", mk(self.lua.create_function(move |_, f: Function| {
-            if let Some(h) = w.upgrade().and_then(|v| v.hooks()) {
-                (h.detach)(f);
-            }
-            Ok(())
-        }))?).map_err(|e| e.to_string())?;
+        host.set(
+            "detach",
+            mk(self.lua.create_function(move |_, f: Function| {
+                if let Some(h) = w.upgrade().and_then(|v| v.hooks()) {
+                    (h.detach)(f);
+                }
+                Ok(())
+            }))?,
+        )
+        .map_err(|e| e.to_string())?;
         let w = weak.clone();
-        host.set("cancel", mk(self.lua.create_function(move |_, name: String| {
-            if let Some(h) = w.upgrade().and_then(|v| v.hooks()) {
-                (h.cancel_task)(view_id, name);
-            }
-            Ok(())
-        }))?).map_err(|e| e.to_string())?;
+        host.set(
+            "cancel",
+            mk(self.lua.create_function(move |_, name: String| {
+                if let Some(h) = w.upgrade().and_then(|v| v.hooks()) {
+                    (h.cancel_task)(view_id, name);
+                }
+                Ok(())
+            }))?,
+        )
+        .map_err(|e| e.to_string())?;
         let w = weak.clone();
-        host.set("push", mk(self.lua.create_function(move |_, view: Value| {
-            let v = w.upgrade().ok_or_else(|| mlua::Error::runtime("the extension was unloaded"))?;
-            let tag = v.tag_of(view_id);
-            v.push(&tag, view).map_err(mlua::Error::runtime)
-        }))?).map_err(|e| e.to_string())?;
+        host.set(
+            "push",
+            mk(self.lua.create_function(move |_, view: Value| {
+                let v = w.upgrade().ok_or_else(|| mlua::Error::runtime("the extension was unloaded"))?;
+                let tag = v.tag_of(view_id);
+                v.push(&tag, view).map_err(mlua::Error::runtime)
+            }))?,
+        )
+        .map_err(|e| e.to_string())?;
         let w = weak.clone();
-        host.set("pop", mk(self.lua.create_function(move |_, ()| {
-            if let Some(v) = w.upgrade() {
-                v.pop_view(view_id);
-            }
-            Ok(())
-        }))?).map_err(|e| e.to_string())?;
+        host.set(
+            "pop",
+            mk(self.lua.create_function(move |_, ()| {
+                if let Some(v) = w.upgrade() {
+                    v.pop_view(view_id);
+                }
+                Ok(())
+            }))?,
+        )
+        .map_err(|e| e.to_string())?;
         let w = weak;
-        host.set("close", mk(self.lua.create_function(move |_, ()| {
-            if let Some(v) = w.upgrade() {
-                v.emit(RuntimeEvent::CloseLauncher);
-            }
-            Ok(())
-        }))?).map_err(|e| e.to_string())?;
+        host.set(
+            "close",
+            mk(self.lua.create_function(move |_, ()| {
+                if let Some(v) = w.upgrade() {
+                    v.emit(RuntimeEvent::CloseLauncher);
+                }
+                Ok(())
+            }))?,
+        )
+        .map_err(|e| e.to_string())?;
 
         let me: Table = factory.call((def.clone(), host)).map_err(|e| e.to_string())?;
         Ok((me, def.clone()))
@@ -382,9 +424,10 @@ impl Views {
             self.dirty.borrow_mut().push(view_id);
         }
         if !self.scheduled.replace(true)
-            && let Some(h) = self.hooks() {
-                (h.schedule_render)();
-            }
+            && let Some(h) = self.hooks()
+        {
+            (h.schedule_render)();
+        }
         Ok(())
     }
 

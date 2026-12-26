@@ -141,17 +141,19 @@ impl Core {
     pub fn attach_dir(&mut self, path: PathBuf) {
         if let Some(s) = &self.singles
             && let Ok(mut v) = s.lock()
-                && !v.contains(&path) {
-                    v.push(path.clone());
-                }
+            && !v.contains(&path)
+        {
+            v.push(path.clone());
+        }
         self.runtime.send(RuntimeRequest::AddExtensionDir { path });
     }
 
     pub fn detach_dir(&mut self, path: PathBuf) {
         if let Some(s) = &self.singles
-            && let Ok(mut v) = s.lock() {
-                v.retain(|p| p != &path);
-            }
+            && let Ok(mut v) = s.lock()
+        {
+            v.retain(|p| p != &path);
+        }
         self.runtime.send(RuntimeRequest::RemoveExtensionDir { path });
     }
 

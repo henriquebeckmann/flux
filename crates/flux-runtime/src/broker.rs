@@ -14,10 +14,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use flux_api::{
-    Limits, PermissionSet, SecretStore, Storage,
-    wire::HostCall,
-};
+use flux_api::{Limits, PermissionSet, SecretStore, Storage, wire::HostCall};
 use mlua::{Function, MultiValue, Table};
 use tokio::{sync::mpsc, task::AbortHandle};
 
@@ -156,7 +153,9 @@ async fn run(env: BrokerEnv, mut rx: mpsc::UnboundedReceiver<Msg>, aborts: Arc<M
             // `pref:*` keys are the extension's password preferences, read by the platform itself;
             // everything else is `flux.storage.secure` and needs the credentials permissions.
             HostCall::SecretGet { key } if !key.starts_with("pref:") && !ctx.permissions.has(flux_api::Capability::CredentialsRead) => reply(corr, Err(denied("credentials.read"))),
-            HostCall::SecretSet { key, .. } | HostCall::SecretRemove { key } if !key.starts_with("pref:") && !ctx.permissions.has(flux_api::Capability::CredentialsWrite) => reply(corr, Err(denied("credentials.write"))),
+            HostCall::SecretSet { key, .. } | HostCall::SecretRemove { key } if !key.starts_with("pref:") && !ctx.permissions.has(flux_api::Capability::CredentialsWrite) => {
+                reply(corr, Err(denied("credentials.write")))
+            }
             HostCall::SecretGet { key } => {
                 let secrets = env.secrets.clone();
                 tokio::task::spawn_local(async move {

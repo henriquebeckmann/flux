@@ -10,7 +10,10 @@ pub fn settings_list(history_enabled: bool, error_sound: bool, clip_limit: usize
     let sound = ids.action(if error_sound { "Disable" } else { "Enable" }, NativeAction::SetErrorSound(!error_sound));
     let mut reset = ids.action("Reset", NativeAction::ResetHistory);
     reset.style = ActionStyle::Destructive;
-    reset.confirm = Some(Confirm { title: "Reset usage history?".into(), message: Some("The ranking of applications and commands starts from scratch. Hidden applications stay hidden.".into()) });
+    reset.confirm = Some(Confirm {
+        title: "Reset usage history?".into(),
+        message: Some("The ranking of applications and commands starts from scratch. Hidden applications stay hidden.".into()),
+    });
     let open_limit = ids.action("Choose", NativeAction::OpenClipboardLimit);
     let open_size = ids.action("Choose", NativeAction::OpenLauncherSize);
     let open_reset = ids.action("Choose", NativeAction::OpenResetPolicy);
@@ -28,7 +31,10 @@ pub fn settings_list(history_enabled: bool, error_sound: bool, clip_limit: usize
             title: "Usage History".into(),
             subtitle: Some("Remember what you open and search to rank the results; off keeps the list alphabetical".into()),
             icon: Some(icon("clock", "orange")),
-            accessories: vec![Accessory { tag: Some(Tag { text: if history_enabled { "On" } else { "Off" }.into(), color: Some(if history_enabled { "green" } else { "gray" }.into()) }), ..Default::default() }],
+            accessories: vec![Accessory {
+                tag: Some(Tag { text: if history_enabled { "On" } else { "Off" }.into(), color: Some(if history_enabled { "green" } else { "gray" }.into()) }),
+                ..Default::default()
+            }],
             actions: vec![ActionSection { title: None, actions: vec![toggle] }],
             ..Default::default()
         },
@@ -37,7 +43,10 @@ pub fn settings_list(history_enabled: bool, error_sound: bool, clip_limit: usize
             title: "Error Sound".into(),
             subtitle: Some("Play the system sound when a key has nothing to do, like Backspace on a field with no text".into()),
             icon: Some(icon("bell", "pink")),
-            accessories: vec![Accessory { tag: Some(Tag { text: if error_sound { "On" } else { "Off" }.into(), color: Some(if error_sound { "green" } else { "gray" }.into()) }), ..Default::default() }],
+            accessories: vec![Accessory {
+                tag: Some(Tag { text: if error_sound { "On" } else { "Off" }.into(), color: Some(if error_sound { "green" } else { "gray" }.into()) }),
+                ..Default::default()
+            }],
             actions: vec![ActionSection { title: None, actions: vec![sound] }],
             ..Default::default()
         },
@@ -99,7 +108,11 @@ pub fn reset_policy_list(current: std::time::Duration) -> Native {
                 title: policy.label().into(),
                 subtitle: Some(policy.description().into()),
                 icon: Some(if Some(policy) == now { icon("check", "green") } else { icon("refresh", "gray") }),
-                accessories: if Some(policy) == now { vec![Accessory { tag: Some(Tag { text: "Current".into(), color: Some("green".into()) }), ..Default::default() }] } else { vec![] },
+                accessories: if Some(policy) == now {
+                    vec![Accessory { tag: Some(Tag { text: "Current".into(), color: Some("green".into()) }), ..Default::default() }]
+                } else {
+                    vec![]
+                },
                 actions: vec![ActionSection { title: None, actions: vec![choose] }],
                 ..Default::default()
             }
@@ -128,7 +141,11 @@ pub fn launcher_size_list(current: crate::LauncherSize) -> Native {
                 title: size.label().into(),
                 subtitle: Some(format!("{w} \u{d7} {h}")),
                 icon: Some(if size == current { icon("check", "green") } else { icon("app", "gray") }),
-                accessories: if size == current { vec![Accessory { tag: Some(Tag { text: "Current".into(), color: Some("green".into()) }), ..Default::default() }] } else { vec![] },
+                accessories: if size == current {
+                    vec![Accessory { tag: Some(Tag { text: "Current".into(), color: Some("green".into()) }), ..Default::default() }]
+                } else {
+                    vec![]
+                },
                 actions: vec![ActionSection { title: None, actions: vec![choose] }],
                 ..Default::default()
             }

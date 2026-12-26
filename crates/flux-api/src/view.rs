@@ -10,14 +10,8 @@ use crate::{ActionSection, Shortcut};
 include!(concat!(env!("OUT_DIR"), "/lucide_names.rs"));
 
 /// Names this launcher used before it bundled Lucide, kept working: (old name, Lucide icon).
-pub const ICON_ALIASES: &[(&str, &str)] = &[
-    ("app", "app-window"),
-    ("at", "at-sign"),
-    ("gear", "settings"),
-    ("refresh", "refresh-cw"),
-    ("trash", "trash-2"),
-    ("warning", "triangle-alert"),
-];
+pub const ICON_ALIASES: &[(&str, &str)] =
+    &[("app", "app-window"), ("at", "at-sign"), ("gear", "settings"), ("refresh", "refresh-cw"), ("trash", "trash-2"), ("warning", "triangle-alert")];
 
 /// The Lucide icon a built-in name draws: itself, or what an old alias points to.
 pub fn builtin_icon_file(name: &str) -> Option<&str> {
@@ -100,8 +94,7 @@ pub const COLOR_NAMES: &[&str] = &["red", "orange", "yellow", "green", "blue", "
 
 /// `true` for a known color name or a `#rgb`/`#rrggbb` literal.
 pub fn valid_color(s: &str) -> bool {
-    COLOR_NAMES.contains(&s)
-        || (s.starts_with('#') && matches!(s.len(), 4 | 7) && s[1..].chars().all(|c| c.is_ascii_hexdigit()))
+    COLOR_NAMES.contains(&s) || (s.starts_with('#') && matches!(s.len(), 4 | 7) && s[1..].chars().all(|c| c.is_ascii_hexdigit()))
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -362,7 +355,10 @@ pub enum GridSize {
     Medium,
     Large,
     /// Cell box in logical pixels.
-    Custom { width: f32, height: f32 },
+    Custom {
+        width: f32,
+        height: f32,
+    },
 }
 
 impl GridSize {
@@ -492,12 +488,20 @@ impl GridView {
 pub enum DetailBlock {
     Markdown(String),
     /// `value` in 0.0..=1.0; `None` = indeterminate.
-    ProgressBar { value: Option<f32>, label: Option<String> },
-    LoadingIndicator { label: Option<String> },
+    ProgressBar {
+        value: Option<f32>,
+        label: Option<String>,
+    },
+    LoadingIndicator {
+        label: Option<String>,
+    },
     /// A picture, fitted into the width of the detail. Not buildable from Lua yet.
     Image(Image),
     /// A colour sample (a disc) with its name under it. `color` is `#RRGGBB`. Not buildable from Lua yet.
-    Swatch { color: String, label: Option<String> },
+    Swatch {
+        color: String,
+        label: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -581,15 +585,33 @@ pub struct FieldOption {
 pub enum FieldKind {
     Text,
     Password,
-    TextArea { rows: u32 },
-    Checkbox { label: String },
-    Dropdown { options: Vec<FieldOption> },
-    TagPicker { options: Vec<FieldOption> },
+    TextArea {
+        rows: u32,
+    },
+    Checkbox {
+        label: String,
+    },
+    Dropdown {
+        options: Vec<FieldOption>,
+    },
+    TagPicker {
+        options: Vec<FieldOption>,
+    },
     /// ISO-8601: `YYYY-MM-DD`, or `YYYY-MM-DDTHH:MM` with `include_time`.
-    DatePicker { include_time: bool, min: Option<String>, max: Option<String> },
-    FilePicker { multiple: bool, directories: bool, files: bool },
+    DatePicker {
+        include_time: bool,
+        min: Option<String>,
+        max: Option<String>,
+    },
+    FilePicker {
+        multiple: bool,
+        directories: bool,
+        files: bool,
+    },
     Separator,
-    Description { text: String },
+    Description {
+        text: String,
+    },
 }
 
 impl FieldKind {
@@ -702,7 +724,6 @@ pub fn valid_iso(s: &str, with_time: bool) -> bool {
     }
 }
 
-
 // ---------------------------------------------------------------------------
 // Network safety shared by the runtime (flux.http) and the UI's image loader
 // ---------------------------------------------------------------------------
@@ -732,4 +753,3 @@ pub fn is_private_ip(ip: std::net::IpAddr) -> bool {
         }
     }
 }
-

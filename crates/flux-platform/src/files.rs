@@ -33,11 +33,9 @@ pub fn pick_blocking(title: &str, multiple: bool, directories: bool) -> Result<V
 /// call would kill them and make every call after the first hang forever.
 fn runtime() -> Result<&'static tokio::runtime::Runtime, String> {
     static RT: std::sync::OnceLock<Result<tokio::runtime::Runtime, String>> = std::sync::OnceLock::new();
-    RT.get_or_init(|| {
-        tokio::runtime::Builder::new_multi_thread().worker_threads(1).thread_name("flux-portal").enable_all().build().map_err(|e| e.to_string())
-    })
-    .as_ref()
-    .map_err(|e| e.clone())
+    RT.get_or_init(|| tokio::runtime::Builder::new_multi_thread().worker_threads(1).thread_name("flux-portal").enable_all().build().map_err(|e| e.to_string()))
+        .as_ref()
+        .map_err(|e| e.clone())
 }
 
 /// `file:///home/a%20b/x` -> `/home/a b/x`. Anything else is not a local path.

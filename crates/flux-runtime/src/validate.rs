@@ -7,16 +7,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use flux_api::{Capability, Limits};
 use crate::eval::Evaluator;
+use flux_api::{Capability, Limits};
 use mlua::Lua;
 use serde::Serialize;
 
-use crate::{
-    limits::Heartbeat,
-    manifest::Manifest,
-    sandbox::Sandbox,
-};
+use crate::{limits::Heartbeat, manifest::Manifest, sandbox::Sandbox};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Diag {
@@ -205,9 +201,11 @@ pub fn validate_dir_with(dir: &Path, eval: Option<&crate::hostproc::HostOptions>
         }
         for (name, _) in &sources {
             if let Some(stem) = name.strip_prefix("commands/").and_then(|n| n.strip_suffix(".lua"))
-                && !stem.contains('/') && !declared.contains(stem) {
-                    r.warn(name, None, format!("not declared in manifest.lua (command '{stem}' will never run)"));
-                }
+                && !stem.contains('/')
+                && !declared.contains(stem)
+            {
+                r.warn(name, None, format!("not declared in manifest.lua (command '{stem}' will never run)"));
+            }
         }
 
         // 5. permissions: declared but unused is fine; used but undeclared is a bug

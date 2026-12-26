@@ -277,11 +277,12 @@ pub fn json_to_lua(lua: &Lua, v: &serde_json::Value) -> mlua::Result<Value> {
         }
         J::Object(m) => {
             if m.len() == 1
-                && let Some(J::String(b64)) = m.get("$b64") {
-                    use base64::Engine as _;
-                    let bytes = base64::engine::general_purpose::STANDARD.decode(b64).map_err(|e| mlua::Error::runtime(format!("bad binary value: {e}")))?;
-                    return Ok(Value::String(lua.create_string(&bytes)?));
-                }
+                && let Some(J::String(b64)) = m.get("$b64")
+            {
+                use base64::Engine as _;
+                let bytes = base64::engine::general_purpose::STANDARD.decode(b64).map_err(|e| mlua::Error::runtime(format!("bad binary value: {e}")))?;
+                return Ok(Value::String(lua.create_string(&bytes)?));
+            }
             let t = lua.create_table()?;
             for (k, item) in m {
                 t.raw_set(k.as_str(), json_to_lua(lua, item)?)?;
@@ -306,16 +307,19 @@ pub fn install_stubs(lua: &Lua, ctx: &Rc<CmdCtx>, flux: &Table) -> mlua::Result<
                 let mut token: Option<crate::http::Token> = None;
                 for a in args.iter() {
                     if let Value::Table(t) = a
-                        && let Ok(Some(tok)) = t.get::<Option<mlua::UserDataRef<crate::http::Token>>>("signal") {
-                            token = Some(tok.clone());
-                        }
+                        && let Ok(Some(tok)) = t.get::<Option<mlua::UserDataRef<crate::http::Token>>>("signal")
+                    {
+                        token = Some(tok.clone());
+                    }
                     json.push(lua_to_json(a, 0));
                 }
-                if namespace == "process" && function != "kill"
+                if namespace == "process"
+                    && function != "kill"
                     && let Some(serde_json::Value::String(cmd)) = json.first()
-                        && !ctx.permissions.command_allowed(cmd) {
-                            return Err(mlua::Error::runtime(format!("flux.process: '{cmd}' is not one of the commands this extension may run (grants.exec)")));
-                        }
+                    && !ctx.permissions.command_allowed(cmd)
+                {
+                    return Err(mlua::Error::runtime(format!("flux.process: '{cmd}' is not one of the commands this extension may run (grants.exec)")));
+                }
                 let namespace_is_http = namespace == "http";
                 let call = link.call(HostCall::Privileged { namespace, function, args: json });
                 let result = match token {

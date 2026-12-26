@@ -183,7 +183,9 @@ fn quicklinks_are_tagged_on_the_root_so_they_stand_out() {
     let mut t = T::new(60);
     create_quicklink(&mut t, "Docs", "https://docs.rs", "");
     create_quicklink(&mut t, "Google", "https://google.com/?q={query}", "");
-    t.core.db.save_quicklink(Some(2), &Quicklink { id: 2, name: "Google".into(), url: "https://google.com/?q={query}".into(), keyword: String::new(), kind: quicklinks::Kind::Search });
+    t.core
+        .db
+        .save_quicklink(Some(2), &Quicklink { id: 2, name: "Google".into(), url: "https://google.com/?q={query}".into(), keyword: String::new(), kind: quicklinks::Kind::Search });
     t.core.reload_quicklinks();
     let tag = |t: &T, title: &str| {
         let i = (0..t.core.item_count()).find(|i| t.core.item(*i).unwrap().title == title).unwrap();

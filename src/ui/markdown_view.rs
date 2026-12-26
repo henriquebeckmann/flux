@@ -4,10 +4,7 @@
 use std::{ops::Range, rc::Rc};
 
 use flux_core::markdown::{Block, Span};
-use gpui::{
-    AnyElement, App, FontStyle, FontWeight, HighlightStyle, InteractiveText, IntoElement, StrikethroughStyle, StyledText, UnderlineStyle, Window, div,
-    prelude::*, px,
-};
+use gpui::{AnyElement, App, FontStyle, FontWeight, HighlightStyle, InteractiveText, IntoElement, StrikethroughStyle, StyledText, UnderlineStyle, Window, div, prelude::*, px};
 
 use super::theme;
 

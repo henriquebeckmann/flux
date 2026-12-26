@@ -58,21 +58,53 @@ fn surface(dark_rgb: u32, light_rgb: u32) -> Rgba {
     rgba(((if light() { light_rgb } else { dark_rgb }) << 8) | alpha)
 }
 
-pub fn background() -> Rgba { surface(0x1c1c22, 0xf6f6f8) }
-pub fn panel_background() -> Rgba { surface(0x26262e, 0xffffff) }
-pub fn border() -> Rgba { pick(0xffffff24, 0x00000024) }
-pub fn divider() -> Rgba { pick(0xffffff14, 0x0000000f) }
-pub fn text() -> Rgba { pick(0xf5f5f7ff, 0x1d1d1fff) }
-pub fn text_dim() -> Rgba { pick(0xa1a1aaff, 0x5f5f68ff) }
+pub fn background() -> Rgba {
+    surface(0x1c1c22, 0xf6f6f8)
+}
+pub fn panel_background() -> Rgba {
+    surface(0x26262e, 0xffffff)
+}
+pub fn border() -> Rgba {
+    pick(0xffffff24, 0x00000024)
+}
+pub fn divider() -> Rgba {
+    pick(0xffffff14, 0x0000000f)
+}
+pub fn text() -> Rgba {
+    pick(0xf5f5f7ff, 0x1d1d1fff)
+}
+pub fn text_dim() -> Rgba {
+    pick(0xa1a1aaff, 0x5f5f68ff)
+}
 /// At least 4.5:1 on the background in both appearances.
-pub fn text_faint() -> Rgba { pick(0x8e8e9aff, 0x6b6b75ff) }
-pub fn selected() -> Rgba { pick(0xffffff24, 0x0000001a) }
-pub fn hover() -> Rgba { pick(0xffffff14, 0x0000000d) }
-pub fn accent() -> Rgba { pick(0x0a84ffff, 0x007affff) }
-pub fn error() -> Rgba { pick(0xff6b6bff, 0xd70015ff) }
-pub fn selection_text() -> Rgba { pick(0x0a84ff66, 0x007aff44) }
-pub fn footer_background() -> Rgba { pick(0xffffff08, 0x00000008) }
-pub fn chip() -> Rgba { pick(0xffffff1a, 0x00000012) }
-pub fn destructive() -> Rgba { pick(0xff6b6bff, 0xd70015ff) }
+pub fn text_faint() -> Rgba {
+    pick(0x8e8e9aff, 0x6b6b75ff)
+}
+pub fn selected() -> Rgba {
+    pick(0xffffff24, 0x0000001a)
+}
+pub fn hover() -> Rgba {
+    pick(0xffffff14, 0x0000000d)
+}
+pub fn accent() -> Rgba {
+    pick(0x0a84ffff, 0x007affff)
+}
+pub fn error() -> Rgba {
+    pick(0xff6b6bff, 0xd70015ff)
+}
+pub fn selection_text() -> Rgba {
+    pick(0x0a84ff66, 0x007aff44)
+}
+pub fn footer_background() -> Rgba {
+    pick(0xffffff08, 0x00000008)
+}
+pub fn chip() -> Rgba {
+    pick(0xffffff1a, 0x00000012)
+}
+pub fn destructive() -> Rgba {
+    pick(0xff6b6bff, 0xd70015ff)
+}
 /// Backdrop behind modal dialogs.
-pub fn scrim() -> Rgba { pick(0x00000073, 0x00000040) }
+pub fn scrim() -> Rgba {
+    pick(0x00000073, 0x00000040)
+}

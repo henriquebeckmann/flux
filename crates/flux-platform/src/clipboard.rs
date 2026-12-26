@@ -43,9 +43,10 @@ fn run(images_dir: &Path, tx: &Sender<ClipCapture>) -> Result<(), String> {
             break;
         }
         if let Some(capture) = capture(images_dir)
-            && tx.send_blocking(capture).is_err() {
-                break; // the daemon is gone
-            }
+            && tx.send_blocking(capture).is_err()
+        {
+            break; // the daemon is gone
+        }
     }
     let _ = child.kill();
     let _ = child.wait();
@@ -183,7 +184,8 @@ pub fn copy(kind: &str, content: &str) -> Result<(), String> {
         "image" => (mime_of(content), std::fs::read(content).map_err(|e| format!("cannot read {content}: {e}"))?),
         _ => ("text/uri-list", content.as_bytes().to_vec()),
     };
-    let mut child = Command::new("wl-copy").args(["--type", mime]).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|e| format!("cannot run wl-copy: {e}"))?;
+    let mut child =
+        Command::new("wl-copy").args(["--type", mime]).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|e| format!("cannot run wl-copy: {e}"))?;
     child.stdin.take().ok_or("no stdin")?.write_all(&data).map_err(|e| e.to_string())?;
     // wl-copy forks to serve the selection once it has read everything; this returns quickly.
     child.wait().map_err(|e| e.to_string())?;
@@ -194,9 +196,10 @@ pub fn copy(kind: &str, content: &str) -> Result<(), String> {
 pub fn remove_files(paths: &[String]) {
     for p in paths {
         if let Err(e) = std::fs::remove_file(p)
-            && e.kind() != std::io::ErrorKind::NotFound {
-                log::warn!("cannot delete {p}: {e}");
-            }
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            log::warn!("cannot delete {p}: {e}");
+        }
     }
 }
 

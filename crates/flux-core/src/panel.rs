@@ -9,7 +9,10 @@ use crate::search::fuzzy_score;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PanelTarget {
     /// A callback inside an extension view.
-    Runtime { view_id: u64, action_id: u64 },
+    Runtime {
+        view_id: u64,
+        action_id: u64,
+    },
     /// A built-in launcher action.
     RunCommand(String),
     Reload,
@@ -20,7 +23,10 @@ pub enum PanelTarget {
     /// Start an installed application (or one of its desktop actions).
     /// Copy the text and close the launcher.
     CopyAndClose(String),
-    LaunchApp { app_id: String, action: Option<usize> },
+    LaunchApp {
+        app_id: String,
+        action: Option<usize>,
+    },
     /// Pin or unpin the selected item of a pinnable view.
     TogglePin,
 }

@@ -9,29 +9,36 @@ use crate::clipboard::{self, ClipEntry, ClipKind};
 use crate::logs::LogLine;
 use crate::quicklinks::{Kind, Quicklink};
 
-mod extension_screens;
 mod calculator_screen;
 mod clipboard_screens;
-mod quicklink_screens;
-mod shell_screens;
 mod emoji_screen;
+mod extension_screens;
+mod quicklink_screens;
 mod settings_screens;
+mod shell_screens;
 
-pub use extension_screens::*;
 pub use calculator_screen::*;
 pub use clipboard_screens::*;
-pub use quicklink_screens::*;
-pub use shell_screens::*;
 pub use emoji_screen::*;
+pub use extension_screens::*;
+pub use quicklink_screens::*;
 pub use settings_screens::*;
+pub use shell_screens::*;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum NativeAction {
     ShowInfo(String),
     /// Open the screen that turns the commands of an extension on and off.
     ShowCommands(String),
-    SetCommandEnabled { ext: String, id: String, enabled: bool },
-    Toggle { name: String, enable: bool },
+    SetCommandEnabled {
+        ext: String,
+        id: String,
+        enabled: bool,
+    },
+    Toggle {
+        name: String,
+        enable: bool,
+    },
     Reload(String),
     ShowLogs(String),
     ShowErrors(String),
@@ -72,7 +79,10 @@ pub enum NativeAction {
     /// Leave the calculator history and put the text in the launcher's search, to edit or continue it.
     EditCalc(String),
     /// Put a clipboard-history entry back on the clipboard and close the launcher.
-    CopyClip { kind: ClipKind, content: String },
+    CopyClip {
+        kind: ClipKind,
+        content: String,
+    },
     /// Remove one entry from the clipboard history.
     DeleteClip(i64),
     /// Open a link of the clipboard history in the browser and close the launcher.
@@ -89,8 +99,15 @@ pub enum NativeAction {
     DuplicateQuicklink(i64),
     DeleteQuicklink(i64),
     /// Hide an installed application from the root list and search, or show it again.
-    SetAppHidden { id: String, hidden: bool },
-    SetPermission { name: String, cap: String, revoke: bool },
+    SetAppHidden {
+        id: String,
+        hidden: bool,
+    },
+    SetPermission {
+        name: String,
+        cap: String,
+        revoke: bool,
+    },
 }
 
 pub struct Native {

@@ -1,22 +1,22 @@
 use super::*;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-mod commands;
-mod views;
-mod grid;
-mod confirm;
-mod forms;
-mod detail;
-mod management;
-mod lifecycle;
-mod permissions;
 mod apps;
-mod settings;
 mod calculator;
-mod shell_history;
 mod clipboard_history;
-mod quicklink;
 mod command_switches;
+mod commands;
+mod confirm;
+mod detail;
+mod forms;
+mod grid;
+mod lifecycle;
+mod management;
+mod permissions;
+mod quicklink;
+mod settings;
+mod shell_history;
+mod views;
 
 struct T {
     core: Core,

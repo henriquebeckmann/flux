@@ -27,9 +27,7 @@ struct RawPref {
 }
 
 pub fn parse(lua: &Lua, table: Table) -> Result<Vec<PreferenceSpec>, String> {
-    let raw: Vec<RawPref> = lua
-        .from_value(mlua::Value::Table(table))
-        .map_err(|e| format!("preferences.lua must return a list of preference tables: {e}"))?;
+    let raw: Vec<RawPref> = lua.from_value(mlua::Value::Table(table)).map_err(|e| format!("preferences.lua must return a list of preference tables: {e}"))?;
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     for p in raw {

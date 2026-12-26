@@ -9,11 +9,9 @@ use std::{
 };
 
 use gpui::{
-    App, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, ElementId, ElementInputHandler,
-    Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, GlobalElementId, KeyBinding,
-    LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PaintQuad, Pixels, Point,
-    ShapedLine, SharedString, Style, TextRun, UTF16Selection, UnderlineStyle, Window, actions, div,
-    fill, point, prelude::*, px, relative, size,
+    App, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, ElementId, ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
+    GlobalElementId, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PaintQuad, Pixels, Point, ShapedLine, SharedString, Style, TextRun,
+    UTF16Selection, UnderlineStyle, Window, actions, div, fill, point, prelude::*, px, relative, size,
 };
 
 use super::{text_buffer::TextBuffer, theme};
@@ -204,19 +202,58 @@ impl TextInput {
 
     // ------------------------------------------------------------ actions
 
-    fn left(&mut self, _: &Left, w: &mut Window, cx: &mut Context<Self>) { self.buffer.move_left(false); self.selection_moved(w, cx) }
-    fn right(&mut self, _: &Right, w: &mut Window, cx: &mut Context<Self>) { self.buffer.move_right(false); self.selection_moved(w, cx) }
-    fn select_left(&mut self, _: &SelectLeft, w: &mut Window, cx: &mut Context<Self>) { self.buffer.move_left(true); self.selection_moved(w, cx) }
-    fn select_right(&mut self, _: &SelectRight, w: &mut Window, cx: &mut Context<Self>) { self.buffer.move_right(true); self.selection_moved(w, cx) }
-    fn word_left(&mut self, _: &WordLeft, w: &mut Window, cx: &mut Context<Self>) { self.buffer.move_word_left(false); self.selection_moved(w, cx) }
-    fn word_right(&mut self, _: &WordRight, w: &mut Window, cx: &mut Context<Self>) { self.buffer.move_word_right(false); self.selection_moved(w, cx) }
-    fn select_word_left(&mut self, _: &SelectWordLeft, w: &mut Window, cx: &mut Context<Self>) { self.buffer.move_word_left(true); self.selection_moved(w, cx) }
-    fn select_word_right(&mut self, _: &SelectWordRight, w: &mut Window, cx: &mut Context<Self>) { self.buffer.move_word_right(true); self.selection_moved(w, cx) }
-    fn home(&mut self, _: &Home, w: &mut Window, cx: &mut Context<Self>) { self.buffer.home(false); self.selection_moved(w, cx) }
-    fn end(&mut self, _: &End, w: &mut Window, cx: &mut Context<Self>) { self.buffer.end(false); self.selection_moved(w, cx) }
-    fn select_home(&mut self, _: &SelectHome, w: &mut Window, cx: &mut Context<Self>) { self.buffer.home(true); self.selection_moved(w, cx) }
-    fn select_end(&mut self, _: &SelectEnd, w: &mut Window, cx: &mut Context<Self>) { self.buffer.end(true); self.selection_moved(w, cx) }
-    fn select_all(&mut self, _: &SelectAll, w: &mut Window, cx: &mut Context<Self>) { self.buffer.select_all(); self.selection_moved(w, cx) }
+    fn left(&mut self, _: &Left, w: &mut Window, cx: &mut Context<Self>) {
+        self.buffer.move_left(false);
+        self.selection_moved(w, cx)
+    }
+    fn right(&mut self, _: &Right, w: &mut Window, cx: &mut Context<Self>) {
+        self.buffer.move_right(false);
+        self.selection_moved(w, cx)
+    }
+    fn select_left(&mut self, _: &SelectLeft, w: &mut Window, cx: &mut Context<Self>) {
+        self.buffer.move_left(true);
+        self.selection_moved(w, cx)
+    }
+    fn select_right(&mut self, _: &SelectRight, w: &mut Window, cx: &mut Context<Self>) {
+        self.buffer.move_right(true);
+        self.selection_moved(w, cx)
+    }
+    fn word_left(&mut self, _: &WordLeft, w: &mut Window, cx: &mut Context<Self>) {
+        self.buffer.move_word_left(false);
+        self.selection_moved(w, cx)
+    }
+    fn word_right(&mut self, _: &WordRight, w: &mut Window, cx: &mut Context<Self>) {
+        self.buffer.move_word_right(false);
+        self.selection_moved(w, cx)
+    }
+    fn select_word_left(&mut self, _: &SelectWordLeft, w: &mut Window, cx: &mut Context<Self>) {
+        self.buffer.move_word_left(true);
+        self.selection_moved(w, cx)
+    }
+    fn select_word_right(&mut self, _: &SelectWordRight, w: &mut Window, cx: &mut Context<Self>) {
+        self.buffer.move_word_right(true);
+        self.selection_moved(w, cx)
+    }
+    fn home(&mut self, _: &Home, w: &mut Window, cx: &mut Context<Self>) {
+        self.buffer.home(false);
+        self.selection_moved(w, cx)
+    }
+    fn end(&mut self, _: &End, w: &mut Window, cx: &mut Context<Self>) {
+        self.buffer.end(false);
+        self.selection_moved(w, cx)
+    }
+    fn select_home(&mut self, _: &SelectHome, w: &mut Window, cx: &mut Context<Self>) {
+        self.buffer.home(true);
+        self.selection_moved(w, cx)
+    }
+    fn select_end(&mut self, _: &SelectEnd, w: &mut Window, cx: &mut Context<Self>) {
+        self.buffer.end(true);
+        self.selection_moved(w, cx)
+    }
+    fn select_all(&mut self, _: &SelectAll, w: &mut Window, cx: &mut Context<Self>) {
+        self.buffer.select_all();
+        self.selection_moved(w, cx)
+    }
 
     fn backspace(&mut self, _: &Backspace, w: &mut Window, cx: &mut Context<Self>) {
         if self.buffer.is_empty() {
@@ -226,10 +263,22 @@ impl TextInput {
         let ok = self.buffer.backspace();
         self.edit(ok, w, cx)
     }
-    fn delete(&mut self, _: &Delete, w: &mut Window, cx: &mut Context<Self>) { let ok = self.buffer.delete(); self.edit(ok, w, cx) }
-    fn delete_word_left(&mut self, _: &DeleteWordLeft, w: &mut Window, cx: &mut Context<Self>) { let ok = self.buffer.delete_word_left(); self.edit(ok, w, cx) }
-    fn delete_word_right(&mut self, _: &DeleteWordRight, w: &mut Window, cx: &mut Context<Self>) { let ok = self.buffer.delete_word_right(); self.edit(ok, w, cx) }
-    fn delete_to_start(&mut self, _: &DeleteToStart, w: &mut Window, cx: &mut Context<Self>) { let ok = self.buffer.delete_to_start(); self.edit(ok, w, cx) }
+    fn delete(&mut self, _: &Delete, w: &mut Window, cx: &mut Context<Self>) {
+        let ok = self.buffer.delete();
+        self.edit(ok, w, cx)
+    }
+    fn delete_word_left(&mut self, _: &DeleteWordLeft, w: &mut Window, cx: &mut Context<Self>) {
+        let ok = self.buffer.delete_word_left();
+        self.edit(ok, w, cx)
+    }
+    fn delete_word_right(&mut self, _: &DeleteWordRight, w: &mut Window, cx: &mut Context<Self>) {
+        let ok = self.buffer.delete_word_right();
+        self.edit(ok, w, cx)
+    }
+    fn delete_to_start(&mut self, _: &DeleteToStart, w: &mut Window, cx: &mut Context<Self>) {
+        let ok = self.buffer.delete_to_start();
+        self.edit(ok, w, cx)
+    }
 
     fn paste(&mut self, _: &Paste, w: &mut Window, cx: &mut Context<Self>) {
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
@@ -257,7 +306,11 @@ impl TextInput {
         self.is_selecting = true;
         window.request_virtual_keyboard();
         let idx = self.index_for_mouse_position(event.position);
-        if event.modifiers.shift { self.buffer.select_to(idx) } else { self.buffer.move_to(idx) }
+        if event.modifiers.shift {
+            self.buffer.select_to(idx)
+        } else {
+            self.buffer.move_to(idx)
+        }
         self.selection_moved(window, cx);
     }
 
@@ -312,7 +365,14 @@ impl EntityInputHandler for TextInput {
         self.changed(window, cx);
     }
 
-    fn replace_and_mark_text_in_range(&mut self, range_utf16: Option<Range<usize>>, new_text: &str, new_selected_range_utf16: Option<Range<usize>>, window: &mut Window, cx: &mut Context<Self>) {
+    fn replace_and_mark_text_in_range(
+        &mut self,
+        range_utf16: Option<Range<usize>>,
+        new_text: &str,
+        new_selected_range_utf16: Option<Range<usize>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let range = range_utf16.map(|r| self.buffer.range_from_utf16(&r));
         self.buffer.replace_and_mark(range, new_text, new_selected_range_utf16);
         self.changed(window, cx);
@@ -378,7 +438,15 @@ impl Element for TextElement {
         (window.request_layout(style, [], cx), ())
     }
 
-    fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&gpui::InspectorElementId>, bounds: Bounds<Pixels>, _: &mut Self::RequestLayoutState, window: &mut Window, cx: &mut App) -> Self::PrepaintState {
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self::PrepaintState {
         let input = self.input.read(cx);
         let buf = &input.buffer;
         let style = window.text_style();
@@ -427,12 +495,24 @@ impl Element for TextElement {
             (None, Some(fill(Bounds::new(point(bounds.left() + cursor_x - scroll_x, bounds.top()), size(px(1.5), bounds.size.height)), theme::accent())))
         } else {
             let (s, e) = (line.x_for_index(map(sel.start)), line.x_for_index(map(sel.end)));
-            (Some(fill(Bounds::from_corners(point(bounds.left() + s - scroll_x, bounds.top()), point(bounds.left() + e - scroll_x, bounds.bottom())), theme::selection_text())), None)
+            (
+                Some(fill(Bounds::from_corners(point(bounds.left() + s - scroll_x, bounds.top()), point(bounds.left() + e - scroll_x, bounds.bottom())), theme::selection_text())),
+                None,
+            )
         };
         PrepaintState { line: Some(line), cursor, selection, scroll_x }
     }
 
-    fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&gpui::InspectorElementId>, bounds: Bounds<Pixels>, _: &mut Self::RequestLayoutState, prepaint: &mut Self::PrepaintState, window: &mut Window, cx: &mut App) {
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut Self::RequestLayoutState,
+        prepaint: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         let focus_handle = self.input.read(cx).focus_handle.clone();
         window.handle_input(&focus_handle, ElementInputHandler::new(bounds, self.input.clone()), cx);
 
@@ -443,7 +523,9 @@ impl Element for TextElement {
                 window.paint_quad(selection);
             }
             line.paint(point(bounds.origin.x - scroll_x, bounds.origin.y), window.line_height(), gpui::TextAlign::Left, None, window, cx).unwrap();
-            if focus_handle.is_focused(window) && let Some(cursor) = prepaint.cursor.take() {
+            if focus_handle.is_focused(window)
+                && let Some(cursor) = prepaint.cursor.take()
+            {
                 window.paint_quad(cursor);
             }
         });

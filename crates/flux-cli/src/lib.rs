@@ -7,11 +7,7 @@ mod commands;
 pub mod dev;
 mod templates;
 
-use std::{
-    io::Write,
-    path::PathBuf,
-    sync::Arc,
-};
+use std::{io::Write, path::PathBuf, sync::Arc};
 
 use clap::{Parser, Subcommand};
 use flux_core::{Config, Db, Manager};
@@ -84,9 +80,13 @@ pub enum Cmd {
         purge: bool,
     },
     /// Enable an extension
-    Enable { name: String },
+    Enable {
+        name: String,
+    },
     /// Disable an extension without deleting it
-    Disable { name: String },
+    Disable {
+        name: String,
+    },
     /// Show an extension's log
     Logs {
         name: String,
@@ -115,7 +115,9 @@ pub enum Cmd {
         json: bool,
     },
     /// Ask the running launcher to reload (one extension, or all)
-    Reload { name: Option<String> },
+    Reload {
+        name: Option<String>,
+    },
     /// Show or hide the launcher (starts the daemon if needed)
     Toggle,
     Show,
@@ -125,7 +127,9 @@ pub enum Cmd {
     /// Stop the daemon
     Quit,
     /// Open a command straight away, e.g. `flux run system:power` (ids: `flux list`); for a keyboard shortcut
-    Run { command: String },
+    Run {
+        command: String,
+    },
     /// Create the desktop entry the global-shortcut portal needs
     InstallDesktop,
 }
@@ -147,9 +151,13 @@ pub enum Gui {
     Quit,
     InstallDesktop,
     /// `flux run <id>`: shows the launcher on that command; the caller starts or joins the daemon.
-    Run { id: String },
+    Run {
+        id: String,
+    },
     /// `flux dev <path>`: the folder is validated; the caller starts or joins the daemon.
-    Dev { dir: PathBuf },
+    Dev {
+        dir: PathBuf,
+    },
 }
 
 /// Talks to the running launcher. A trait so tests can record instead of using a socket.

@@ -151,9 +151,10 @@ fn fish(text: &str) -> Raw {
         if let Some(cmd) = line.strip_prefix("- cmd: ") {
             out.push((unescape_fish(cmd), None));
         } else if let Some(ts) = line.trim_start().strip_prefix("when: ")
-            && let Some(last) = out.last_mut() {
-                last.1 = ts.trim().parse().ok();
-            }
+            && let Some(last) = out.last_mut()
+        {
+            last.1 = ts.trim().parse().ok();
+        }
     }
     out
 }

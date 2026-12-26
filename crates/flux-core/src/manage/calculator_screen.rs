@@ -37,7 +37,11 @@ pub fn calculator_history(entries: &[(String, String, i64)], now_micros: i64) ->
     let node = ViewNode::List(ListView {
         title: Some("Calculator History".into()),
         search_bar_placeholder: Some("Search calculations…".into()),
-        empty: EmptyView { title: Some("No calculations yet".into()), description: Some("Type an expression such as 2*(3+4) in the launcher's search".into()), icon: Some(icon("calculator", "gray")) },
+        empty: EmptyView {
+            title: Some("No calculations yet".into()),
+            description: Some("Type an expression such as 2*(3+4) in the launcher's search".into()),
+            icon: Some(icon("calculator", "gray")),
+        },
         sections: vec![Section { key: "all".into(), items, ..Default::default() }],
         ..Default::default()
     });

@@ -45,7 +45,14 @@ fn a_list_items_detail_blocks_reach_the_panel_model() {
         sections: vec![Section {
             key: "s".into(),
             items: vec![
-                item("a", vec![DetailBlock::Markdown("# Title".into()), DetailBlock::ProgressBar { value: Some(0.25), label: Some("Copying".into()) }, DetailBlock::LoadingIndicator { label: None }]),
+                item(
+                    "a",
+                    vec![
+                        DetailBlock::Markdown("# Title".into()),
+                        DetailBlock::ProgressBar { value: Some(0.25), label: Some("Copying".into()) },
+                        DetailBlock::LoadingIndicator { label: None },
+                    ],
+                ),
                 item("b", vec![]),
             ],
             ..Default::default()
@@ -54,7 +61,9 @@ fn a_list_items_detail_blocks_reach_the_panel_model() {
     });
     t.core.on_event(RuntimeEvent::Nav(NavEvent::Replace { old_view_id: 1, view_id: 2, view }));
     let d = t.core.item_detail().expect("the first item is selected");
-    assert!(matches!(&d.items[..], [DetailItem::Markdown(_), DetailItem::ProgressBar { value: Some(v), label: Some(l) }, DetailItem::Loading { label: None }] if *v == 0.25 && l == "Copying"));
+    assert!(
+        matches!(&d.items[..], [DetailItem::Markdown(_), DetailItem::ProgressBar { value: Some(v), label: Some(l) }, DetailItem::Loading { label: None }] if *v == 0.25 && l == "Copying")
+    );
     t.core.select_next();
     assert!(t.core.item_detail().unwrap().items.is_empty(), "an item without blocks leaves the panel empty");
 }

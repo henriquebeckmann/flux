@@ -64,17 +64,19 @@ impl FormState {
                 None => {
                     self.controlled.remove(&f.id);
                     if !self.values.contains_key(&f.id)
-                        && let Some(d) = default_for(f) {
-                            self.values.insert(f.id.clone(), d);
-                        }
+                        && let Some(d) = default_for(f)
+                    {
+                        self.values.insert(f.id.clone(), d);
+                    }
                 }
             }
             // a dropdown whose selected option disappeared falls back to the first one
             if let (FieldKind::Dropdown { options }, Some(FieldValue::Text(cur))) = (&f.kind, self.values.get(&f.id))
                 && !options.iter().any(|o| &o.value == cur)
-                    && let Some(first) = options.first() {
-                        self.values.insert(f.id.clone(), FieldValue::Text(first.value.clone()));
-                    }
+                && let Some(first) = options.first()
+            {
+                self.values.insert(f.id.clone(), FieldValue::Text(first.value.clone()));
+            }
             match &f.error {
                 Some(e) => {
                     self.external.insert(f.id.clone(), e.clone());
@@ -155,9 +157,10 @@ impl FormState {
             }
         }
         if let Some((id, _)) = out.first()
-            && let Some(i) = view.fields.iter().position(|f| &f.id == id) {
-                self.focus = i;
-            }
+            && let Some(i) = view.fields.iter().position(|f| &f.id == id)
+        {
+            self.focus = i;
+        }
         out
     }
 
@@ -228,11 +231,7 @@ fn empty(v: Option<&FieldValue>) -> bool {
 
 fn valid_email(s: &str) -> bool {
     let Some((local, domain)) = s.split_once('@') else { return false };
-    !local.is_empty()
-        && !s.contains(char::is_whitespace)
-        && !domain.contains('@')
-        && domain.contains('.')
-        && domain.split('.').all(|p| !p.is_empty())
+    !local.is_empty() && !s.contains(char::is_whitespace) && !domain.contains('@') && domain.contains('.') && domain.split('.').all(|p| !p.is_empty())
 }
 
 fn valid_url(s: &str) -> bool {
@@ -280,13 +279,15 @@ pub fn validate(f: &Field, v: Option<&FieldValue>) -> Option<String> {
         (FieldKind::Text | FieldKind::Password | FieldKind::TextArea { .. }, Some(FieldValue::Text(t))) => {
             let n = t.chars().count();
             if let Some(m) = f.rules.min_length
-                && n < m {
-                    return Some(format!("Enter at least {m} character{}", if m == 1 { "" } else { "s" }));
-                }
+                && n < m
+            {
+                return Some(format!("Enter at least {m} character{}", if m == 1 { "" } else { "s" }));
+            }
             if let Some(m) = f.rules.max_length
-                && n > m {
-                    return Some(format!("Enter at most {m} character{}", if m == 1 { "" } else { "s" }));
-                }
+                && n > m
+            {
+                return Some(format!("Enter at most {m} character{}", if m == 1 { "" } else { "s" }));
+            }
             match f.rules.format {
                 Some(TextFormat::Email) if !valid_email(t.trim()) => return Some("Enter a valid email address".into()),
                 Some(TextFormat::Url) if !valid_url(t.trim()) => return Some("Enter a valid http(s) URL".into()),

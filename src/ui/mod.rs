@@ -14,7 +14,6 @@ mod text_input;
 mod theme;
 mod window;
 
-
 /// Registers all key bindings (text editing + launcher).
 pub fn bind_keys(cx: &mut gpui::App) {
     text_input::bind_keys(cx);

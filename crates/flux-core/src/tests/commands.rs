@@ -28,7 +28,14 @@ fn primary_secondary_and_custom_shortcuts_invoke_the_right_actions() {
     assert!(t.core.trigger_shortcut(&enter("enter", true)));
     assert!(t.core.trigger_shortcut(&enter("d", true)));
     assert!(!t.core.trigger_shortcut(&enter("x", true)));
-    let ids: Vec<_> = t.sent().into_iter().map(|r| match r { RuntimeRequest::InvokeAction { view_id, action_id } => (view_id, action_id), o => panic!("{o:?}") }).collect();
+    let ids: Vec<_> = t
+        .sent()
+        .into_iter()
+        .map(|r| match r {
+            RuntimeRequest::InvokeAction { view_id, action_id } => (view_id, action_id),
+            o => panic!("{o:?}"),
+        })
+        .collect();
     assert_eq!(ids, [(1, 1), (1, 2), (1, 3)]);
 }
 
