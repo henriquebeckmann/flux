@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use flux_api::{Field, FieldKind, FieldValue, FormView};
 use flux_core::{Core, FormState, dates::{Date, days_in_month, today_utc}};
 use gpui::{
-    AnyElement, App, Context, Entity, FocusHandle, Focusable, FontWeight, IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, ScrollHandle, Styled,
+    AnyElement, App, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight, IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, ScrollHandle, Styled,
     Subscription, Window, div, prelude::*, px,
 };
 
@@ -332,7 +332,10 @@ impl FormUi {
                             .when(on, |d| d.child(gpui::svg().path("icons/check.svg").size(px(14.)).text_color(gpui::white()))),
                     )
                     .child(div().text_size(px(14.)).text_color(theme::text()).child(label.clone()))
-                    .on_click(move |_, _, cx| {
+                    .on_click(move |ev: &ClickEvent, _, cx| {
+                        if ev.is_keyboard() {
+                            return; // Space/Enter on the focused field: handled by `Pickers`, a second toggle would undo it
+                        }
                         this.update(cx, |this, cx| {
                             let v = !this.form(cx).map(|(_, s)| s.bool(&fid2)).unwrap_or(false);
                             this.set(&fid2, FieldValue::Bool(v), cx);
@@ -353,7 +356,10 @@ impl FormUi {
                     .cursor_pointer()
                     .child(div().child(cur.map(|o| o.title.clone()).unwrap_or_else(|| f.placeholder.clone().unwrap_or_else(|| "Select…".into()))))
                     .child(div().text_color(theme::text_dim()).child(if is_open { "▴" } else { "▾" }))
-                    .on_click(move |_, _, cx| {
+                    .on_click(move |ev: &ClickEvent, _, cx| {
+                        if ev.is_keyboard() {
+                            return; // Space/Enter on the focused field: handled by `Pickers`, a second toggle would undo it
+                        }
                         this.update(cx, |this, cx| {
                             this.pickers.open = if this.pickers.open.as_deref() == Some(fid2.as_str()) { None } else { Some(fid2.clone()) };
                             cx.notify();
@@ -444,7 +450,10 @@ impl FormUi {
                     .cursor_pointer()
                     .child(div().text_color(if value.is_empty() { theme::text_faint() } else { theme::text() }).child(shown))
                     .child(gpui::svg().path("icons/calendar.svg").size(px(16.)).text_color(theme::text_dim()))
-                    .on_click(move |_, _, cx| {
+                    .on_click(move |ev: &ClickEvent, _, cx| {
+                        if ev.is_keyboard() {
+                            return; // Space/Enter on the focused field: handled by `Pickers`, a second toggle would undo it
+                        }
                         this.update(cx, |this, cx| {
                             if this.pickers.is_open(&fid2) {
                                 this.pickers.open = None;
