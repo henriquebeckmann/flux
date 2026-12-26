@@ -6,6 +6,7 @@ resolver = "2"
 name = "flux"
 version = "0.1.0"
 edition = "2024"
+publish = false
 
 [dependencies]
 flux-api = { path = "crates/flux-api" }
