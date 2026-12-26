@@ -2,6 +2,7 @@
 name = "flux-core"
 version = "0.1.0"
 edition = "2024"
+publish = false
 
 [dependencies]
 flux-api = { path = "../flux-api" }
@@ -14,7 +15,7 @@ toml = "1.2.1"
 serde_json = "1"
 tempfile = "3"
 pulldown-cmark = { version = "0.13", default-features = false }
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 serde = { version = "1.0.229", features = ["derive"] }
 emojis = "0.9.1"
 nucleo-matcher = "0.3.1"

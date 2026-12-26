@@ -306,7 +306,7 @@ fn unpack(archive: &Path, dst: &Path) -> Result<(), ExtError> {
     let mut total = 0u64;
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i).map_err(|e| ExtError::BadPackage(e.to_string()))?;
-        let raw = entry.name().to_string();
+        let raw = entry.name().map_err(|e| ExtError::BadPackage(format!("bad entry name: {e}")))?.to_string();
         let rel = safe_entry_path(&raw).ok_or_else(|| ExtError::BadPackage(format!("unsafe path in the package: '{raw}'")))?;
         if entry.is_symlink() || entry.unix_mode().is_some_and(|m| m & 0o170000 == 0o120000) {
             return Err(ExtError::BadPackage(format!("'{raw}' is a symlink")));
