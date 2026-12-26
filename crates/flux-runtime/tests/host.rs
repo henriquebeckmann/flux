@@ -339,6 +339,36 @@ fn a_hung_host_is_killed_for_real() {
     push(&h);
 }
 
+/// Audit risk #1: a thread stuck while unloading could only be abandoned. A host stuck in an `on_unload`
+/// hook (inside C code, where no Lua hook can stop it) is killed when the reload gives up on it.
+#[test]
+fn a_host_stuck_in_on_unload_is_killed_when_the_extension_reloads() {
+    let _serial = serial();
+    let hang_on_unload = "function main()
+  flux.lifecycle.on_unload(function() string.find(string.rep('a', 40), string.rep('a?', 40) .. string.rep('a', 40)) end)
+  return flux.ui.List { flux.ui.List.Item { title = 'A' } }
+end";
+    let d = one("", &[("main", hang_on_unload)]);
+    let h = start_host(d.path(), SandboxMode::Off, |_| {});
+    h.run("x:main");
+    let (view_id, _) = push(&h);
+    let before = children("flux-host");
+    assert_eq!(before.len(), 1, "{before:?}");
+
+    let started = Instant::now();
+    h.handle.send(RuntimeRequest::ReloadExtension { name: "x".into() });
+    let views = h.wait_event(|e| if let RuntimeEvent::ExtensionReloaded { views, .. } = e { Some(views.clone()) } else { None });
+    assert_eq!(views, vec![view_id], "its open screen is reported, so the launcher closes it");
+    wait_until("the stuck host to be gone", || !alive(before[0]));
+    // a hook that returns unloads in milliseconds: this one was really stuck and had to be killed
+    assert!(started.elapsed() >= Duration::from_secs(1), "{:?}", started.elapsed());
+    // and the extension works again, in a new process
+    h.run("x:main");
+    push(&h);
+    let after = children("flux-host");
+    assert!(after.len() == 1 && after[0] != before[0], "{before:?} -> {after:?}");
+}
+
 #[test]
 fn a_host_that_stops_answering_pings_is_killed() {
     let _serial = serial();
