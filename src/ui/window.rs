@@ -47,10 +47,15 @@ pub fn open_launcher(cx: &mut App, core: Entity<Core>) -> anyhow::Result<WindowH
         move |window, cx| cx.new(|cx| Launcher::new(core, window, cx))
     });
     match first {
-        Ok(handle) => Ok(handle),
+        Ok(handle) => {
+            log::info!("launcher window: layer-shell");
+            Ok(handle)
+        }
         Err(e) => {
             log::warn!("layer-shell unavailable ({e}); falling back to a pop-up window");
-            Ok(cx.open_window(options(WindowKind::PopUp, dimensions, cx), move |window, cx| cx.new(|cx| Launcher::new(core, window, cx)))?)
+            let handle = cx.open_window(options(WindowKind::PopUp, dimensions, cx), move |window, cx| cx.new(|cx| Launcher::new(core, window, cx)))?;
+            log::info!("launcher window: pop-up");
+            Ok(handle)
         }
     }
 }

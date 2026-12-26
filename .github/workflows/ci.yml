@@ -52,7 +52,52 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: build
       - name: clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: tests
         run: cargo test --workspace --locked
+
+  smoke:
+    # The launcher on display servers other than the developer's Hyprland: headless sway (layer-shell) and Xvfb (X11 pop-up).
+    # Software Vulkan (lavapipe) renders it. See docs/platforms.md.
+    name: smoke (${{ matrix.display }})
+    needs: test
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        display: [sway, x11]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Native libraries for gpui, software Vulkan, sway and Xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libfontconfig1-dev libfreetype-dev \
+            libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev \
+            mesa-vulkan-drivers libvulkan1 sway xvfb x11-utils
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: build
+          save-if: false
+      - run: cargo build --locked
+      - name: Runtime directory
+        run: |
+          dir="$(mktemp -d)"; chmod 700 "$dir"
+          echo "XDG_RUNTIME_DIR=$dir" >> "$GITHUB_ENV"
+      - name: Launcher under headless sway
+        if: matrix.display == 'sway'
+        run: |
+          printf 'output * resolution 1920x1080\n' > "$RUNNER_TEMP/sway.conf"
+          WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 sway -c "$RUNNER_TEMP/sway.conf" > "$RUNNER_TEMP/sway.log" 2>&1 &
+          for i in $(seq 1 20); do [ -S "$XDG_RUNTIME_DIR/wayland-1" ] && break; sleep 0.5; done
+          ls "$XDG_RUNTIME_DIR"; cat "$RUNNER_TEMP/sway.log"
+          WAYLAND_DISPLAY=wayland-1 scripts/smoke/run.sh layer-shell
+      - name: Launcher under X11 (Xvfb)
+        if: matrix.display == 'x11'
+        run: |
+          Xvfb :99 -screen 0 1920x1080x24 > "$RUNNER_TEMP/xvfb.log" 2>&1 &
+          for i in $(seq 1 20); do [ -e /tmp/.X11-unix/X99 ] && break; sleep 0.5; done
+          env -u WAYLAND_DISPLAY DISPLAY=:99 scripts/smoke/run.sh pop-up
