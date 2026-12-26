@@ -543,4 +543,139 @@ mod tests {
         assert_eq!(b.from_masked_index(3), "e\u{301}".len());
         assert_eq!(b.from_masked_index(9), b.content().len());
     }
+
+    #[test]
+    fn masked_indices_clamp_past_the_end_and_round_down_inside_a_bullet() {
+        let b = buf("ab");
+        assert_eq!(b.to_masked_index(99), 2 * MASK_CHAR.len());
+        assert_eq!(b.from_masked_index(1), 0, "a byte inside the first bullet is still the first grapheme");
+        assert_eq!(b.from_masked_index(99), 2);
+        assert_eq!((buf("").masked(), buf("").from_masked_index(3)), (String::new(), 0));
+    }
+
+    #[test]
+    fn moving_and_selecting_past_the_end_stop_at_the_end() {
+        let mut b = buf("abc");
+        b.move_to(99);
+        assert_eq!(b.selected(), 3..3);
+        b.move_to(1);
+        b.select_to(99);
+        assert_eq!(b.selected_text(), "bc");
+        b.move_to(0);
+        b.move_left(false);
+        b.move_word_left(false);
+        assert_eq!(b.cursor(), 0, "nothing moves before the start");
+        b.end(false);
+        b.move_right(false);
+        b.move_word_right(false);
+        assert_eq!(b.cursor(), 3);
+    }
+
+    #[test]
+    fn line_range_at_the_edges_of_a_multiline_text() {
+        let mut b = TextBuffer::multiline();
+        assert_eq!(b.line_range(0), 0..0, "empty text");
+        b.set_text("ab\ncd\n");
+        assert_eq!(b.line_range(0), 0..2);
+        assert_eq!(b.line_range(2), 0..2, "the offset of a line break belongs to the line it ends");
+        assert_eq!(b.line_range(3), 3..5);
+        assert_eq!(b.line_range(6), 6..6, "after a trailing line break there is an empty last line");
+        assert_eq!(b.line_range(99), 6..6);
+    }
+
+    #[test]
+    fn home_and_end_in_a_multiline_text_stay_on_the_line_and_can_select_across_lines() {
+        let mut b = TextBuffer::multiline();
+        b.set_text("first\n\nlast");
+        b.move_to(2);
+        b.end(false);
+        assert_eq!(b.cursor(), 5, "end of the first line, not of the text");
+        b.move_to(6); // the empty middle line
+        b.home(false);
+        b.end(false);
+        assert_eq!(b.cursor(), 6);
+        b.move_to(9);
+        b.home(false);
+        assert_eq!(b.cursor(), 7);
+        b.end(true);
+        assert_eq!(b.selected_text(), "last");
+        b.move_to(9);
+        b.select_to(2);
+        b.home(true);
+        assert_eq!(b.selected_text(), "first\n\nla", "home extends the selection from its moving end");
+    }
+
+    #[test]
+    fn ctrl_u_does_not_join_lines_and_does_nothing_at_the_start() {
+        let mut b = TextBuffer::multiline();
+        b.set_text("one\ntwo");
+        b.move_to(4);
+        assert!(!b.delete_to_start(), "at the start of a line there is nothing before the cursor on it");
+        assert_eq!(b.content(), "one\ntwo");
+        let mut s = buf("abc");
+        s.move_to(0);
+        assert!(!s.delete_to_start());
+        s.move_to(2);
+        assert!(s.delete_to_start());
+        assert_eq!((s.content(), s.cursor()), ("c", 0));
+    }
+
+    #[test]
+    fn set_text_drops_the_selection_and_the_composition() {
+        let mut b = buf("hello");
+        b.move_to(1);
+        b.replace_and_mark(None, "に", None);
+        b.select_all();
+        b.set_text("new");
+        assert_eq!((b.selected(), b.marked(), b.selection_reversed()), (3..3, None, false));
+        b.replace(None, "!");
+        assert_eq!(b.content(), "new!", "typing after set_text goes at the end, not over the old marked range");
+    }
+
+    #[test]
+    fn deleting_with_a_selection_removes_only_the_selection_in_either_direction() {
+        for (from, to) in [(1, 4), (4, 1)] {
+            let mut b = buf("abcdef");
+            b.move_to(from);
+            b.select_to(to);
+            assert!(b.backspace());
+            assert_eq!((b.content(), b.cursor()), ("aef", 1));
+        }
+        let mut b = buf("abcdef");
+        b.move_to(5);
+        b.select_to(2);
+        assert!(b.delete());
+        assert_eq!((b.content(), b.cursor()), ("abf", 2));
+        let mut b = buf("one two three");
+        b.move_to(5);
+        b.select_to(6);
+        assert!(b.delete_word_left());
+        assert_eq!(b.content(), "one to three", "a word deletion with a selection removes just the selection");
+        b.select_to(4);
+        assert!(b.delete_word_right());
+        assert_eq!(b.content(), "one o three");
+    }
+
+    #[test]
+    fn words_with_accents_are_whole_words_and_punctuation_is_skipped() {
+        let mut b = buf("ação, café!");
+        b.move_to(0);
+        b.move_word_right(false);
+        assert_eq!(b.cursor(), "ação".len());
+        b.move_word_right(false);
+        assert_eq!(b.cursor(), "ação, café".len(), "the comma and the space are skipped");
+        b.end(false);
+        b.move_word_left(false);
+        assert_eq!(b.cursor(), "ação, ".len());
+        b.end(false);
+        assert!(b.delete_word_left());
+        assert_eq!(b.content(), "ação, ", "the word and the punctuation after it go together");
+    }
+
+    #[test]
+    fn an_ime_selection_past_the_inserted_text_is_clamped_to_it() {
+        let mut b = buf("x");
+        b.replace_and_mark(None, "ab", Some(5..9));
+        assert_eq!((b.content(), b.selected(), b.marked()), ("xab", 3..3, Some(1..3)));
+    }
 }
