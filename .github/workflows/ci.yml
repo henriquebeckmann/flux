@@ -23,7 +23,7 @@ jobs:
     name: rustfmt
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
@@ -33,7 +33,7 @@ jobs:
     name: cargo-deny
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check
@@ -42,12 +42,12 @@ jobs:
     name: clippy and tests
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - name: Native libraries for gpui
+      - uses: actions/checkout@v7
+      - name: Native libraries for gpui, and paplay for the timers tests
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libfontconfig1-dev libfreetype-dev \
-            libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev
+            libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev pulseaudio-utils
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
