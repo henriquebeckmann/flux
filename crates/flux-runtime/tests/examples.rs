@@ -719,6 +719,43 @@ end"#,
 }
 
 #[test]
+fn a_missing_sound_player_falls_back_to_the_next_and_with_none_the_alert_is_silent() {
+    let d = tempfile::tempdir().unwrap();
+    install_example(d.path(), "timers");
+    // A granted command that does not exist: spawn fails the way it does when paplay is not installed.
+    let manifest = d.path().join("timers/manifest.lua");
+    let m = std::fs::read_to_string(&manifest).unwrap();
+    std::fs::write(&manifest, m.replace("\"pw-play\" }", "\"pw-play\", \"flux-no-such-player\" }")).unwrap();
+    write(
+        &d.path().join("timers"),
+        "commands/driver.lua",
+        r#"local sounds = require("sounds")
+local engine = require("engine")
+function main()
+  sounds.players = { "flux-no-such-player", "true" }
+  local ok_fallback = pcall(sounds.play, "bell", true)
+  local fallback_pid = sounds.current_pid()
+  sounds.stop()
+  sounds.players = { "flux-no-such-player" }
+  local ok_none, none_pid = pcall(sounds.play, "bell", true)
+  local ok_alert = pcall(engine.alert, { name = "tea", duration = 60, sound = "bell" })
+  flux.storage.set("out", { ok_fallback = ok_fallback, fallback = fallback_pid ~= nil, ok_none = ok_none,
+    none = none_pid == nil and sounds.current_pid() == nil, ok_alert = ok_alert })
+end"#,
+    );
+    // `true` stands in for a working player; it must be granted like the real ones.
+    let m = std::fs::read_to_string(&manifest).unwrap();
+    std::fs::write(&manifest, m.replace("\"flux-no-such-player\" }", "\"flux-no-such-player\", \"true\" }")).unwrap();
+    declare_driver(d.path(), "timers");
+    let h = start_root(d.path());
+    h.run("timers:driver");
+    let out: serde_json::Value = serde_json::from_str(&h.wait_local("timers", "out")).unwrap();
+    for key in ["ok_fallback", "fallback", "ok_none", "none", "ok_alert"] {
+        assert_eq!(out[key], true, "{key}: {out}");
+    }
+}
+
+#[test]
 fn renaming_a_timer_closes_the_form_and_marks_the_item() {
     let d = tempfile::tempdir().unwrap();
     install_example(d.path(), "timers");

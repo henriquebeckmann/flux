@@ -26,14 +26,24 @@ end
 
 function M.current_pid() return current end
 
+--- Players tried in order: paplay (PulseAudio, also with pipewire-pulse), then pw-play (PipeWire). Both are
+--- optional dependencies, so a missing one is skipped and with neither the alert is silent instead of failing.
+M.players = { "paplay", "pw-play" }
+
 --- Plays without blocking. "none" and unknown values are silent. With `exclusive` it first cuts the previous
---- preview, so sounds never pile up on top of each other.
+--- preview, so sounds never pile up on top of each other. Returns the pid, or nil when nothing could play.
 function M.play(value, exclusive)
     local file = M.file(value)
     if exclusive then M.stop() end
     if not file then return end
-    local pid = flux.process.spawn("paplay", { file })
-    if exclusive then current = pid end
+    for _, player in ipairs(M.players) do
+        local ok, pid = pcall(flux.process.spawn, player, { file })
+        if ok then
+            if exclusive then current = pid end
+            return pid
+        end
+    end
+    flux.logger.warn("no sound player: install paplay (libpulse) or pw-play (pipewire) to hear timer alerts")
 end
 
 return M

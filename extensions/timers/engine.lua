@@ -9,7 +9,8 @@ local M = {}
 local watching = false
 
 function M.alert(t)
-    flux.process.spawn("notify-send", { "-a", "Flux Timers", "-i", "alarm-symbolic", t.name, "Time is up (" .. store.label(t.duration) .. ")" })
+    -- pcall: without notify-send (libnotify) the sound still plays and the timer is still marked as fired
+    pcall(flux.process.spawn, "notify-send", { "-a", "Flux Timers", "-i", "alarm-symbolic", t.name, "Time is up (" .. store.label(t.duration) .. ")" })
     sounds.play(t.sound or flux.preferences.get("sound"))
 end
 

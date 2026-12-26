@@ -13,7 +13,10 @@ license=('custom')
 depends=('wl-clipboard' 'xdg-desktop-portal' 'vulkan-icd-loader' 'fontconfig' 'libxkbcommon' 'libxcb' 'wayland')
 optdepends=('gnome-keyring: Secret Service for secure storage (or any other provider)'
             'systemd: per-extension memory and CPU limits'
-            'xdg-desktop-portal-hyprland: global shortcut and file chooser on Hyprland')
+            'xdg-desktop-portal-hyprland: global shortcut and file chooser on Hyprland'
+            'libnotify: timer alerts as desktop notifications (notify-send)'
+            'libpulse: timer alert sounds with paplay (or pipewire-audio, with pw-play)'
+            'sound-theme-freedesktop: the timer alert sounds themselves')
 makedepends=('cargo' 'pkgconf')
 install=flux-launcher.install
 source=("$pkgname-$pkgver.tar.gz"

@@ -23,8 +23,8 @@ return {
         { name = "sounds", title = "Preview Alert Sounds", description = "Play samples of different alert sound effects.", icon = "bell", mode = "view" },
         { name = "stop", title = "Stop Running Timer", description = "Stop the running timer closest to completion.", icon = "timer-off", mode = "no-view" },
     },
-    -- process.execute: notify-send shows the alert and paplay plays a freedesktop sound (and only those).
+    -- process.execute: notify-send shows the alert and paplay or pw-play plays a freedesktop sound (and only those).
     -- Both are unconfined: they need the D-Bus and audio sockets of the desktop session, which the sandbox hides.
     permissions = { "process.execute", "process.kill" },
-    grants = { exec = { "notify-send", "paplay" }, exec_unconfined = { "notify-send", "paplay" }, kill = "own" },
+    grants = { exec = { "notify-send", "paplay", "pw-play" }, exec_unconfined = { "notify-send", "paplay", "pw-play" }, kill = "own" },
 }
