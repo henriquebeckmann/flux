@@ -1,6 +1,7 @@
 //! Presentation layer (GPUI). It holds no business rules: it only renders `flux-core`
 //! state and translates user input into `flux-core` calls.
 
+mod form_keys;
 mod form_ui;
 mod icons;
 mod images;
