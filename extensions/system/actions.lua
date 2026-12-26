@@ -9,19 +9,37 @@ local function run(cmd, args)
     if not res.success then flux.logger.error(cmd .. " failed: " .. (res.stderr:gsub("%s+$", ""))) end
 end
 
+--- The programs used, by role. A table so tests can point them at stand-ins.
+M.cmd = { hyprlock = "hyprlock", hyprctl = "hyprctl", loginctl = "loginctl", systemctl = "systemctl" }
+
+--- hyprlock on Hyprland; anywhere else systemd-logind asks the desktop to lock (GNOME, KDE; sway with swayidle).
+--- hyprlock goes first: on Hyprland without hypridle, lock-session would lock nothing.
+local function lock()
+    if not pcall(flux.process.spawn, M.cmd.hyprlock) then
+        run(M.cmd.loginctl, { "lock-session", "auto" })
+    end
+end
+
 local actions = {
-    lock = function() flux.process.spawn("hyprlock") end,
+    lock = lock,
     -- lock first, so the screen is already locked when the machine wakes up
     sleep = function()
-        flux.process.spawn("hyprlock")
+        lock()
         flux.task.sleep(1)
-        run("systemctl", { "suspend" })
+        run(M.cmd.systemctl, { "suspend" })
     end,
-    logout = function() run("hyprctl", { "dispatch", "hl.dsp.exit()" }) end,
-    restart = function() run("systemctl", { "reboot" }) end,
+    -- Hyprland's own exit; elsewhere (or without hyprctl) logind ends the session. "auto" is this session, or the
+    -- user's graphical one when the daemon runs as a systemd service outside it.
+    logout = function()
+        local ok, res = pcall(flux.process.exec, M.cmd.hyprctl, { "dispatch", "hl.dsp.exit()" }, { timeout = 30 })
+        if ok and res.success then return end
+        run(M.cmd.loginctl, { "terminate-session", "auto" })
+    end,
+    restart = function() run(M.cmd.systemctl, { "reboot" }) end,
     -- -i: also when other users are logged in or a program inhibits it, as the old rofi menu did
-    shutdown = function() run("systemctl", { "poweroff", "-i" }) end,
+    shutdown = function() run(M.cmd.systemctl, { "poweroff", "-i" }) end,
 }
+M.actions = actions
 
 --- The entries of the Power menu, in order. Same text as the manifest `confirm` of the separate commands.
 M.menu = {

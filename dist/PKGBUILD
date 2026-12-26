@@ -16,7 +16,8 @@ optdepends=('gnome-keyring: Secret Service for secure storage (or any other prov
             'xdg-desktop-portal-hyprland: global shortcut and file chooser on Hyprland'
             'libnotify: timer alerts as desktop notifications (notify-send)'
             'libpulse: timer alert sounds with paplay (or pipewire-audio, with pw-play)'
-            'sound-theme-freedesktop: the timer alert sounds themselves')
+            'sound-theme-freedesktop: the timer alert sounds themselves'
+            'hyprlock: Lock Screen on Hyprland (elsewhere: loginctl lock-session)')
 makedepends=('cargo' 'pkgconf')
 install=flux-launcher.install
 source=("$pkgname-$pkgver.tar.gz"

@@ -755,6 +755,66 @@ end"#,
     }
 }
 
+/// Stand-ins for hyprlock/hyprctl/loginctl in `dir`: each appends its name and arguments to `log`; `fail` exits 1.
+fn stand_ins(dir: &Path, log: &Path, names: &[(&str, bool)]) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::create_dir_all(dir).unwrap();
+    for (name, fail) in names {
+        let p = dir.join(name);
+        std::fs::write(&p, format!("#!/bin/sh\necho \"{name} $*\" >> '{}'\nexit {}\n", log.display(), u8::from(*fail))).unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+}
+
+/// Lock and Log Out outside Hyprland (no hyprlock, hyprctl fails) go through logind; on Hyprland they never do.
+#[test]
+fn the_system_actions_use_loginctl_outside_hyprland_and_hyprland_tools_on_it() {
+    for hyprland in [false, true] {
+        let d = tempfile::tempdir().unwrap();
+        install_example(d.path(), "system");
+        let (bin, log) = (d.path().join("bin"), d.path().join("calls.log"));
+        let mut tools = vec![("hyprctl", !hyprland), ("loginctl", false)];
+        if hyprland {
+            tools.push(("hyprlock", false));
+        }
+        stand_ins(&bin, &log, &tools);
+        let path = |n: &str| bin.join(n).display().to_string();
+        let manifest = d.path().join("system/manifest.lua");
+        let granted = format!("\"systemctl\", \"{}\", \"{}\", \"{}\" }}", path("hyprlock"), path("hyprctl"), path("loginctl"));
+        let m = std::fs::read_to_string(&manifest).unwrap().replace("\"systemctl\" }", &granted);
+        std::fs::write(&manifest, m).unwrap();
+        write(
+            &d.path().join("system"),
+            "commands/driver.lua",
+            &format!(
+                r#"local a = require("actions")
+function main()
+  a.cmd = {{ hyprlock = "{}", hyprctl = "{}", loginctl = "{}", systemctl = "/nonexistent" }}
+  a.actions.lock()
+  flux.task.sleep(0.3) -- hyprlock is spawned, not awaited
+  a.actions.logout()
+  flux.storage.set("done", true)
+end"#,
+                path("hyprlock"),
+                path("hyprctl"),
+                path("loginctl")
+            ),
+        );
+        declare_driver(d.path(), "system");
+        let h = start_root(d.path());
+        h.run("system:driver");
+        assert_eq!(h.wait_local("system", "done"), "true");
+        let calls = std::fs::read_to_string(&log).unwrap_or_default();
+        let calls: Vec<&str> = calls.lines().collect();
+        let expected = if hyprland {
+            vec!["hyprlock ", "hyprctl dispatch hl.dsp.exit()"]
+        } else {
+            vec!["loginctl lock-session auto", "hyprctl dispatch hl.dsp.exit()", "loginctl terminate-session auto"]
+        };
+        assert_eq!(calls, expected, "hyprland: {hyprland}");
+    }
+}
+
 #[test]
 fn renaming_a_timer_closes_the_form_and_marks_the_item() {
     let d = tempfile::tempdir().unwrap();
