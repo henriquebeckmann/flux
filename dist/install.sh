@@ -17,13 +17,30 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 install -Dm755 "$bin" "$prefix/bin/flux"
 install -Dm644 "$here/dist/dev.flux.Launcher.desktop" "$prefix/share/applications/dev.flux.Launcher.desktop"
 install -Dm644 "$here/dist/dev.flux.Launcher.svg" "$prefix/share/icons/hicolor/scalable/apps/dev.flux.Launcher.svg"
-mkdir -p "$prefix/share/flux/extensions"
+ext="$prefix/share/flux/extensions"
+# With the default prefix this folder is also where extensions keep their data (flux.data_dir is
+# ~/.local/share/flux/extensions/<name>), so the script never deletes whole folders: it records the files it
+# copied and, on the next run, removes only those the repository no longer has.
+list="$ext/.installed-by-install-sh"
+mkdir -p "$ext"
+new_list="$list.new"
+: > "$new_list"
 # demo and github are development examples; they only load from the repository with `flux daemon --dev`
 for d in "$here"/extensions/*/; do
   name=$(basename "$d")
   case "$name" in demo|github) continue;; esac
-  cp -r "$d" "$prefix/share/flux/extensions/"
+  cp -r "$d" "$ext/"
+  (cd "$here/extensions" && find "$name" -type f) >> "$new_list"
 done
+if [ -f "$list" ]; then
+  grep -vxF -f "$new_list" "$list" | while IFS= read -r f; do
+    rm -f "$ext/$f"
+    dir=$(dirname "$f")
+    while [ "$dir" != "." ] && rmdir "$ext/$dir" 2>/dev/null; do dir=$(dirname "$dir"); done
+    echo "Removed $f (no longer in the repository)"
+  done
+fi
+mv "$new_list" "$list"
 if [ "$autostart" = 1 ]; then
   unit="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
   mkdir -p "$unit"

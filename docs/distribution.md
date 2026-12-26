@@ -3,6 +3,9 @@
 * **From source, for your user:** `cargo build --release && dist/install.sh [--autostart]` → `~/.local/bin/flux`, desktop entry, icon, example
   extensions in `~/.local/share/flux/extensions` (discovered via `$XDG_DATA_DIRS`/`~/.local/share`). `--autostart` installs and enables a
   systemd user unit (`dist/flux.service`). `dist/uninstall.sh [--purge]` removes it (data is kept without `--purge`).
+  `install.sh` records the files it copied in `extensions/.installed-by-install-sh`; the next run removes those the repository no
+  longer has (and folders left empty). It never deletes whole folders: with the default prefix that folder is also where each
+  extension keeps its data (`flux.data_dir`). `uninstall.sh` removes only the recorded files.
 * **Arch Linux:** `dist/PKGBUILD` (`cd dist && makepkg`) installs to `/usr` with the unit in `/usr/lib/systemd/user/`.
 * **Not provided:** `.deb` and AppImage (no tooling was available to build or test them). The release binary is the same one
   (`flux` hosts extensions as `flux host`), so those are packaging work only.
