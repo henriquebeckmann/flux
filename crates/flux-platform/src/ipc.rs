@@ -286,4 +286,86 @@ mod tests {
         BufReader::new(&s).read_line(&mut reply).unwrap();
         assert!(reply.starts_with("error"));
     }
+
+    #[test]
+    fn arguments_that_could_break_the_framing_or_are_too_long_are_refused() {
+        assert_eq!(DaemonCommand::parse("run  system:power  "), Some(DaemonCommand::Run("system:power".into())), "spaces around the argument are trimmed");
+        let long = "x".repeat(4097);
+        for bad in [String::new(), "   ".into(), "status".into(), "run a\rb".into(), "run a\tb".into(), "enable a\nb".into(), format!("run {long}"), format!("attach /{long}")] {
+            assert_eq!(DaemonCommand::parse(&bad), None, "{bad:?}");
+        }
+        assert!(DaemonCommand::parse(&format!("run {}", "x".repeat(4096))).is_some(), "4096 bytes is still accepted");
+    }
+
+    /// A daemon serving on a fresh socket.
+    fn daemon() -> (tempfile::TempDir, PathBuf, async_channel::Receiver<DaemonCommand>) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("flux.sock");
+        let Bind::Server(server) = bind(&path).unwrap() else { panic!() };
+        let (tx, rx) = async_channel::unbounded();
+        server.serve(tx);
+        (dir, path, rx)
+    }
+
+    /// Writes raw bytes as a client and returns the reply (empty when the server closed without one).
+    fn raw(path: &Path, bytes: &[u8]) -> String {
+        let mut s = UnixStream::connect(path).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        s.write_all(bytes).unwrap();
+        let mut reply = String::new();
+        let _ = BufReader::new(&s).read_line(&mut reply);
+        reply
+    }
+
+    /// The daemon still takes a normal command after a misbehaving client.
+    fn still_serves(path: &Path, rx: &async_channel::Receiver<DaemonCommand>) {
+        send(path, &DaemonCommand::Show).unwrap();
+        assert_eq!(rx.recv_blocking().unwrap(), DaemonCommand::Show);
+    }
+
+    #[test]
+    fn an_oversized_line_is_answered_with_an_error_and_the_daemon_carries_on() {
+        let (_dir, path, rx) = daemon();
+        let line = format!("run {}", "x".repeat(MAX_REQUEST as usize + 100));
+        assert!(raw(&path, line.as_bytes()).starts_with("error"));
+        still_serves(&path, &rx);
+        assert!(rx.is_empty(), "nothing from the oversized line reached the app");
+    }
+
+    #[test]
+    fn invalid_utf8_gets_no_reply_and_the_daemon_carries_on() {
+        let (_dir, path, rx) = daemon();
+        assert_eq!(raw(&path, b"sh\xffow\n"), "");
+        still_serves(&path, &rx);
+    }
+
+    #[test]
+    fn clients_that_hang_up_early_do_not_stop_the_daemon() {
+        let (_dir, path, rx) = daemon();
+        drop(UnixStream::connect(&path).unwrap()); // connects and leaves without a word
+        let mut s = UnixStream::connect(&path).unwrap();
+        s.write_all(b"toggle\n").unwrap();
+        drop(s); // leaves before reading the reply
+        assert_eq!(rx.recv_blocking().unwrap(), DaemonCommand::Toggle, "a command whose reply nobody reads still runs");
+        still_serves(&path, &rx);
+    }
+
+    #[test]
+    fn status_without_a_status_function_is_an_error() {
+        let (_dir, path, _rx) = daemon();
+        assert_eq!(query(&path, "status").unwrap_err().to_string(), "status is not available");
+    }
+
+    /// The server answers one client at a time: a client that connects and stays silent holds the next one
+    /// until its 2 s read timeout. Acceptable for a socket only the user can open (mode 0600).
+    #[test]
+    fn a_silent_client_delays_the_next_one_only_until_its_read_timeout() {
+        let (_dir, path, rx) = daemon();
+        let silent = UnixStream::connect(&path).unwrap();
+        let started = std::time::Instant::now();
+        assert_eq!(raw(&path, b"show\n"), "ok\n");
+        assert!(started.elapsed() >= Duration::from_millis(1500), "served after the silent client timed out ({:?})", started.elapsed());
+        assert_eq!(rx.recv_blocking().unwrap(), DaemonCommand::Show);
+        drop(silent);
+    }
 }
