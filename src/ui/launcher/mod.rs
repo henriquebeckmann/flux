@@ -62,7 +62,7 @@ pub struct Launcher {
 
 impl Launcher {
     pub fn new(core: Entity<Core>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let input = cx.new(|cx| TextInput::new("Search commands…", cx));
+        let input = cx.new(|cx| TextInput::new("Search for apps and commands…", cx));
         let panel_input = cx.new(|cx| TextInput::new("Search actions…", cx));
 
         let mut subs = Vec::new();

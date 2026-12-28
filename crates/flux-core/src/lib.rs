@@ -436,7 +436,7 @@ impl Core {
             Screen::View { title, node: ViewNode::List(v), .. } => v.search_bar_placeholder.clone().unwrap_or_else(|| format!("Search {title}…")),
             Screen::View { title, node: ViewNode::Grid(v), .. } => v.search_bar_placeholder.clone().unwrap_or_else(|| format!("Search {title}…")),
             Screen::View { title, node: ViewNode::Input(v), .. } => v.placeholder.clone().unwrap_or_else(|| title.clone()),
-            _ => "Search commands…".into(),
+            _ => "Search for apps and commands…".into(),
         }
     }
 

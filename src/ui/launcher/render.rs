@@ -67,12 +67,12 @@ impl Launcher {
         let filter_label = core.filter_label();
         let filter_open = core.filter_menu().is_some();
         div()
-            .h(px(64.))
+            .h(px(56.))
             .px_5()
             .flex()
             .items_center()
             .gap_3()
-            .text_size(px(22.))
+            .text_size(px(20.))
             .when(depth > 1, |d| {
                 d.child(
                     div()
@@ -86,7 +86,7 @@ impl Launcher {
                         .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.run(window, cx, |c| c.back()))),
                 )
             })
-            .when(shows_search && depth <= 1, |d| d.child(svg().path("icons/search.svg").size(px(22.)).flex_none().text_color(theme::text_faint())))
+            .when(shows_search && depth <= 1, |d| d.child(svg().path("icons/search.svg").size(px(20.)).flex_none().text_color(theme::text_faint())))
             .when(shows_search, |d| d.child(self.input.clone()))
             .when(!shows_search, |d| d.child(div().text_color(theme::text()).child(screen_title(screen))))
             .when_some(filter_label, |d, label| {
