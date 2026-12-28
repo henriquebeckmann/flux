@@ -174,3 +174,9 @@ pub(super) fn progress_block(value: Option<f32>, label: Option<&str>) -> AnyElem
         .child(bar)
         .into_any_element()
 }
+
+/// The bottom of the body fading into the window background, under the floating footer.
+pub(super) fn bottom_fade() -> Div {
+    let bg: gpui::Hsla = theme::background().into();
+    div().absolute().left_0().right_0().bottom_0().h(px(56.)).bg(linear_gradient(180., linear_color_stop(bg.opacity(0.), 0.), linear_color_stop(bg, 0.8)))
+}

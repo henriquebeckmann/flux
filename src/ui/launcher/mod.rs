@@ -7,7 +7,7 @@ use flux_api::{Accessory, ActionStyle, GridContent, GridFit, KeyInput};
 use flux_core::{Core, DetailItem, DisplayRow, Effect, PanelRow, Screen, columns_for};
 use gpui::{
     Animation, AnimationExt, AnyElement, App, ClickEvent, Context, Div, Entity, FocusHandle, Focusable, FontWeight, IntoElement, KeyBinding, KeyDownEvent, ListAlignment,
-    ListState, ObjectFit, Render, ScrollHandle, Subscription, Window, actions, div, list, point, prelude::*, px, relative, svg,
+    ListState, ObjectFit, Render, ScrollHandle, Subscription, Window, actions, div, linear_color_stop, linear_gradient, list, point, prelude::*, px, relative, svg,
 };
 
 use super::{

@@ -97,9 +97,6 @@ pub fn error() -> Rgba {
 pub fn selection_text() -> Rgba {
     pick(0x0a84ff66, 0x007aff44)
 }
-pub fn footer_background() -> Rgba {
-    pick(0xffffff08, 0x00000008)
-}
 pub fn chip() -> Rgba {
     pick(0xffffff1a, 0x00000012)
 }
