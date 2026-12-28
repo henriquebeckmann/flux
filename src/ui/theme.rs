@@ -10,6 +10,8 @@ static BLURRED: AtomicBool = AtomicBool::new(false);
 
 pub const RADIUS_WINDOW: f32 = 20.;
 pub const RADIUS_ROW: f32 = 12.;
+/// The rounded highlight of a list row.
+pub const RADIUS_ROW_SELECTED: f32 = 8.;
 pub const RADIUS_ICON: f32 = 7.;
 
 pub fn set_appearance(appearance: WindowAppearance) {

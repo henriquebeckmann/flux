@@ -8,7 +8,6 @@ use super::*;
 
 /// A list item (or the calculator card). `ix` is the display row, `idx` the item index.
 pub(super) fn item_row(ix: usize, idx: usize, item: ItemData, is_selected: bool, split: bool, this: Entity<Launcher>, cx: &mut App) -> AnyElement {
-    let on_accent: gpui::Rgba = gpui::white().into();
     if item.card {
         // in the history the caption says how long ago; in the root it names the left half
         let caption = item.accessories.first().and_then(|a| a.text.clone()).unwrap_or_else(|| "Expression".into());
@@ -27,42 +26,36 @@ pub(super) fn item_row(ix: usize, idx: usize, item: ItemData, is_selected: bool,
     }
     let icon = item.icon.clone();
     let fallback_letter = item.title.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default();
+    // a row with no second line is shorter, with a smaller icon and a regular-weight title
+    let compact = item.subtitle.is_none();
+    let icon_size = if compact { 20. } else { 28. };
     div()
         .id(("row", ix))
         .group("row")
-        .h(px(ROW_H))
+        .h(px(if compact { ROW_H_COMPACT } else { ROW_H }))
         .px_2()
         .child(
             div()
                 .size_full()
                 .px_3()
-                .rounded(px(theme::RADIUS_ROW))
+                .rounded(px(theme::RADIUS_ROW_SELECTED))
                 .flex()
                 .items_center()
                 .gap_3()
-                .when(is_selected, |d| {
-                    let a: gpui::Hsla = theme::accent().into();
-                    d.bg(linear_gradient(
-                        180.,
-                        linear_color_stop(gpui::Hsla { l: (a.l + 0.04).min(1.), ..a }, 0.),
-                        linear_color_stop(gpui::Hsla { l: (a.l - 0.03).max(0.), ..a }, 1.),
-                    ))
-                    .border_1()
-                    .border_color(gpui::white().opacity(0.18))
-                })
+                .when(is_selected, |d| d.bg(theme::selected()))
                 .when(!is_selected, |d| d.group_hover("row", |h| h.bg(theme::hover())))
                 .child(
-                    div().w(px(28.)).flex_none().flex().justify_center().child(match &icon {
-                        Some(ic) => render_tile(ic, 28., cx),
+                    div().w(px(icon_size)).flex_none().flex().justify_center().child(match &icon {
+                        Some(ic) => render_tile(ic, icon_size, cx),
                         None => div()
-                            .size(px(28.))
+                            .size(px(icon_size))
                             .flex()
                             .items_center()
                             .justify_center()
-                            .rounded(px(theme::RADIUS_ICON))
+                            .rounded(px(if compact { 5. } else { theme::RADIUS_ICON }))
                             .bg(theme::chip())
-                            .text_size(px(15.))
-                            .text_color(if is_selected { on_accent } else { theme::text_dim() })
+                            .text_size(px(if compact { 12. } else { 15. }))
+                            .text_color(theme::text_dim())
                             .child(fallback_letter)
                             .into_any_element(),
                     }),
@@ -73,12 +66,17 @@ pub(super) fn item_row(ix: usize, idx: usize, item: ItemData, is_selected: bool,
                         .min_w_0()
                         .flex()
                         .flex_col()
-                        .child(div().font_weight(FontWeight::MEDIUM).text_color(if is_selected { on_accent } else { theme::text() }).truncate().child(item.title.clone()))
-                        .when_some(item.subtitle.clone(), |d, s| {
-                            d.child(div().text_size(px(12.)).text_color(if is_selected { gpui::Rgba { a: 0.78, ..on_accent } } else { theme::text_faint() }).truncate().child(s))
-                        }),
+                        .child(
+                            div()
+                                .when(compact, |d| d.text_size(px(14.)))
+                                .when(!compact, |d| d.font_weight(FontWeight::MEDIUM))
+                                .text_color(theme::text())
+                                .truncate()
+                                .child(item.title.clone()),
+                        )
+                        .when_some(item.subtitle.clone(), |d, s| d.child(div().text_size(px(12.)).text_color(theme::text_faint()).truncate().child(s))),
                 )
-                .children(item.accessories.iter().filter(|_| !split).map(|a| accessory(a, is_selected, cx))),
+                .children(item.accessories.iter().filter(|_| !split).map(|a| accessory(a, false, cx))),
         )
         .on_click(move |_: &ClickEvent, window, cx| {
             this.update(cx, |this, cx| {

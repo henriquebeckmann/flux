@@ -7,7 +7,7 @@ use flux_api::{Accessory, ActionStyle, GridContent, GridFit, KeyInput};
 use flux_core::{Core, DetailItem, DisplayRow, Effect, PanelRow, Screen, columns_for};
 use gpui::{
     Animation, AnimationExt, AnyElement, App, ClickEvent, Context, Div, Entity, FocusHandle, Focusable, FontWeight, IntoElement, KeyBinding, KeyDownEvent, ListAlignment,
-    ListState, ObjectFit, Render, ScrollHandle, Subscription, Window, actions, div, linear_color_stop, linear_gradient, list, point, prelude::*, px, relative, svg,
+    ListState, ObjectFit, Render, ScrollHandle, Subscription, Window, actions, div, list, point, prelude::*, px, relative, svg,
 };
 
 use super::{
@@ -30,6 +30,8 @@ use detail::*;
 use widgets::*;
 
 const ROW_H: f32 = 52.;
+/// A row with no second line (no subtitle).
+const ROW_H_COMPACT: f32 = 40.;
 const HEADER_H: f32 = 30.;
 const CALC_CARD_H: f32 = 112.;
 const GRID_GAP: f32 = 8.;
