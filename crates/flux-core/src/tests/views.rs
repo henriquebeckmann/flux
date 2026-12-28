@@ -164,7 +164,7 @@ fn headers_say_results_while_searching_and_count_entries_otherwise() {
     let mut t = T::new(60);
     create_quicklink(&mut t, "GitHub", "https://github.com", "gh");
     create_quicklink(&mut t, "Docs", "https://docs.rs", "");
-    assert_eq!(header(&t), None, "the root says nothing when idle, and never a count");
+    assert!(matches!(header(&t).as_deref(), Some("Suggestions" | "Applications" | "Commands")), "the root heads its groups when idle, never a count");
     t.core.set_query("Docs");
     assert_eq!(header(&t).as_deref(), Some("Results"), "the root heads what it found");
     t.core.set_query("");
@@ -181,4 +181,38 @@ fn nothing_is_pinnable_on_the_root() {
     let mut t = T::new(60);
     assert_eq!(t.core.selected_pinned(), None);
     assert!(!t.core.toggle_pin());
+}
+
+#[test]
+fn the_idle_root_is_grouped_into_suggestions_applications_commands_and_quicklinks() {
+    let headers = |t: &T| -> Vec<String> { t.core.model().rows.iter().filter_map(|r| if let DisplayRow::Header { title, .. } = r { title.clone() } else { None }).collect() };
+    let titles_under = |t: &T, section: &str| -> Vec<String> {
+        let rows = &t.core.model().rows;
+        let at = rows.iter().position(|r| matches!(r, DisplayRow::Header { title: Some(h), .. } if h == section)).expect("section shown");
+        rows[at + 1..].iter().map_while(|r| if let DisplayRow::Item(i) = r { Some(t.core.item(*i).unwrap().title) } else { None }).collect()
+    };
+    let mut t = T::new(60);
+    t.core.set_apps(vec![firefox(), gimp()]);
+    assert_eq!(headers(&t), ["Applications", "Commands"], "nothing used yet: no Suggestions");
+    assert_eq!(titles_under(&t, "Applications"), ["Firefox", "GIMP"]);
+
+    create_quicklink(&mut t, "Docs", "https://docs.rs", "");
+    t.core.set_query("gimp");
+    t.core.activate();
+    t.core.on_show(Instant::now());
+    t.core.set_query("");
+    assert_eq!(headers(&t), ["Suggestions", "Applications", "Commands", "Quicklinks"]);
+    let suggested = titles_under(&t, "Suggestions");
+    assert!(suggested.contains(&"GIMP".to_string()) && suggested.len() <= 3, "{suggested:?}");
+    assert_eq!(titles_under(&t, "Applications"), ["Firefox"], "a suggestion is not listed twice");
+    assert_eq!(titles_under(&t, "Quicklinks"), ["Docs"]);
+    assert_eq!(t.core.selected(), 0);
+    assert!(matches!(t.core.model().rows[1], DisplayRow::Item(0)), "the selection starts on the first item, under its header");
+
+    t.core.set_query("fire");
+    assert_eq!(headers(&t), ["Results"], "searching shows one ranked list");
+
+    t.core.history_enabled = false;
+    t.core.set_query("");
+    assert!(!headers(&t).contains(&"Suggestions".to_string()), "no Suggestions while the usage history is off");
 }

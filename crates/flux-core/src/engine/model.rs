@@ -64,6 +64,18 @@ impl Core {
     fn build_model(&self) -> Model {
         let q = self.query();
         match self.screen() {
+            Screen::Root if !self.root_sections.is_empty() => {
+                // nothing typed: a titled section per group
+                let (mut vis, mut rows, mut start) = (Visible::default(), vec![], 0);
+                for (section, &(title, len)) in self.root_sections.iter().enumerate() {
+                    vis.sections.push(VSection { section, pinned: false, start, len });
+                    vis.items.extend((start..start + len).map(|item| VItem { section, item }));
+                    rows.push(DisplayRow::Header { title: Some(title.into()), subtitle: None });
+                    rows.extend((start..start + len).map(DisplayRow::Item));
+                    start += len;
+                }
+                Model { rows, vis, layout: None }
+            }
             Screen::Root => {
                 let n = self.root_results.len();
                 let vis = Visible {

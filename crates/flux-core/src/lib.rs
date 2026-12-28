@@ -77,6 +77,8 @@ const SETTING_ROOT_SUBTITLES: &str = "root_subtitles";
 pub const CALC_RESULT: &str = "calc:result";
 /// Prefix of the command ids of installed applications (`app:firefox.desktop`).
 const APP_PREFIX: &str = "app:";
+/// How many of the most used commands head the root list under "Suggestions".
+const ROOT_SUGGESTIONS: usize = 3;
 /// View ids at or above this belong to screens built by the core itself.
 const NATIVE_BASE: u64 = 1 << 48;
 const HISTORY_LIMIT: usize = 50;
@@ -174,6 +176,8 @@ pub struct Core {
     /// Whether the root search shows each result's subtitle (app comment, command description, link) as a second line.
     root_subtitles: bool,
     root_results: Vec<CommandInfo>,
+    /// With nothing typed, the titled groups `root_results` is split into, in order, with how many items each has.
+    root_sections: Vec<(&'static str, usize)>,
     nav: Navigator,
     panel: Option<ActionPanelModel>,
     /// Header filter menu: highlighted row (0 = all).
@@ -279,6 +283,7 @@ impl Core {
             error_sound: true,
             root_subtitles: false,
             root_results: vec![],
+            root_sections: vec![],
             nav: Navigator::default(),
             panel: None,
             filter_menu: None,
