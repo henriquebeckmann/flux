@@ -171,11 +171,12 @@ impl Core {
         match self.screen() {
             Screen::Root => self.root_results.get(vi.item).map(|c| {
                 let quicklink = quicklinks::id_of(&c.id).and_then(|id| self.quicklinks.iter().find(|l| l.id == id));
-                // what a row is, as a plain word; applications and the calculator need none
+                // what a row is, as a plain word; the calculator needs none
                 let kind = match quicklink {
                     Some(l) if l.kind == quicklinks::Kind::Search => Some("Search"),
                     Some(_) => Some("Quicklink"),
-                    None if c.id == CALC_RESULT || c.id.starts_with(APP_PREFIX) => None,
+                    None if c.id == CALC_RESULT => None,
+                    None if c.id.starts_with(APP_PREFIX) => Some("Application"),
                     None => Some("Command"),
                 };
                 let accessories = kind.map(|text| vec![Accessory { text: Some(text.into()), ..Default::default() }]).unwrap_or_default();

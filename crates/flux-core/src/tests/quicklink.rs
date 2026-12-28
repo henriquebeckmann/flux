@@ -197,4 +197,6 @@ fn quicklinks_are_tagged_on_the_root_so_they_stand_out() {
     assert_eq!(tag(&t, "Google").as_deref(), Some("Search"));
     assert_eq!(tag(&t, "Settings").as_deref(), Some("Command"));
     assert_eq!(tag(&t, "Hello").as_deref(), Some("Command"), "extension commands too");
+    t.core.set_apps(vec![firefox()]);
+    assert_eq!(tag(&t, "Firefox").as_deref(), Some("Application"));
 }
