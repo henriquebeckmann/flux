@@ -63,6 +63,7 @@ pub enum NativeAction {
     /// Turn the remembering of launches and searches (and the ranking built on it) on or off.
     SetHistoryEnabled(bool),
     SetErrorSound(bool),
+    SetRootSubtitles(bool),
     /// Copy the text and close the launcher.
     CopyAndClose(String),
     /// Run a command with the user's shell, detached, and close the launcher.

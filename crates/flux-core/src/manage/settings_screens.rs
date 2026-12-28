@@ -3,11 +3,12 @@
 use super::*;
 
 /// The Settings home: one row per section.
-pub fn settings_list(history_enabled: bool, error_sound: bool, clip_limit: usize, size: crate::LauncherSize, reset_after: std::time::Duration) -> Native {
+pub fn settings_list(history_enabled: bool, error_sound: bool, root_subtitles: bool, clip_limit: usize, size: crate::LauncherSize, reset_after: std::time::Duration) -> Native {
     let mut ids = Ids::new();
     let open = ids.action("Open", NativeAction::OpenApplications);
     let toggle = ids.action(if history_enabled { "Disable" } else { "Enable" }, NativeAction::SetHistoryEnabled(!history_enabled));
     let sound = ids.action(if error_sound { "Disable" } else { "Enable" }, NativeAction::SetErrorSound(!error_sound));
+    let subtitles = ids.action(if root_subtitles { "Disable" } else { "Enable" }, NativeAction::SetRootSubtitles(!root_subtitles));
     let mut reset = ids.action("Reset", NativeAction::ResetHistory);
     reset.style = ActionStyle::Destructive;
     reset.confirm = Some(Confirm {
@@ -48,6 +49,18 @@ pub fn settings_list(history_enabled: bool, error_sound: bool, clip_limit: usize
                 ..Default::default()
             }],
             actions: vec![ActionSection { title: None, actions: vec![sound] }],
+            ..Default::default()
+        },
+        ListItem {
+            key: "root-descriptions".into(),
+            title: "Root Descriptions".into(),
+            subtitle: Some("Show a second line under each result in the root search: the app's comment, the command's description or the link".into()),
+            icon: Some(icon("subtitles", "gray")),
+            accessories: vec![Accessory {
+                tag: Some(Tag { text: if root_subtitles { "On" } else { "Off" }.into(), color: Some(if root_subtitles { "green" } else { "gray" }.into()) }),
+                ..Default::default()
+            }],
+            actions: vec![ActionSection { title: None, actions: vec![subtitles] }],
             ..Default::default()
         },
         ListItem {

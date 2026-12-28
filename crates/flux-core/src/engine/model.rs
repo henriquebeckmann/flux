@@ -182,7 +182,8 @@ impl Core {
                 ItemData {
                     key: c.id.clone(),
                     title: c.title.clone(),
-                    subtitle: c.subtitle.clone(),
+                    // hidden unless asked for in Settings; the calculator card always needs it (the expression)
+                    subtitle: if self.root_subtitles || c.id == CALC_RESULT { c.subtitle.clone() } else { None },
                     icon: match quicklink {
                         Some(l) => Some(quicklinks::icon(l)),
                         None => c.icon.as_deref().map(command_icon).map(|i| match category_tint(&c.id, c.icon.as_deref().unwrap_or("")) {

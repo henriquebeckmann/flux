@@ -145,3 +145,25 @@ fn the_settings_row_on_the_root_is_a_gear_on_a_gray_tile() {
     let icon = row.icon.expect("has an icon");
     assert_eq!((icon.kind, icon.tint.as_deref()), (flux_api::IconKind::Named("gear".into()), Some("blue")));
 }
+
+#[test]
+fn root_descriptions_are_hidden_by_default_still_searched_and_shown_when_turned_on() {
+    let mut t = T::new(60);
+    t.core.set_apps(vec![firefox()]);
+    let firefox_row = |t: &T| (0..t.core.item_count()).filter_map(|i| t.core.item(i)).find(|i| i.title == "Firefox").expect("listed");
+    assert!(!t.core.root_subtitles());
+    t.core.set_query("browse the web");
+    assert_eq!(firefox_row(&t).subtitle, None, "one line per result");
+    t.core.set_query("");
+    t.select("Settings");
+    t.core.activate();
+    t.select("Root Descriptions");
+    t.core.activate(); // Enable
+    assert!(t.core.root_subtitles());
+    t.core.back();
+    assert_eq!(firefox_row(&t).subtitle.as_deref(), Some("Browse the web"), "the comment comes back as it was");
+
+    let (rt, _rx) = RuntimeHandle::detached();
+    let again = Core::new(t.core.db.clone(), rt, Duration::from_secs(60));
+    assert!(again.root_subtitles(), "remembered after a restart");
+}

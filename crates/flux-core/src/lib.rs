@@ -72,6 +72,7 @@ const SETTING_CLIPBOARD_LIMIT: &str = "clipboard_history_limit";
 const SETTING_LAUNCHER_SIZE: &str = "launcher_size";
 const SETTING_RESET_POLICY: &str = "reset_to_root";
 const SETTING_ERROR_SOUND: &str = "error_sound";
+const SETTING_ROOT_SUBTITLES: &str = "root_subtitles";
 /// The calculator's result row at the top of the root search.
 pub const CALC_RESULT: &str = "calc:result";
 /// Prefix of the command ids of installed applications (`app:firefox.desktop`).
@@ -170,6 +171,8 @@ pub struct Core {
     /// Whether launches and searches are remembered (and used to rank). Off in Settings.
     history_enabled: bool,
     error_sound: bool,
+    /// Whether the root search shows each result's subtitle (app comment, command description, link) as a second line.
+    root_subtitles: bool,
     root_results: Vec<CommandInfo>,
     nav: Navigator,
     panel: Option<ActionPanelModel>,
@@ -274,6 +277,7 @@ impl Core {
             calc_pending: None,
             history_enabled: true,
             error_sound: true,
+            root_subtitles: false,
             root_results: vec![],
             nav: Navigator::default(),
             panel: None,
@@ -321,6 +325,7 @@ impl Core {
         core.quicklinks = core.db.quicklinks();
         core.history_enabled = core.db.setting(SETTING_HISTORY).as_deref() != Some("off");
         core.error_sound = core.db.setting(SETTING_ERROR_SOUND).as_deref() != Some("off");
+        core.root_subtitles = core.db.setting(SETTING_ROOT_SUBTITLES).as_deref() == Some("on");
         core.shell_detail = core.db.setting(SETTING_SHELL_DETAIL).as_deref() == Some("on");
         core.clip_detail = core.db.setting(SETTING_CLIPBOARD_DETAIL).as_deref() != Some("off");
         core.clip_limit = core.db.setting(SETTING_CLIPBOARD_LIMIT).and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(db::CLIPBOARD_LIMIT);
@@ -336,6 +341,11 @@ impl Core {
     /// Whether a failed edit (e.g. Backspace on a field that cannot delete more) plays the system bell.
     pub fn error_sound(&self) -> bool {
         self.error_sound
+    }
+
+    /// Whether the root search shows a second line under each result; the text is searched either way.
+    pub fn root_subtitles(&self) -> bool {
+        self.root_subtitles
     }
 
     pub fn launcher_size(&self) -> LauncherSize {

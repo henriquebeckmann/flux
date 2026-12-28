@@ -139,7 +139,10 @@ impl Core {
                 vec![]
             }
             BUILTIN_SETTINGS => {
-                let id = self.push_native("Settings", manage::settings_list(self.history_enabled, self.error_sound, self.clip_limit, self.launcher_size, self.reset_after));
+                let id = self.push_native(
+                    "Settings",
+                    manage::settings_list(self.history_enabled, self.error_sound, self.root_subtitles, self.clip_limit, self.launcher_size, self.reset_after),
+                );
                 self.settings_view = Some(id);
                 vec![]
             }

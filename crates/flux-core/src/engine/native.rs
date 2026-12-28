@@ -66,7 +66,7 @@ impl Core {
 
     pub(crate) fn refresh_settings(&mut self) {
         let Some(id) = self.settings_view else { return };
-        let fresh = manage::settings_list(self.history_enabled, self.error_sound, self.clip_limit, self.launcher_size, self.reset_after);
+        let fresh = manage::settings_list(self.history_enabled, self.error_sound, self.root_subtitles, self.clip_limit, self.launcher_size, self.reset_after);
         self.replace_native(id, fresh);
     }
 

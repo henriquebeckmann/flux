@@ -20,6 +20,7 @@ fn a_quicklink_is_created_in_a_form_found_by_name_or_keyword_and_opens_in_the_br
     assert!(t.core.navigator().is_root(), "saved, back to the search");
     assert_eq!(t.core.db.quicklinks().len(), 1);
 
+    t.core.root_subtitles = true; // the row's second line shows the link
     t.core.set_query("gh");
     assert_eq!(t.core.item(0).unwrap().title, "GitHub", "the keyword finds it first");
     assert_eq!(t.core.item(0).unwrap().subtitle.as_deref(), Some("https://github.com"));
@@ -40,6 +41,7 @@ fn text_after_the_keyword_fills_the_query_placeholder() {
     let mut t = T::new(60);
     create_quicklink(&mut t, "GitHub Search", "https://github.com/search?q={query}&d={date}", "gs");
     create_quicklink(&mut t, "Plain", "https://plain.dev", "pl");
+    t.core.root_subtitles = true; // the row's second line shows the filled link
 
     t.core.set_query("gs rust & lua");
     assert_eq!(t.core.item(0).unwrap().title, "GitHub Search: rust & lua");

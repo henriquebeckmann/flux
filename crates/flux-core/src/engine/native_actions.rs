@@ -154,6 +154,12 @@ impl Core {
                 self.db.set_setting(SETTING_ERROR_SOUND, if on { "on" } else { "off" });
                 self.refresh_settings();
             }
+            NativeAction::SetRootSubtitles(on) => {
+                self.root_subtitles = on;
+                self.db.set_setting(SETTING_ROOT_SUBTITLES, if on { "on" } else { "off" });
+                self.refresh_settings();
+                self.refresh_root();
+            }
             NativeAction::ResetHistory => {
                 self.db.clear_history();
                 self.history.clear();
