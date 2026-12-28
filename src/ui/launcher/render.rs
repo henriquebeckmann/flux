@@ -51,7 +51,7 @@ impl Render for Launcher {
             // room at the bottom so the last row is not under the floating footer
             .child(div().flex_1().min_h_0().pt_2().pb(px(44.)).child(body))
             .child(bottom_fade())
-            .children(footer)
+            .child(footer)
             .children(panel)
             .children(filter_menu)
             .children(confirm_overlay)
@@ -220,14 +220,20 @@ impl Launcher {
         }
     }
 
-    /// The footer: a pill floating over the bottom right of the body with what Enter does and the actions shortcut,
-    /// plus the error or the screen's footer title when there is one.
-    fn render_footer(&self, screen: &Screen, cx: &mut Context<Self>) -> Option<Div> {
+    /// The footer, floating over the bottom of the body: on the left a pill with where we are ("Flux" on the root, the
+    /// menu's name in a submenu) and the screen's footer title; on the right one with the error, what Enter does and
+    /// the actions shortcut.
+    fn render_footer(&self, screen: &Screen, cx: &mut Context<Self>) -> Div {
         let core = self.core.read(cx);
         let error = core.error().map(str::to_string);
         let primary = core.primary_action_title();
         let is_form = core.form().is_some();
         let footer_title = core.footer_title();
+        let menu_name = match screen {
+            Screen::Root => "Flux".to_string(),
+            Screen::Loading { title, .. } | Screen::View { title, .. } => title.clone(),
+        };
+        let menu_icon = core.navigator().top().icon.clone();
         let enter_hint = match (screen, &primary) {
             (Screen::Loading { .. }, _) => None,
             (_, _) if is_form => Some(("ctrl+↵", "Submit".to_string())),
@@ -236,33 +242,39 @@ impl Launcher {
             _ => None,
         };
         let has_actions = !matches!(screen, Screen::Loading { .. } | Screen::View { node: flux_api::ViewNode::Input(_), .. }) && (primary.is_some() || is_form);
-        if error.is_none() && footer_title.is_none() && enter_hint.is_none() && !has_actions {
-            return None;
-        }
-        Some(
-            div()
-                .absolute()
-                .right(px(10.))
-                .bottom(px(8.))
-                .max_w(relative(0.9))
-                .h(px(32.))
-                .pl_3()
-                .pr_1p5()
-                .flex()
-                .items_center()
-                .gap_3()
-                .rounded_full()
-                .border_1()
-                .border_color(theme::border())
-                .bg(theme::panel_background())
-                .shadow_md()
-                .text_size(px(12.))
-                .text_color(theme::text_dim())
-                .when_some(error, |d, e| d.child(div().min_w_0().truncate().text_color(theme::error()).child(e)))
-                .when_some(footer_title, |d, t| d.child(div().min_w_0().truncate().child(t)))
-                .when_some(enter_hint, |d, (key, label)| d.child(hint_item(key, label).font_weight(FontWeight::MEDIUM).text_color(theme::text())))
-                .when(has_actions, |d| d.child(hint_item("Ctrl+K", "Actions".into()))),
-        )
+        let pill = || div().h(px(32.)).flex().items_center().gap_3().rounded_full().border_1().border_color(theme::border()).bg(theme::panel_background()).shadow_md();
+        let where_we_are = pill()
+            .min_w_0()
+            .px_3()
+            .gap_2()
+            .when_some(menu_icon, |d, ic| d.child(div().flex_none().flex().items_center().child(render_icon(&ic, 14., theme::text_dim().into(), cx))))
+            .child(div().flex_none().font_weight(FontWeight::MEDIUM).text_color(theme::text()).child(menu_name))
+            .when_some(footer_title, |d, t| d.child(div().min_w_0().truncate().child(t)));
+        let shows_hints = error.is_some() || enter_hint.is_some() || has_actions;
+        div()
+            .absolute()
+            .left(px(10.))
+            .right(px(10.))
+            .bottom(px(8.))
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_3()
+            .text_size(px(12.))
+            .text_color(theme::text_dim())
+            .child(where_we_are)
+            .when(shows_hints, |d| {
+                d.child(
+                    pill()
+                        .flex_none()
+                        .min_w_0()
+                        .pl_3()
+                        .pr_1p5()
+                        .when_some(error, |d, e| d.child(div().min_w_0().truncate().text_color(theme::error()).child(e)))
+                        .when_some(enter_hint, |d, (key, label)| d.child(hint_item(key, label).font_weight(FontWeight::MEDIUM).text_color(theme::text())))
+                        .when(has_actions, |d| d.child(hint_item("Ctrl+K", "Actions".into()))),
+                )
+            })
     }
 
     /// The action panel (Ctrl+K), floating above the footer.
