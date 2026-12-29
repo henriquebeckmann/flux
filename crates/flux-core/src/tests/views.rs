@@ -166,14 +166,14 @@ fn headers_say_results_while_searching_and_count_entries_otherwise() {
     create_quicklink(&mut t, "Docs", "https://docs.rs", "");
     assert!(matches!(header(&t).as_deref(), Some("Suggestions" | "Applications" | "Commands")), "the root heads its groups when idle, never a count");
     t.core.set_query("Docs");
-    assert_eq!(header(&t).as_deref(), Some("Results"), "the root heads what it found");
+    assert_eq!(header(&t), Some(format!("Results ({})", t.core.item_count())), "the root heads what it found, with how many");
     t.core.set_query("");
 
     quicklink_row(&mut t, "Docs");
     t.core.set_query("");
     assert_eq!(header(&t).as_deref(), Some("2 entries"));
     t.core.set_query("gh");
-    assert_eq!(header(&t).as_deref(), Some("Results"));
+    assert_eq!(header(&t).as_deref(), Some("Results (1)"));
 }
 
 #[test]
@@ -210,7 +210,7 @@ fn the_idle_root_is_grouped_into_suggestions_applications_commands_and_quicklink
     assert!(matches!(t.core.model().rows[1], DisplayRow::Item(0)), "the selection starts on the first item, under its header");
 
     t.core.set_query("fire");
-    assert_eq!(headers(&t), ["Results"], "searching shows one ranked list");
+    assert_eq!(headers(&t), [format!("Results ({})", t.core.item_count())], "searching shows one ranked list");
 
     t.core.history_enabled = false;
     t.core.set_query("");

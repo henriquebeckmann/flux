@@ -161,10 +161,10 @@ fn header_of(sec: &flux_api::Section<impl Sized>) -> Option<DisplayRow> {
     (sec.title.is_some() || sec.subtitle.is_some()).then(|| DisplayRow::Header { title: sec.title.clone(), subtitle: sec.subtitle.clone() })
 }
 
-/// What a header says when the section has no title of its own: "Results" while searching, else how many
+/// What a header says when the section has no title of its own: "Results (8)" while searching, else how many
 /// entries the screen lists ("8 entries").
 fn untitled_header(query: &str, entries: usize) -> DisplayRow {
-    let title = if query.trim().is_empty() { if entries == 1 { "1 entry".to_string() } else { format!("{entries} entries") } } else { "Results".to_string() };
+    let title = if query.trim().is_empty() { if entries == 1 { "1 entry".to_string() } else { format!("{entries} entries") } } else { format!("Results ({entries})") };
     DisplayRow::Header { title: Some(title), subtitle: None }
 }
 
@@ -335,7 +335,7 @@ mod tests {
         let rows = display_list(&untitled, &visible_list(&untitled, "", None, &pinned), "");
         assert_eq!(header(&rows, 2).as_deref(), Some("1 entry"), "untitled after Pinned: how many entries, when idle");
         let rows = display_list(&untitled, &visible_list(&untitled, "a", None, &pinned), "a");
-        assert_eq!(header(&rows, 0).as_deref(), Some("Results"), "or Results while searching");
+        assert_eq!(header(&rows, 0).as_deref(), Some("Results (1)"), "or Results while searching, with how many");
         let rows = display_list(&untitled, &visible_list(&untitled, "", None, &[]), "");
         assert_eq!(header(&rows, 0).as_deref(), Some("2 entries"), "the count also heads a screen without pins");
         assert_eq!(rows.len(), 3);

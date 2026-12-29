@@ -83,10 +83,10 @@ impl Core {
                     sections: if n > 0 { vec![VSection { section: 0, pinned: false, start: 0, len: n }] } else { vec![] },
                 };
                 let mut rows: Vec<DisplayRow> = (0..n).map(DisplayRow::Item).collect();
-                // the calculator card is item 0; "Results" heads the commands found, only while searching (never a count)
+                // the calculator card is item 0; "Results (8)" heads the commands found, only while searching
                 let cards = usize::from(self.calc_row.is_some());
                 if !q.trim().is_empty() && n > cards {
-                    rows.insert(cards, DisplayRow::Header { title: Some("Results".into()), subtitle: None });
+                    rows.insert(cards, DisplayRow::Header { title: Some(format!("Results ({})", n - cards)), subtitle: None });
                 }
                 if self.calc_row.is_some() {
                     rows.insert(0, DisplayRow::Header { title: Some("Calculator".into()), subtitle: None });
