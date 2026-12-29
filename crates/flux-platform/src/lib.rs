@@ -16,6 +16,7 @@ pub mod hotkey;
 pub mod images;
 pub mod ipc;
 pub mod keyring;
+pub mod paste;
 pub mod shell;
 
 pub use ipc::DaemonCommand;

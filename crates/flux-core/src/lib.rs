@@ -112,6 +112,9 @@ pub enum Effect {
     /// Open an http(s)/mailto link in the browser.
     OpenUrl(String),
     CopyText(String),
+    /// Put the text into the application behind the launcher (copy, then Ctrl+V once the launcher is hidden), or
+    /// only copy it when that cannot be done. Comes with [`Effect::Hide`].
+    PasteText(String),
     /// Start an installed application, or one of its desktop actions.
     LaunchApp {
         app: Box<AppEntry>,

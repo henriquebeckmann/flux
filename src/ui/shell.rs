@@ -98,6 +98,7 @@ pub fn apply_one(effect: Effect, cx: &mut App) {
         Effect::OpenUrl(url) => open_url(url, cx),
         Effect::OpenPath(path) => cx.open_with_system(std::path::Path::new(&path)),
         Effect::CopyText(text) => cx.write_to_clipboard(gpui::ClipboardItem::new_string(text)),
+        Effect::PasteText(text) => paste_text(text, cx),
         Effect::LaunchApp { app, action } => launch_app(*app, action, cx),
         Effect::RescanApps => rescan_apps(cx),
         Effect::RunShell(command) => run_shell(command, vec![], cx),
@@ -124,6 +125,28 @@ pub fn rescan_apps(cx: &mut App) {
             core.set_apps(apps);
             cx.notify();
         });
+    })
+    .detach();
+}
+
+/// Pastes the text into the window behind the launcher (which is hiding meanwhile). Without `wtype` it is only copied,
+/// and a notification says so; without `wl-copy` the launcher's own clipboard holds it.
+fn paste_text(text: String, cx: &mut App) {
+    let task = cx.background_executor().spawn({
+        let text = text.clone();
+        async move { flux_platform::paste::paste(&text) }
+    });
+    cx.spawn(async move |cx| match task.await {
+        Ok(flux_platform::paste::Pasted::Pasted) => {}
+        Ok(flux_platform::paste::Pasted::Copied(why)) => {
+            log::warn!("pasting: {why}");
+            flux_platform::paste::notify("Copied to the clipboard", "Install wtype to paste straight into the window");
+        }
+        Err(e) => {
+            log::warn!("pasting: {e}");
+            cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(text)));
+            flux_platform::paste::notify("Copied to the clipboard", "Paste it with Ctrl+V");
+        }
     })
     .detach();
 }
