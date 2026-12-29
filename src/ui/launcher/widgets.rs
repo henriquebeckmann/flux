@@ -76,9 +76,9 @@ pub(super) fn header_row(title: &Option<String>, subtitle: &Option<String>, firs
         .items_end()
         .when(first, |d| d.pb_3())
         .when(!first, |d| d.pb_1())
-        .text_size(px(11.))
+        .text_size(px(12.))
         .text_color(theme::text_faint())
-        .child(div().font_weight(FontWeight::BOLD).child(title.clone().unwrap_or_default().to_uppercase()))
+        .child(div().font_weight(FontWeight::MEDIUM).child(title.clone().unwrap_or_default()))
         .when_some(subtitle.clone(), |d, s| d.child(div().child(s)))
         .into_any_element()
 }
