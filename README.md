@@ -17,6 +17,10 @@ search, Ctrl+Shift+↑/↓ reorders them) · **Set Alias** (one word that finds 
 keyword plays that role) · **Copy Deeplink** (`flux run <id>`, to bind the item to a key in your compositor, see
 [daemon](docs/daemon.md)).
 
+Fallback commands: whatever you type, the end of the list offers **Use "…" with…**: Search quicklinks (a `{query}` link of
+kind Search), and, once turned on, Run in the Shell, Search Clipboard History, Search Emojis and Search Shell History.
+Settings › **Fallback Commands** turns each on or off and orders them (Enter toggles, Ctrl+Shift+↑/↓ moves).
+
 CI (GitHub Actions) runs the same checks you can run locally: `cargo fmt --all --check` · `cargo clippy --workspace --all-targets --locked -- -D warnings` · `cargo test --workspace --locked` · `cargo deny check` ([cargo-deny](https://github.com/EmbarkStudios/cargo-deny), config in `deny.toml`). The code was reformatted once with rustfmt; `git config blame.ignoreRevsFile .git-blame-ignore-revs` makes `git blame` skip that commit.
 
 On Wayland it uses layer-shell (centered overlay); elsewhere it falls back to a pop-up window.

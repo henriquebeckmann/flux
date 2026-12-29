@@ -38,6 +38,8 @@ pub enum PanelTarget {
     /// Open the form that sets (or changes) the alias of a root item.
     EditAlias(String),
     RemoveAlias(String),
+    /// Open Settings > Fallback Commands.
+    ManageFallbacks,
 }
 
 #[derive(Debug, Clone, PartialEq)]

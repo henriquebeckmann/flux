@@ -29,7 +29,7 @@ fn turning_the_history_off_stops_recording_and_ranking_by_it() {
     t.core.activate();
     t.select("Usage History");
     t.core.activate(); // Disable
-    assert_eq!(t.core.item(1).unwrap().accessories[0].tag.as_ref().unwrap().text, "Off");
+    assert_eq!(t.core.item(t.core.selected()).unwrap().accessories[0].tag.as_ref().unwrap().text, "Off");
     t.core.back(); // to the root
     t.core.set_query("gimp");
     t.core.activate();

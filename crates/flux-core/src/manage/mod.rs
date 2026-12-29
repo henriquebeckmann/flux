@@ -48,6 +48,17 @@ pub enum NativeAction {
     /// Take a permission away from an extension (`revoke`) or give it back; reloads the extension.
     /// Open Settings > Applications.
     OpenApplications,
+    /// Open Settings > Fallback Commands.
+    OpenFallbacks,
+    SetFallbackEnabled {
+        id: String,
+        enabled: bool,
+    },
+    /// Move a fallback this many places (negative = up).
+    MoveFallback {
+        id: String,
+        delta: isize,
+    },
     /// Open Settings > Clipboard History Limit.
     OpenClipboardLimit,
     /// Open Settings > Reset to Root.

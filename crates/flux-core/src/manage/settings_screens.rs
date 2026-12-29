@@ -1,4 +1,4 @@
-//! Settings and its sub-screens (Reset to Root, Launcher Size, Applications).
+//! Settings and its sub-screens (Reset to Root, Launcher Size, Applications, Fallback Commands).
 
 use super::*;
 
@@ -6,6 +6,7 @@ use super::*;
 pub fn settings_list(history_enabled: bool, error_sound: bool, root_subtitles: bool, clip_limit: usize, size: crate::LauncherSize, reset_after: std::time::Duration) -> Native {
     let mut ids = Ids::new();
     let open = ids.action("Open", NativeAction::OpenApplications);
+    let open_fallbacks = ids.action("Open", NativeAction::OpenFallbacks);
     let toggle = ids.action(if history_enabled { "Disable" } else { "Enable" }, NativeAction::SetHistoryEnabled(!history_enabled));
     let sound = ids.action(if error_sound { "Disable" } else { "Enable" }, NativeAction::SetErrorSound(!error_sound));
     let subtitles = ids.action(if root_subtitles { "Disable" } else { "Enable" }, NativeAction::SetRootSubtitles(!root_subtitles));
@@ -25,6 +26,14 @@ pub fn settings_list(history_enabled: bool, error_sound: bool, root_subtitles: b
             subtitle: Some("Choose which installed applications the launcher shows".into()),
             icon: Some(icon("app", "blue")),
             actions: vec![ActionSection { title: None, actions: vec![open] }],
+            ..Default::default()
+        },
+        ListItem {
+            key: "fallbacks".into(),
+            title: "Fallback Commands".into(),
+            subtitle: Some("What the launcher offers to do with what you typed, below the results".into()),
+            icon: Some(icon("list-ordered", "purple")),
+            actions: vec![ActionSection { title: None, actions: vec![open_fallbacks] }],
             ..Default::default()
         },
         ListItem {
@@ -203,6 +212,56 @@ pub fn applications_list(apps: &[AppEntry], hidden: &std::collections::HashSet<S
         search_bar_placeholder: Some("Search applications…".into()),
         empty: EmptyView { title: Some("No applications found".into()), description: None, icon: Some(icon("app", "gray")) },
         sections: vec![Section { key: "all".into(), items, ..Default::default() }],
+        ..Default::default()
+    });
+    Native { node, actions: ids.map }
+}
+
+/// Settings > Fallback Commands: every fallback in its order, Enter turns one on or off, Ctrl+Shift+Up/Down moves it.
+pub fn fallbacks_list(fallbacks: &[crate::fallbacks::Fallback]) -> Native {
+    let mut ids = Ids::new();
+    let last = fallbacks.len().saturating_sub(1);
+    let items = fallbacks
+        .iter()
+        .enumerate()
+        .map(|(i, f)| {
+            let toggle = ids.action(if f.enabled { "Disable" } else { "Enable" }, NativeAction::SetFallbackEnabled { id: f.id.clone(), enabled: !f.enabled });
+            let mut moves = vec![];
+            if i > 0 {
+                let mut up = ids.action("Move Up", NativeAction::MoveFallback { id: f.id.clone(), delta: -1 });
+                up.shortcut = Shortcut::parse("ctrl+shift+up").ok();
+                up.icon = Some(Icon::from_str("arrow-up"));
+                moves.push(up);
+            }
+            if i < last {
+                let mut down = ids.action("Move Down", NativeAction::MoveFallback { id: f.id.clone(), delta: 1 });
+                down.shortcut = Shortcut::parse("ctrl+shift+down").ok();
+                down.icon = Some(Icon::from_str("arrow-down"));
+                moves.push(down);
+            }
+            ListItem {
+                key: f.id.clone(),
+                title: f.name.clone(),
+                icon: Some(icon(f.icon, if f.enabled { "purple" } else { "gray" })),
+                accessories: vec![Accessory {
+                    tag: Some(if f.enabled { Tag { text: "On".into(), color: Some("green".into()) } } else { Tag { text: "Off".into(), color: Some("gray".into()) } }),
+                    ..Default::default()
+                }],
+                actions: vec![ActionSection { title: None, actions: vec![toggle] }, ActionSection { title: None, actions: moves }],
+                ..Default::default()
+            }
+        })
+        .collect();
+    let node = ViewNode::List(ListView {
+        title: Some("Fallback Commands".into()),
+        search_bar_placeholder: Some("Search fallback commands\u{2026}".into()),
+        empty: EmptyView { title: Some("No fallback commands".into()), description: None, icon: Some(icon("list-ordered", "gray")) },
+        sections: vec![Section {
+            key: "all".into(),
+            title: Some("Offered in this order for what you type".into()),
+            subtitle: Some("Search quicklinks appear here too".into()),
+            items,
+        }],
         ..Default::default()
     });
     Native { node, actions: ids.map }

@@ -166,6 +166,16 @@ impl Core {
         }
     }
 
+    /// Every fallback command, in the user's order, on or off.
+    pub(crate) fn fallbacks(&self) -> Vec<fallbacks::Fallback> {
+        fallbacks::ordered(&self.quicklinks, &self.db.setting(SETTING_FALLBACKS).unwrap_or_default())
+    }
+
+    /// Whether the root row at `index` is a fallback.
+    pub(crate) fn is_fallback_row(&self, index: usize) -> bool {
+        self.nav.is_root() && index < self.root_results.len() && index >= self.root_results.len() - self.root_fallbacks
+    }
+
     pub(crate) fn app(&self, command_id: &str) -> Option<&AppEntry> {
         let id = command_id.strip_prefix(APP_PREFIX)?;
         self.apps.iter().find(|a| a.id == id)
@@ -209,18 +219,35 @@ impl Core {
                 self.root_results.push(row);
             }
         }
-        if !typed.is_empty() {
-            // Search quicklinks are offered for anything typed, after the matches
-            for link in self.quicklinks.iter().filter(|l| l.kind == quicklinks::Kind::Search && Some(l.id) != at_top) {
-                let ctx = quicklinks::Context { query: typed, ..Default::default() };
-                let id = link.command_id();
-                self.root_results.retain(|c| c.id != id);
-                self.root_results.push(CommandInfo {
-                    title: format!("Search {} for \"{typed}\"", link.name),
-                    subtitle: Some(quicklinks::expand(&link.url, &ctx)),
-                    icon: Some("search".into()),
-                    ..quicklink_command(link)
+        self.root_fallbacks = 0;
+        if !typed.is_empty() && self.nav.is_root() {
+            // the fallbacks, after the matches: a Search quicklink leaves the results to be one of them
+            let shell_row = self.root_results.iter().any(|c| c.id == SHELL_RUN);
+            for f in self.fallbacks().into_iter().filter(|f| f.enabled) {
+                if f.id == fallbacks::SHELL && shell_row {
+                    continue; // the shell row already offers to run it
+                }
+                let quicklink = quicklinks::id_of(&f.id).and_then(|id| self.quicklinks.iter().find(|l| l.id == id));
+                if quicklink.is_some_and(|l| Some(l.id) == at_top) {
+                    continue; // addressed by its keyword: it leads already
+                }
+                self.root_results.retain(|c| c.id != f.id);
+                let subtitle = match quicklink {
+                    Some(l) => Some(quicklinks::expand(&l.url, &quicklinks::Context { query: typed, ..Default::default() })),
+                    None => Some(f.name.clone()),
+                };
+                let base = quicklink.map(quicklink_command).unwrap_or_else(|| CommandInfo {
+                    id: f.id.clone(),
+                    title: String::new(),
+                    subtitle: None,
+                    icon: None,
+                    mode: CommandMode::NoView,
+                    extension: None,
+                    confirm: None,
+                    disabled_by_default: false,
                 });
+                self.root_results.push(CommandInfo { title: f.title(typed), subtitle, icon: Some(f.icon.into()), ..base });
+                self.root_fallbacks += 1;
             }
         }
         self.calc_row = calc::evaluate_for_display(&q).map(|result| (q.trim().to_string(), result));

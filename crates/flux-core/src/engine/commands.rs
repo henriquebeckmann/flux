@@ -10,6 +10,9 @@ impl Core {
                 if self.manage_view == Some(view_id) {
                     self.manage_view = None;
                 }
+                if self.fallbacks_view == Some(view_id) {
+                    self.fallbacks_view = None;
+                }
                 if self.apps_view == Some(view_id) {
                     self.apps_view = None;
                 }
@@ -85,6 +88,21 @@ impl Core {
             self.panel = None;
             self.filter_menu = None;
             return self.finish(vec![Effect::CopyText(result), Effect::Hide]);
+        }
+        if let Some(fallback) = self.fallbacks().into_iter().find(|f| f.id == id && f.id.starts_with(fallbacks::PREFIX)) {
+            // a built-in fallback: the typed text goes into the screen it opens, or to the shell
+            let typed = self.query().trim().to_string();
+            if typed.is_empty() {
+                return vec![];
+            }
+            self.record_search(&typed);
+            if let Some(screen) = fallback.screen() {
+                return self.open_command(screen, Some(&typed));
+            }
+            self.panel = None;
+            self.filter_menu = None;
+            let view = self.push_native("Output", manage::shell_output(&typed, None));
+            return self.finish(vec![Effect::ExecShell { view, command: typed }]);
         }
         if id == SHELL_RUN {
             // what is typed, run like Execute Shell Command does: the output on its own screen

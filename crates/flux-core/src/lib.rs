@@ -10,6 +10,7 @@ pub mod dates;
 mod db;
 mod engine;
 mod extensions;
+mod fallbacks;
 mod form;
 mod gridnav;
 mod launcher_size;
@@ -74,6 +75,8 @@ const SETTING_LAUNCHER_SIZE: &str = "launcher_size";
 const SETTING_RESET_POLICY: &str = "reset_to_root";
 const SETTING_ERROR_SOUND: &str = "error_sound";
 const SETTING_ROOT_SUBTITLES: &str = "root_subtitles";
+/// The order and switches of the fallback commands (see `fallbacks::encode`).
+const SETTING_FALLBACKS: &str = "fallbacks";
 /// The calculator's result row at the top of the root search.
 pub const CALC_RESULT: &str = "calc:result";
 /// The root row that runs what is typed as a shell command, offered when its first word is a program in the `PATH`.
@@ -189,6 +192,8 @@ pub struct Core {
     root_results: Vec<CommandInfo>,
     /// With nothing typed, the titled groups `root_results` is split into, in order, with how many items each has.
     root_sections: Vec<(&'static str, usize)>,
+    /// How many rows at the end of `root_results` are fallbacks (`Use "…" with…`).
+    root_fallbacks: usize,
     nav: Navigator,
     panel: Option<ActionPanelModel>,
     /// Header filter menu: highlighted row (0 = all).
@@ -219,6 +224,8 @@ pub struct Core {
     manage_view: Option<u64>,
     /// The open Settings > Applications screen, kept in step with `apps` and `hidden_apps`.
     apps_view: Option<u64>,
+    /// The open Settings > Fallback Commands screen.
+    fallbacks_view: Option<u64>,
     /// The open Settings screen (its rows show the current values).
     settings_view: Option<u64>,
     /// The open Calculator History screen.
@@ -299,6 +306,7 @@ impl Core {
             root_subtitles: false,
             root_results: vec![],
             root_sections: vec![],
+            root_fallbacks: 0,
             nav: Navigator::default(),
             panel: None,
             filter_menu: None,
@@ -324,6 +332,7 @@ impl Core {
             next_native: 0,
             manage_view: None,
             apps_view: None,
+            fallbacks_view: None,
             settings_view: None,
             calc_view: None,
             shell_view: None,

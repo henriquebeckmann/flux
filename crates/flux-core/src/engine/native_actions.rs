@@ -12,6 +12,9 @@ impl Core {
                 }
             }
             NativeAction::OpenApplications => self.open_applications(),
+            NativeAction::OpenFallbacks => self.open_fallbacks(),
+            NativeAction::SetFallbackEnabled { id, enabled } => self.save_fallbacks(fallbacks::set_enabled(self.fallbacks(), &id, enabled)),
+            NativeAction::MoveFallback { id, delta } => self.save_fallbacks(fallbacks::moved(self.fallbacks(), &id, delta)),
             NativeAction::OpenResetPolicy => {
                 self.push_native("Reset to Root", manage::reset_policy_list(self.reset_after));
             }

@@ -8,6 +8,7 @@ mod command_switches;
 mod commands;
 mod confirm;
 mod detail;
+mod fallbacks;
 mod forms;
 mod grid;
 mod launcher_items;

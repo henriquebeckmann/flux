@@ -83,10 +83,16 @@ impl Core {
                     sections: if n > 0 { vec![VSection { section: 0, pinned: false, start: 0, len: n }] } else { vec![] },
                 };
                 let mut rows: Vec<DisplayRow> = (0..n).map(DisplayRow::Item).collect();
-                // the calculator card is item 0; "Results (8)" heads the commands found, only while searching
+                // the calculator card is item 0; "Results (8)" heads the commands found, only while searching, and the
+                // fallbacks close the list under their own header
                 let cards = usize::from(self.calc_row.is_some());
-                if !q.trim().is_empty() && n > cards {
-                    rows.insert(cards, DisplayRow::Header { title: Some(format!("Results ({})", n - cards)), subtitle: None });
+                let results = n - cards - self.root_fallbacks;
+                if self.root_fallbacks > 0 {
+                    let title = format!("Use \u{201c}{}\u{201d} with\u{2026}", q.trim());
+                    rows.insert(n - self.root_fallbacks, DisplayRow::Header { title: Some(title), subtitle: None });
+                }
+                if !q.trim().is_empty() && results > 0 {
+                    rows.insert(cards, DisplayRow::Header { title: Some(format!("Results ({results})")), subtitle: None });
                 }
                 if self.calc_row.is_some() {
                     rows.insert(0, DisplayRow::Header { title: Some("Calculator".into()), subtitle: None });
@@ -195,6 +201,7 @@ impl Core {
                     Some(_) => Some("Quicklink"),
                     None if c.id == CALC_RESULT => None,
                     None if c.id == SHELL_RUN => Some("Shell"),
+                    None if c.id.starts_with(fallbacks::PREFIX) => None,
                     None if c.id.starts_with(APP_PREFIX) => Some("Application"),
                     None => Some("Command"),
                 };

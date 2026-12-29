@@ -88,6 +88,20 @@ impl Core {
         self.apps_view = Some(id);
     }
 
+    pub(crate) fn open_fallbacks(&mut self) {
+        let id = self.push_native("Fallback Commands", manage::fallbacks_list(&self.fallbacks()));
+        self.fallbacks_view = Some(id);
+    }
+
+    /// Stores the fallbacks' new order or switches and shows them.
+    pub(crate) fn save_fallbacks(&mut self, list: Vec<fallbacks::Fallback>) {
+        self.db.set_setting(SETTING_FALLBACKS, &fallbacks::encode(&list));
+        if let Some(id) = self.fallbacks_view {
+            self.replace_native(id, manage::fallbacks_list(&list));
+        }
+        self.refresh_root();
+    }
+
     /// The applications or the hidden set changed while Settings > Applications is open: patch it in place.
     pub(crate) fn refresh_applications(&mut self) {
         let Some(id) = self.apps_view else { return };

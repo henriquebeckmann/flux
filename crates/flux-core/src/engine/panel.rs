@@ -201,6 +201,13 @@ impl Core {
                 entry(None, "Copy Command", None, None, None, PanelTarget::CopyAndClose(command)),
             ]));
         }
+        if self.is_fallback_row(self.selected()) {
+            // not a result: nothing about it is a favorite, an alias or a deeplink
+            return Some(ActionPanelModel::new(vec![
+                entry(None, "Run", Some(&cmd.title), Some(Shortcut::new("enter")), None, PanelTarget::RunCommand(cmd.id.clone())),
+                entry(None, "Manage Fallback Commands", None, None, Some("list-ordered"), PanelTarget::ManageFallbacks),
+            ]));
+        }
         let app = self.app(&cmd.id);
         let mut entries = vec![match app {
             Some(a) => entry(None, "Open", Some(&cmd.title), Some(Shortcut::new("enter")), None, PanelTarget::LaunchApp { app_id: a.id.clone(), action: None }),
@@ -324,6 +331,10 @@ impl Core {
             }
             PanelTarget::EditAlias(id) => {
                 self.open_alias_form(&id);
+                vec![]
+            }
+            PanelTarget::ManageFallbacks => {
+                self.open_fallbacks();
                 vec![]
             }
             PanelTarget::RemoveAlias(id) => {
