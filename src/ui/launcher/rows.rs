@@ -6,8 +6,23 @@ use flux_core::ItemData;
 
 use super::*;
 
+/// How a row is lit: whether it is the selection, and whether the pointer may light it (see `HoverArming`).
+#[derive(Clone, Copy)]
+pub(super) struct RowLight {
+    pub selected: bool,
+    pub hover: bool,
+}
+
 /// A list item (or the calculator card). `ix` is the display row, `idx` the item index.
-pub(super) fn item_row(ix: usize, idx: usize, item: ItemData, is_selected: bool, split: bool, this: Entity<Launcher>, cx: &mut App) -> AnyElement {
+pub(super) fn item_row(
+    ix: usize,
+    idx: usize,
+    item: ItemData,
+    RowLight { selected: is_selected, hover }: RowLight,
+    split: bool,
+    this: Entity<Launcher>,
+    cx: &mut App,
+) -> AnyElement {
     if item.card {
         // in the history the caption says how long ago; in the root it names the left half
         let caption = item.accessories.first().and_then(|a| a.text.clone()).unwrap_or_else(|| "Expression".into());
@@ -26,36 +41,39 @@ pub(super) fn item_row(ix: usize, idx: usize, item: ItemData, is_selected: bool,
     }
     let icon = item.icon.clone();
     let fallback_letter = item.title.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default();
-    // a row with no second line is shorter, with a smaller icon and a regular-weight title
+    // a row with no second line is shorter and its title regular weight; the icon column is the same either way,
+    // so titles start at one x on every screen
     let compact = item.subtitle.is_none();
-    let icon_size = if compact { 20. } else { 28. };
+    let slot = theme::size::RESULT_ROW_ICON;
+    let icon_size = if compact { slot - 2. } else { slot };
     div()
         .id(("row", ix))
         .group("row")
         .h(px(if compact { ROW_H_COMPACT } else { ROW_H }))
-        .px_2()
+        .px(px(theme::spacing::MD))
         .child(
             div()
                 .size_full()
-                .px_3()
-                .rounded(px(theme::RADIUS_ROW_SELECTED))
+                .px(px(theme::spacing::MD))
+                .rounded(px(theme::radius::ROW))
                 .flex()
                 .items_center()
-                .gap_3()
-                .when(is_selected, |d| d.bg(theme::selected()))
-                .when(!is_selected, |d| d.group_hover("row", |h| h.bg(theme::hover())))
+                .gap(px(theme::spacing::LG))
+                // selection beats hover
+                .when(is_selected, |d| d.bg(theme::selection()))
+                .when(!is_selected && hover, |d| d.group_hover("row", |h| h.bg(theme::row_hover())))
                 .child(
-                    div().w(px(icon_size)).flex_none().flex().justify_center().child(match &icon {
+                    div().w(px(slot)).flex_none().flex().items_center().justify_center().child(match &icon {
                         Some(ic) => render_tile(ic, icon_size, cx),
                         None => div()
                             .size(px(icon_size))
                             .flex()
                             .items_center()
                             .justify_center()
-                            .rounded(px(if compact { 5. } else { theme::RADIUS_ICON }))
-                            .bg(theme::chip())
-                            .text_size(px(if compact { 12. } else { 15. }))
-                            .text_color(theme::text_dim())
+                            .rounded(px(theme::radius::ICON))
+                            .bg(theme::control_surface())
+                            .text_size(px(13.))
+                            .text_color(theme::text_secondary())
                             .child(fallback_letter)
                             .into_any_element(),
                     }),
@@ -66,15 +84,8 @@ pub(super) fn item_row(ix: usize, idx: usize, item: ItemData, is_selected: bool,
                         .min_w_0()
                         .flex()
                         .flex_col()
-                        .child(
-                            div()
-                                .when(compact, |d| d.text_size(px(14.)))
-                                .when(!compact, |d| d.font_weight(FontWeight::MEDIUM))
-                                .text_color(theme::text())
-                                .truncate()
-                                .child(item.title.clone()),
-                        )
-                        .when_some(item.subtitle.clone(), |d, s| d.child(div().text_size(px(12.)).text_color(theme::text_faint()).truncate().child(s))),
+                        .child(div().when(!compact, |d| d.font_weight(FontWeight::MEDIUM)).text_color(theme::text_primary()).truncate().child(item.title.clone()))
+                        .when_some(item.subtitle.clone(), |d, s| d.child(div().text_size(px(12.)).text_color(theme::text_tertiary()).truncate().child(s))),
                 )
                 .children(item.accessories.iter().filter(|_| !split).map(|a| accessory(a, false, cx))),
         )
@@ -93,7 +104,7 @@ pub(super) fn item_row(ix: usize, idx: usize, item: ItemData, is_selected: bool,
 pub(super) fn grid_row(
     core: &Entity<Core>,
     cells: Range<usize>,
-    selected: usize,
+    (selected, hover): (usize, bool),
     (cw, ch, fit): (f32, f32, GridFit),
     titles_in_footer: bool,
     this: &Entity<Launcher>,
@@ -139,7 +150,7 @@ pub(super) fn grid_row(
                 .border_1()
                 .border_color(if is_selected { theme::accent() } else { gpui::Rgba { r: 0., g: 0., b: 0., a: 0. } })
                 .when(is_selected, |d| d.bg(theme::selected()))
-                .when(!is_selected, |d| d.hover(|h| h.bg(theme::hover())))
+                .when(!is_selected && hover, |d| d.hover(|h| h.bg(theme::row_hover())))
                 .child(div().rounded_md().overflow_hidden().bg(theme::chip()).child(content))
                 .when_some(cell.title.clone().filter(|_| !titles_in_footer), |d, t| d.child(div().text_size(px(12.)).text_color(theme::text()).line_clamp(2).child(t)))
                 .when_some(cell.subtitle.clone(), |d, t| d.child(div().text_size(px(11.)).text_color(theme::text_dim()).truncate().child(t)))

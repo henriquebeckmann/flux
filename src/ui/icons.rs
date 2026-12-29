@@ -99,7 +99,7 @@ pub fn render_tile(icon: &Icon, size: f32, cx: &mut gpui::App) -> AnyElement {
         IconKind::Named(name) => (None, name.to_string()),
         IconKind::Text(t) => (Some(t.chars().take(2).collect::<String>()), t.clone()),
     };
-    let tile = div().size(px(size)).flex_none().flex().items_center().justify_center().rounded(px(theme::RADIUS_ICON));
+    let tile = div().size(px(size)).flex_none().flex().items_center().justify_center().rounded(px(theme::radius::ICON));
     // A text icon with no text but a tint is a colour sample: the tile itself is filled with it.
     if let (Some(g), Some(tint)) = (&glyph, &icon.tint)
         && g.is_empty()

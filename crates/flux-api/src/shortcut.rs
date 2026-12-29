@@ -74,6 +74,11 @@ impl Shortcut {
 
     /// Human-readable form for chips, e.g. `Ctrl+Shift+C`, `↵`.
     pub fn pretty(&self) -> String {
+        self.keys().join("+")
+    }
+
+    /// The keys one by one, modifiers first, as drawn on keycaps: `["Ctrl", "Shift", "C"]`.
+    pub fn keys(&self) -> Vec<String> {
         let mut parts: Vec<String> = Vec::new();
         if self.ctrl {
             parts.push("Ctrl".into())
@@ -102,7 +107,7 @@ impl Shortcut {
                 c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
             }
         });
-        parts.join("+")
+        parts
     }
 }
 
@@ -140,6 +145,7 @@ mod tests {
         assert!(!s.matches(&input("c", false, true)));
         assert_eq!(s.to_string(), "ctrl+shift+c");
         assert_eq!(s.pretty(), "Ctrl+Shift+C");
+        assert_eq!(s.keys(), ["Ctrl", "Shift", "C"]);
     }
 
     #[test]

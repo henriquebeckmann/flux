@@ -1,6 +1,6 @@
 //! Drawing the launcher: the search header, the body (list, grid, detail, form), the footer and the overlays.
 
-use super::rows::{grid_row, item_row};
+use super::rows::{RowLight, grid_row, item_row};
 use super::*;
 
 impl Render for Launcher {
@@ -9,7 +9,7 @@ impl Render for Launcher {
         let screen = self.core.read(cx).screen().clone();
         let loading = self.core.read(cx).is_loading();
         let header = self.render_header(&screen, cx);
-        let body = self.render_body(&screen, cx);
+        let (body, underlaps_footer) = self.render_body(&screen, cx);
         let footer = self.render_footer(&screen, cx);
         let panel = self.render_action_panel(cx);
         let filter_menu = self.render_filter_menu(cx);
@@ -34,23 +34,33 @@ impl Render for Launcher {
             .on_action(cx.listener(Self::page_up))
             .on_action(cx.listener(Self::page_down))
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| this.on_key_down(ev, window, cx)))
+            .on_mouse_move(cx.listener(|this, ev: &gpui::MouseMoveEvent, _, cx| {
+                if this.hover.moved(ev.position) {
+                    cx.notify();
+                }
+            }))
+            .on_scroll(cx.listener(|this, _: &gpui::ScrollEvent, _, cx| {
+                if this.hover.armed {
+                    this.hover.disarm();
+                    cx.notify();
+                }
+            }))
             .relative()
             .size_full()
             .flex()
             .flex_col()
             .overflow_hidden()
-            .rounded(px(theme::RADIUS_WINDOW))
+            .rounded(px(theme::radius::PANEL))
             .border_1()
-            .border_color(theme::border())
-            .bg(theme::background())
+            .border_color(theme::hairline())
+            .bg(theme::panel_scrim())
             .when_some(theme::font(), |d, f| d.font_family(f))
             .text_size(px(15.))
             .text_color(theme::text())
             .child(header)
-            .child(loading_bar(loading))
-            // room at the bottom so the last row is not under the floating footer
-            .child(div().flex_1().min_h_0().pt_2().pb(px(44.)).child(body))
-            .child(bottom_fade())
+            // a list runs under the floating footer and insets its own content; anything else stops above it
+            .child(div().flex_1().min_h_0().when(!underlaps_footer, |d| d.pt(px(theme::spacing::SM)).pb(px(LIST_BOTTOM_INSET))).child(body))
+            .children(loading_bar(loading))
             .child(footer)
             .children(panel)
             .children(filter_menu)
@@ -67,26 +77,32 @@ impl Launcher {
         let filter_label = core.filter_label();
         let filter_open = core.filter_menu().is_some();
         div()
-            .h(px(56.))
-            .px_5()
+            .h(px(theme::size::HEADER + theme::size::HEADER_PADDING * 2.))
+            .pl(px(HEADER_GLYPH_LEFT))
+            .pr(px(theme::spacing::MD * 2.))
             .flex()
+            .flex_none()
             .items_center()
-            .gap_3()
-            .text_size(px(20.))
+            .gap(px(HEADER_GAP))
+            .text_size(px(theme::size::SEARCH_TEXT))
             .when(depth > 1, |d| {
                 d.child(
                     div()
                         .id("back-button")
-                        .px_1p5()
-                        .rounded_md()
+                        .size(px(HEADER_GLYPH))
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(theme::radius::BAR_CONTROL))
                         .cursor_pointer()
-                        .text_color(theme::text_dim())
-                        .hover(|h| h.bg(theme::hover()).text_color(theme::text()))
-                        .child("‹")
+                        .text_color(theme::text_secondary())
+                        .hover(|h| h.bg(theme::row_hover()).text_color(theme::text_primary()))
+                        .child(svg().path("icons/chevron-left.svg").size(px(HEADER_GLYPH)).text_color(theme::text_secondary()))
                         .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.run(window, cx, |c| c.back()))),
                 )
             })
-            .when(shows_search && depth <= 1, |d| d.child(svg().path("icons/search.svg").size(px(20.)).flex_none().text_color(theme::text_faint())))
+            .when(shows_search && depth <= 1, |d| d.child(svg().path("icons/search.svg").size(px(HEADER_GLYPH)).flex_none().text_color(theme::text_secondary())))
             .when(shows_search, |d| d.child(self.input.clone()))
             .when(!shows_search, |d| d.child(div().text_color(theme::text()).child(screen_title(screen))))
             .when_some(filter_label, |d, label| {
@@ -118,8 +134,9 @@ impl Launcher {
             })
     }
 
-    /// What fills the space between the header and the footer for the current screen.
-    fn render_body(&self, screen: &Screen, cx: &mut Context<Self>) -> AnyElement {
+    /// What fills the space between the header and the footer for the current screen, and whether it runs under the
+    /// footer (a list does, with its own inset).
+    fn render_body(&self, screen: &Screen, cx: &mut Context<Self>) -> (AnyElement, bool) {
         let core_entity = self.core.clone();
         let core = self.core.read(cx);
         let model = core.model();
@@ -127,6 +144,7 @@ impl Launcher {
         let item_count = model.vis.len();
         let detail = core.detail();
         let calc_preview = core.calc_preview();
+        let mut underlaps = false;
         let body: AnyElement = match screen {
             Screen::View { node: flux_api::ViewNode::Input(view), title, .. } => div()
                 .flex_1()
@@ -164,7 +182,10 @@ impl Launcher {
             }
             Screen::Loading { .. } => centered(&empty_title, None, None, cx),
             _ if item_count == 0 => centered(&empty_title, empty_desc.as_deref(), empty_icon.as_ref(), cx),
-            _ => self.render_list(model, cx),
+            _ => {
+                underlaps = true;
+                self.render_list(model, cx)
+            }
         };
 
         // Calculator History: the entry under the cursor is shown as a card above the compact list.
@@ -178,7 +199,7 @@ impl Launcher {
                 .into_any_element(),
             None => body,
         };
-        body
+        (body, underlaps)
     }
 
     /// The virtual list of the current screen (rows, headers and grid rows), with the item detail beside it when split.
@@ -194,27 +215,42 @@ impl Launcher {
         let core_e = core_entity.clone();
         let grid_fill = self.grid_fill;
         let grid_cell = grid.map(|(w, h, _, fit)| (w, h, fit));
-        let rows: AnyElement = list(self.list_state.clone(), move |ix, _window, cx| match &model.rows[ix] {
-            DisplayRow::Header { title, subtitle } => header_row(title, subtitle, ix == 0),
-            DisplayRow::Item(i) => {
-                let Some(item) = core_e.read(cx).item(*i) else { return div().into_any_element() };
-                item_row(ix, *i, item, *i == selected, split, this.clone(), cx)
-            }
-            DisplayRow::GridRow { start, len } => {
-                let (cw, ch, fit) = grid_cell.unwrap_or((112., 112., GridFit::Contain));
-                let (cw, ch) = match grid_fill {
-                    Some(w) if titles_in_footer => (w, w),
-                    _ => (cw, ch),
-                };
-                grid_row(&core_e, *start..start + len, selected, (cw, ch, fit), titles_in_footer, &this, cx)
+        let opacities = row_opacities(&self.list_state);
+        let hover = self.hover.armed;
+        let rows: AnyElement = list(self.list_state.clone(), move |ix, _window, cx| {
+            let row = match &model.rows[ix] {
+                DisplayRow::Header { title, subtitle } => header_row(title, subtitle, ix == 0),
+                DisplayRow::Item(i) => {
+                    let Some(item) = core_e.read(cx).item(*i) else { return div().into_any_element() };
+                    item_row(ix, *i, item, RowLight { selected: *i == selected, hover }, split, this.clone(), cx)
+                }
+                DisplayRow::GridRow { start, len } => {
+                    let (cw, ch, fit) = grid_cell.unwrap_or((112., 112., GridFit::Contain));
+                    let (cw, ch) = match grid_fill {
+                        Some(w) if titles_in_footer => (w, w),
+                        _ => (cw, ch),
+                    };
+                    grid_row(&core_e, *start..start + len, (selected, hover), (cw, ch, fit), titles_in_footer, &this, cx)
+                }
+            };
+            match opacities.get(&ix) {
+                Some(&alpha) => div().opacity(alpha).child(row).into_any_element(),
+                None => row,
             }
         })
         .size_full()
+        .pt(px(theme::spacing::SM))
+        .pb(px(LIST_BOTTOM_INSET))
         .into_any_element();
         if split {
             // the list on the left, the selected item's detail on the right
             let panel = item_detail_panel(item_detail.as_ref(), &link_handler(core_entity.clone()), cx);
-            div().size_full().flex().child(div().w(px(SPLIT_LIST_W)).flex_none().h_full().border_r_1().border_color(theme::divider()).child(rows)).child(panel).into_any_element()
+            div()
+                .size_full()
+                .flex()
+                .child(div().w(px(SPLIT_LIST_W)).flex_none().h_full().border_r_1().border_color(theme::separator()).child(rows))
+                .child(div().flex_1().min_w_0().h_full().pb(px(LIST_BOTTOM_INSET)).child(panel))
+                .into_any_element()
         } else {
             rows
         }
@@ -236,137 +272,147 @@ impl Launcher {
         let menu_icon = core.navigator().top().icon.clone();
         let enter_hint = match (screen, &primary) {
             (Screen::Loading { .. }, _) => None,
-            (_, _) if is_form => Some(("ctrl+↵", "Submit".to_string())),
+            (_, _) if is_form => Some(("Ctrl+↵", "Submit".to_string())),
             (Screen::Root, p) => Some(("↵", p.clone().unwrap_or_else(|| "Run".into()))),
             (_, Some(p)) => Some(("↵", p.to_string())),
             _ => None,
         };
         let has_actions = !matches!(screen, Screen::Loading { .. } | Screen::View { node: flux_api::ViewNode::Input(_), .. }) && (primary.is_some() || is_form);
-        let pill = || div().h(px(32.)).flex().items_center().gap_3().rounded_full().border_1().border_color(theme::border()).bg(theme::panel_background()).shadow_md();
-        let where_we_are = pill()
+        // floating surfaces: one capsule each, a hairline for an edge and no hand-made shadow
+        let capsule = || div().h(px(theme::size::MENU_BUTTON)).flex().items_center().rounded_full().border_1().border_color(theme::hairline()).bg(theme::floating_surface());
+        let where_we_are = capsule()
             .min_w_0()
-            .px_3()
-            .gap_2()
-            .when_some(menu_icon, |d, ic| d.child(div().flex_none().flex().items_center().child(render_icon(&ic, 14., theme::text_dim().into(), cx))))
-            .child(div().flex_none().font_weight(FontWeight::MEDIUM).text_color(theme::text()).child(menu_name))
+            .pl(px(theme::spacing::LG))
+            .pr(px(theme::spacing::XL))
+            .gap(px(theme::spacing::MD))
+            .when_some(menu_icon, |d, ic| d.child(div().flex_none().flex().items_center().child(render_icon(&ic, 16., theme::text_secondary().into(), cx))))
+            .child(div().flex_none().font_weight(FontWeight::MEDIUM).text_color(theme::text_primary()).child(menu_name))
             .when_some(footer_title, |d, t| d.child(div().min_w_0().truncate().child(t)));
         let shows_hints = error.is_some() || enter_hint.is_some() || has_actions;
+        // the primary action and Actions are buttons: a bare label at rest, a capsule of the row hover under the pointer
+        let bar_button = |id: &'static str| {
+            div()
+                .id(id)
+                .h(px(theme::size::BAR_BUTTON))
+                .px(px(theme::spacing::MD))
+                .flex()
+                .flex_none()
+                .items_center()
+                .rounded_full()
+                .cursor_pointer()
+                .hover(|h| h.bg(theme::row_hover()))
+        };
+        let clickable_primary = !is_form;
         div()
             .absolute()
-            .left(px(10.))
-            .right(px(10.))
-            .bottom(px(8.))
+            .left(px(theme::spacing::MD))
+            .right(px(theme::spacing::MD))
+            .bottom(px(theme::spacing::MD))
             .flex()
             .items_center()
             .justify_between()
-            .gap_3()
-            .text_size(px(12.))
-            .text_color(theme::text_dim())
+            .gap(px(theme::spacing::XL))
+            .text_size(px(13.))
+            .text_color(theme::text_secondary())
             .child(where_we_are)
             .when(shows_hints, |d| {
                 d.child(
-                    pill()
+                    capsule()
                         .flex_none()
                         .min_w_0()
-                        .pl_3()
-                        .pr_1p5()
-                        .when_some(error, |d, e| d.child(div().min_w_0().truncate().text_color(theme::error()).child(e)))
-                        .when_some(enter_hint, |d, (key, label)| d.child(hint_item(key, label).font_weight(FontWeight::MEDIUM).text_color(theme::text())))
-                        .when(has_actions, |d| d.child(hint_item("Ctrl+K", "Actions".into()))),
+                        .px(px(theme::spacing::XS))
+                        .gap(px(theme::spacing::XXS))
+                        .when_some(error, |d, e| d.child(div().min_w_0().px(px(theme::spacing::MD)).truncate().text_color(theme::error()).child(e)))
+                        .when_some(enter_hint, |d, (key, label)| {
+                            d.child(
+                                bar_button("footer-primary")
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(theme::text_primary())
+                                    .child(hint_item(key, label))
+                                    .when(clickable_primary, |b| b.on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.confirm(&Confirm, window, cx)))),
+                            )
+                        })
+                        .when(has_actions, |d| {
+                            d.child(div().w(px(1.)).h(px(16.)).flex_none().bg(theme::separator())).child(
+                                bar_button("footer-actions")
+                                    .child(hint_item("Ctrl+K", "Actions".into()))
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.toggle_actions(&ToggleActions, window, cx))),
+                            )
+                        }),
                 )
             })
     }
 
-    /// The action panel (Ctrl+K), floating above the footer.
-    fn render_action_panel(&self, cx: &App) -> Option<Div> {
-        self.core.read(cx).panel().map(|p| {
-            let rows = p.rows();
-            let selected = p.selected_index();
-            div()
-                .absolute()
-                .bottom(px(48.))
-                .right(px(12.))
-                .w(px(340.))
-                .max_h(px(300.))
-                .flex()
-                .flex_col()
-                .rounded_lg()
-                .border_1()
-                .border_color(theme::border())
-                .bg(theme::panel_background())
-                .shadow_lg()
-                .overflow_hidden()
-                .child(div().h(px(40.)).px_3().flex().items_center().text_size(px(14.)).child(self.panel_input.clone()))
-                .child(div().h(px(1.)).bg(theme::divider()))
-                .child(div().id("panel-rows").flex_1().overflow_y_scroll().py_1().children(rows.into_iter().map(|row| match row {
-                    PanelRow::Header(title) => div().px_3().pt_2().pb_1().text_size(px(11.)).text_color(theme::text_faint()).child(title.to_string()).into_any_element(),
-                    PanelRow::Action { index, entry } => {
-                        let color = if entry.style == ActionStyle::Destructive { theme::destructive() } else { theme::text() };
-                        div()
-                            .id(("panel-action", index))
-                            .mx_1()
-                            .px_2()
-                            .min_h(px(34.))
-                            .py_1p5() // rows with a description grow instead of squeezing the two lines
-                            .rounded_md()
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .when(index == selected, |d| d.bg(theme::selected()))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .flex()
-                                    .flex_col()
-                                    .gap_0p5()
-                                    .child(div().text_size(px(13.)).text_color(color).truncate().child(entry.title.clone()))
-                                    .when_some(entry.description.clone(), |d, s| d.child(div().text_size(px(11.)).text_color(theme::text_faint()).truncate().child(s))),
-                            )
-                            .when_some(entry.shortcut.as_ref().map(|s| s.pretty()), |d, s| {
-                                d.child(div().px_1p5().py_0p5().rounded_sm().bg(theme::chip()).text_size(px(11.)).text_color(theme::text_dim()).child(s))
-                            })
-                            .into_any_element()
-                    }
-                })))
-        })
+    /// The action panel (Ctrl+K), floating above the footer and lined up with the Actions button.
+    fn render_action_panel(&self, cx: &mut App) -> Option<Div> {
+        let p = self.core.read(cx).panel()?.clone();
+        let rows = p.rows();
+        let selected = p.selected_index();
+        let rendered: Vec<AnyElement> = rows
+            .into_iter()
+            .map(|row| match row {
+                PanelRow::Header(title) => menu_section_title(title),
+                PanelRow::Action { index, entry } => {
+                    let destructive = entry.style == ActionStyle::Destructive;
+                    let ink: gpui::Hsla = if destructive { theme::destructive().into() } else { theme::text_primary().into() };
+                    let glyph: gpui::Hsla = if destructive { theme::destructive().into() } else { theme::text_secondary().into() };
+                    let keys = entry.shortcut.as_ref().map(|s| s.keys()).unwrap_or_default();
+                    menu_row(index == selected)
+                        .id(("panel-action", index))
+                        .min_h(px(theme::size::MENU_ICON + theme::spacing::MD * 2.))
+                        .py(px(theme::spacing::XS)) // rows with a description grow instead of squeezing the two lines
+                        .child(menu_icon_slot(entry.icon.as_ref().map(|i| render_icon(i, 16., glyph, cx))))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .child(div().text_size(px(13.)).text_color(ink).truncate().child(entry.title.clone()))
+                                .when_some(entry.description.clone(), |d, s| d.child(div().text_size(px(11.5)).text_color(theme::text_tertiary()).truncate().child(s))),
+                        )
+                        .when(!keys.is_empty(), |d| d.child(keycaps(&keys.iter().map(String::as_str).collect::<Vec<_>>(), KeyCapStyle::Outline)))
+                        .into_any_element()
+                }
+            })
+            .collect();
+        Some(
+            menu_panel(theme::size::MENU_WIDTH)
+                .bottom(px(theme::spacing::MD + theme::size::MENU_BUTTON + theme::spacing::XS))
+                .right(px(theme::spacing::MD))
+                .max_h(px(320.))
+                .child(
+                    div()
+                        .h(px(theme::size::MENU_ICON + theme::spacing::MD * 2.))
+                        .flex_none()
+                        .px(px(theme::spacing::MD * 2.))
+                        .flex()
+                        .items_center()
+                        .text_size(px(13.))
+                        .child(self.panel_input.clone()),
+                )
+                .child(div().id("panel-rows").flex_1().overflow_y_scroll().px(px(theme::spacing::SM)).pb(px(theme::spacing::SM)).children(rendered)),
+        )
     }
 
-    /// The header filter menu (Ctrl+F), under the filter button.
+    /// The header filter menu (Ctrl+F), hung under the filter button.
     fn render_filter_menu(&self, cx: &mut Context<Self>) -> Option<Div> {
         self.core.read(cx).filter_menu().map(|selected| {
             let rows = self.core.read(cx).filter_rows();
-            div()
-                .absolute()
-                .top(px(56.))
-                .right(px(16.))
+            menu_panel(theme::size::FILTER_MENU_WIDTH)
+                .top(px(theme::size::HEADER + theme::size::HEADER_PADDING * 2. - theme::spacing::XS))
+                .right(px(theme::spacing::MD * 2.))
                 .occlude()
-                .w(px(240.))
                 .max_h(px(320.))
-                .flex()
-                .flex_col()
-                .rounded_lg()
-                .border_1()
-                .border_color(theme::border())
-                .bg(theme::panel_background())
-                .shadow_lg()
-                .overflow_hidden()
-                .child(div().id("filter-rows").flex_1().overflow_y_scroll().py_1().children(rows.into_iter().enumerate().map(|(i, (label, on))| {
-                    div()
+                .child(div().id("filter-rows").flex_1().overflow_y_scroll().p(px(theme::spacing::SM)).children(rows.into_iter().enumerate().map(|(i, (label, on))| {
+                    menu_row(i == selected)
                         .id(("filter-row", i))
-                        .mx_1()
-                        .px_2()
-                        .h(px(32.))
-                        .rounded_md()
-                        .flex()
-                        .items_center()
-                        .gap_2()
+                        .h(px(theme::size::MENU_ICON + theme::spacing::MD * 2.))
                         .cursor_pointer()
+                        .hover(|h| h.bg(theme::menu_hover()))
                         .text_size(px(13.))
-                        .when(i == selected, |d| d.bg(theme::selected()))
-                        .hover(|h| h.bg(theme::hover()))
                         .child(div().flex_1().truncate().child(label))
-                        .when(on, |d| d.child(svg().path("icons/check.svg").size(px(14.)).flex_none().text_color(theme::text_dim())))
+                        .child(menu_icon_slot(on.then(|| svg().path("icons/check.svg").size(px(14.)).text_color(theme::text_secondary()).into_any_element())))
                         .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                             this.run(window, cx, |c| {
                                 c.filter_menu_set(i);
@@ -378,37 +424,69 @@ impl Launcher {
         })
     }
 
-    /// The confirmation popup over a dimmed launcher.
-    fn render_confirm(&self, cx: &App) -> Option<Div> {
-        self.core.read(cx).confirmation().cloned().map(|c| {
+    /// The confirmation dialog over a dimmed launcher: a glyph tinted by its tone, the question, and two buttons
+    /// (Cancel first, the action last and red when it destroys something). Enter confirms, Esc cancels.
+    fn render_confirm(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let c = self.core.read(cx).confirmation().cloned()?;
+        let tone: gpui::Hsla = if c.destructive { theme::destructive().into() } else { theme::text_secondary().into() };
+        let glyph = if c.destructive { "icons/triangle-alert.svg" } else { "icons/circle-help.svg" };
+        let button = |id: &'static str| {
+            div()
+                .id(id)
+                .flex_1()
+                .h(px(theme::size::DIALOG_BUTTON))
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(px(theme::spacing::SM))
+                .rounded(px(theme::radius::ROW))
+                .cursor_pointer()
+                .text_size(px(13.))
+                .font_weight(FontWeight::MEDIUM)
+        };
+        Some(
             div().absolute().size_full().flex().items_center().justify_center().bg(theme::scrim()).child(
                 div()
-                    .w(px(380.))
-                    .p_4()
-                    .rounded_lg()
+                    .w(px(theme::size::DIALOG_WIDTH))
+                    .max_w(relative(0.9))
+                    .p(px(theme::spacing::DIALOG_INSET))
+                    .rounded(px(theme::radius::DIALOG))
                     .border_1()
-                    .border_color(theme::border())
-                    .bg(theme::panel_background())
-                    .shadow_lg()
+                    .border_color(theme::hairline())
+                    .bg(theme::floating_surface())
                     .flex()
                     .flex_col()
-                    .gap_2()
-                    .child(
-                        div().text_size(px(15.)).font_weight(FontWeight::BOLD).text_color(if c.destructive { theme::destructive() } else { theme::text() }).child(c.title.clone()),
-                    )
-                    .when_some(c.message.clone(), |d, m| d.child(div().text_size(px(13.)).text_color(theme::text_dim()).child(m)))
+                    .items_center()
+                    .gap(px(theme::spacing::MD))
+                    .child(svg().path(glyph).size(px(28.)).text_color(tone))
+                    .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).text_color(theme::text_primary()).text_center().child(c.title.clone()))
+                    .when_some(c.message.clone(), |d, m| d.child(div().text_size(px(13.)).text_color(theme::text_secondary()).text_center().child(m)))
                     .child(
                         div()
-                            .mt_2()
+                            .w_full()
+                            .mt(px(theme::spacing::MD))
                             .flex()
-                            .justify_end()
-                            .gap_3()
-                            .text_size(px(12.))
-                            .text_color(theme::text_dim())
-                            .child("esc Cancel")
-                            .child(div().text_color(if c.destructive { theme::destructive() } else { theme::accent() }).child("↵ Confirm")),
+                            .gap(px(theme::spacing::MD))
+                            .child(
+                                button("confirm-cancel")
+                                    .bg(theme::control_surface())
+                                    .hover(|h| h.bg(theme::selection()))
+                                    .text_color(theme::text_primary())
+                                    .child("Cancel")
+                                    .child(keycap("Esc", KeyCapStyle::Outline))
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.back(&Back, window, cx))),
+                            )
+                            .child(
+                                button("confirm-ok")
+                                    .bg(if c.destructive { theme::destructive() } else { theme::accent() })
+                                    .hover(|h| h.opacity(0.9))
+                                    .text_color(gpui::white())
+                                    .child("Confirm")
+                                    .child(div().text_size(px(12.)).text_color(gpui::white().opacity(0.8)).child("↵"))
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.confirm(&Confirm, window, cx))),
+                            ),
                     ),
-            )
-        })
+            ),
+        )
     }
 }
