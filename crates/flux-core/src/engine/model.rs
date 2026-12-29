@@ -131,6 +131,12 @@ impl Core {
     /// Pins the selected item (or unpins it when it is pinned). Pinned items move to the "Pinned" section; the
     /// selection follows the item. Returns whether anything changed.
     pub fn toggle_pin(&mut self) -> bool {
+        if matches!(self.screen(), Screen::Root) {
+            // on the root, pinning is the Favorites
+            let Some(entry) = self.root_panel().and_then(|p| p.entries().iter().find(|e| matches!(e.target, PanelTarget::ToggleFavorite(_))).cloned()) else { return false };
+            self.run_panel_entry(entry);
+            return true;
+        }
         let (Some(scope), Some(key), Some(pinned)) = (self.pin_scope().map(String::from), self.selected_key(), self.selected_pinned()) else { return false };
         self.db.set_pinned(&scope, &key, !pinned);
         self.nav_mut().top_mut().selected_key = Some(key);
@@ -192,7 +198,10 @@ impl Core {
                     None if c.id.starts_with(APP_PREFIX) => Some("Application"),
                     None => Some("Command"),
                 };
-                let accessories = kind.map(|text| vec![Accessory { text: Some(text.into()), ..Default::default() }]).unwrap_or_default();
+                // the alias (a quicklink's keyword) as a tag before the kind, so the user sees what to type next time
+                let alias = self.aliases.get(&c.id).cloned().or_else(|| quicklink.map(|l| l.keyword.clone())).filter(|a| !a.is_empty());
+                let alias = alias.map(|a| Accessory { tag: Some(Tag { text: a, color: None }), ..Default::default() });
+                let accessories = alias.into_iter().chain(kind.map(|text| Accessory { text: Some(text.into()), ..Default::default() })).collect();
                 ItemData {
                     key: c.id.clone(),
                     title: c.title.clone(),

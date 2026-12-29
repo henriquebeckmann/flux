@@ -31,7 +31,7 @@ fn action_panel_for_an_app_offers_open_and_its_desktop_actions() {
     t.core.set_query("firefox");
     assert!(t.core.toggle_panel());
     let titles: Vec<_> = t.core.panel().unwrap().visible().iter().map(|e| e.title.clone()).collect();
-    assert_eq!(titles, ["Open", "New Private Window"], "only the app's own actions");
+    assert_eq!(titles, ["Open", "New Private Window", "Add to Favorites", "Set Alias", "Copy Deeplink"], "the app's own actions and the launcher item's");
     t.core.panel_mut().unwrap().select_next();
     let effects = t.core.run_panel_selected();
     assert!(matches!(&effects[0], Effect::LaunchApp { action: Some(0), .. }));

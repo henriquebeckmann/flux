@@ -2,6 +2,7 @@
 //! extension runtime. It knows nothing about GPUI: every rule that can be tested without a
 //! window (selection, filtering, grid movement, forms, panels, confirmations, management) lives here.
 
+mod aliases;
 mod calc;
 pub mod clipboard;
 mod config;
@@ -79,6 +80,8 @@ pub const CALC_RESULT: &str = "calc:result";
 pub const SHELL_RUN: &str = "shell:run";
 /// Prefix of the command ids of installed applications (`app:firefox.desktop`).
 const APP_PREFIX: &str = "app:";
+/// The pin scope of the root's Favorites.
+const ROOT_FAVORITES: &str = "root";
 /// How many of the most used commands head the root list under "Suggestions".
 const ROOT_SUGGESTIONS: usize = 3;
 /// View ids at or above this belong to screens built by the core itself.
@@ -133,11 +136,13 @@ pub enum Effect {
 }
 
 /// What submitting a form built by the core does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum NativeForm {
     ClipboardLimit,
     /// Create a quicklink (`None`) or change that one.
     Quicklink(Option<i64>),
+    /// Set the alias of the command with this id.
+    Alias(String),
 }
 
 /// A destructive action waiting for the user's answer.
@@ -228,6 +233,8 @@ pub struct Core {
     /// The open native forms and what submitting each one does.
     native_forms: HashMap<u64, NativeForm>,
     quicklinks: Vec<Quicklink>,
+    /// The aliases given to commands and applications: command id → alias.
+    aliases: HashMap<String, String>,
     /// The open Quicklinks screen.
     quicklinks_view: Option<u64>,
     /// Seconds the local time zone is ahead of UTC, for the times of the clipboard history.
@@ -325,6 +332,7 @@ impl Core {
             launcher_size: LauncherSize::default(),
             native_forms: HashMap::new(),
             quicklinks: vec![],
+            aliases: HashMap::new(),
             quicklinks_view: None,
             utc_offset: 0,
             exec_view: None,
@@ -333,6 +341,7 @@ impl Core {
         core.hidden_apps = core.db.hidden_apps();
         core.command_overrides = core.db.command_overrides();
         core.quicklinks = core.db.quicklinks();
+        core.aliases = core.db.aliases();
         core.history_enabled = core.db.setting(SETTING_HISTORY).as_deref() != Some("off");
         core.error_sound = core.db.setting(SETTING_ERROR_SOUND).as_deref() != Some("off");
         core.root_subtitles = core.db.setting(SETTING_ROOT_SUBTITLES).as_deref() == Some("on");

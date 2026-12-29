@@ -31,6 +31,13 @@ pub enum PanelTarget {
     TogglePin,
     /// Run a shell command detached and close the launcher.
     RunShell(String),
+    /// Add a root item to the Favorites, or take it out.
+    ToggleFavorite(String),
+    /// Move a favorite this many places (negative = up).
+    MoveFavorite(String, isize),
+    /// Open the form that sets (or changes) the alias of a root item.
+    EditAlias(String),
+    RemoveAlias(String),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -113,6 +120,11 @@ impl ActionPanelModel {
     }
 
     /// Entries matching the filter, in their original order.
+    /// Every entry, ignoring the panel's own search.
+    pub fn entries(&self) -> &[PanelEntry] {
+        &self.entries
+    }
+
     pub fn visible(&self) -> Vec<&PanelEntry> {
         self.entries.iter().filter(|e| fuzzy_score(&self.filter, &e.title).is_some()).collect()
     }

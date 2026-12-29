@@ -177,10 +177,11 @@ fn headers_say_results_while_searching_and_count_entries_otherwise() {
 }
 
 #[test]
-fn nothing_is_pinnable_on_the_root() {
+fn pinning_on_the_root_means_the_favorites() {
     let mut t = T::new(60);
-    assert_eq!(t.core.selected_pinned(), None);
-    assert!(!t.core.toggle_pin());
+    assert_eq!(t.core.selected_pinned(), None, "the root has no Pinned section of its own");
+    assert!(t.core.toggle_pin());
+    assert_eq!(t.core.db.pins(ROOT_FAVORITES).len(), 1);
 }
 
 #[test]

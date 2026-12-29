@@ -2,6 +2,11 @@
 
 use crate::*;
 
+/// The command line that opens a launcher item from outside (a compositor key binding, a script).
+pub(crate) fn deeplink(command_id: &str) -> String {
+    format!("flux run {command_id}")
+}
+
 impl Core {
     pub fn panel(&self) -> Option<&ActionPanelModel> {
         self.panel.as_ref()
@@ -117,62 +122,7 @@ impl Core {
             return false;
         }
         let model = match self.screen() {
-            Screen::Root => self.root_results.get(self.selected()).map(|cmd| {
-                let entry = |section: Option<&str>, title: &str, d: Option<&str>, sc: Option<Shortcut>, target| PanelEntry {
-                    section: section.map(String::from),
-                    title: title.into(),
-                    description: d.map(String::from),
-                    shortcut: sc,
-                    style: ActionStyle::Default,
-                    confirm: None,
-                    icon: None,
-                    target,
-                };
-                if let (CALC_RESULT, Some((expr, result))) = (cmd.id.as_str(), &self.calc_row) {
-                    return ActionPanelModel::new(vec![
-                        entry(None, "Copy Result", None, Some(Shortcut::new("enter")), PanelTarget::CopyAndClose(result.clone())),
-                        entry(None, "Copy Expression", None, None, PanelTarget::CopyAndClose(expr.clone())),
-                        entry(None, "Copy Expression and Result", None, None, PanelTarget::CopyAndClose(format!("{expr} = {result}"))),
-                    ]);
-                }
-                if let (SHELL_RUN, Some(command)) = (cmd.id.as_str(), self.typed_shell_command()) {
-                    return ActionPanelModel::new(vec![
-                        entry(None, "Run and Show Output", None, Some(Shortcut::new("enter")), PanelTarget::RunCommand(SHELL_RUN.into())),
-                        entry(None, "Run in Background", None, Some(Shortcut::new("enter").ctrl()), PanelTarget::RunShell(command.clone())),
-                        entry(None, "Copy Command", None, None, PanelTarget::CopyAndClose(command)),
-                    ]);
-                }
-                let app = self.app(&cmd.id);
-                let mut entries = vec![match app {
-                    Some(a) => entry(None, "Open", Some(&cmd.title), Some(Shortcut::new("enter")), PanelTarget::LaunchApp { app_id: a.id.clone(), action: None }),
-                    None => entry(None, "Run", Some(&cmd.title), Some(Shortcut::new("enter")), PanelTarget::RunCommand(cmd.id.clone())),
-                }];
-                if let Some(a) = app {
-                    for (i, act) in a.actions.iter().enumerate() {
-                        entries.push(entry(None, &act.name, None, None, PanelTarget::LaunchApp { app_id: a.id.clone(), action: Some(i) }));
-                    }
-                }
-                // Applications and the Settings / Calculator History screens only list their own actions.
-                if app.is_none()
-                    && cmd.id != BUILTIN_SETTINGS
-                    && cmd.id != BUILTIN_CALCULATOR
-                    && cmd.id != BUILTIN_EMOJIS
-                    && cmd.id != BUILTIN_SHELL
-                    && cmd.id != BUILTIN_SHELL_EXEC
-                    && cmd.id != BUILTIN_CLIPBOARD
-                {
-                    if let Some(ext) = &cmd.extension {
-                        let prefs = format!("{ext}:__preferences");
-                        if cmd.id != prefs && self.extension_commands.iter().any(|c| c.id == prefs) {
-                            entries.push(entry(None, "Configure Extension", Some(ext), None, PanelTarget::RunCommand(prefs)));
-                        }
-                    }
-                    entries.push(entry(Some("Launcher"), "Manage Extensions", None, None, PanelTarget::ManageExtensions));
-                    entries.push(entry(Some("Launcher"), "Reload Extensions", None, None, PanelTarget::Reload));
-                    entries.push(entry(Some("Launcher"), "Quit Flux", None, None, PanelTarget::Quit));
-                }
-                ActionPanelModel::new(entries)
-            }),
+            Screen::Root => self.root_panel(),
             Screen::View { node: ViewNode::Input(_), .. } => None,
             Screen::View { node: ViewNode::Form(_), .. } => {
                 let sections = self.selected_sections();
@@ -224,12 +174,117 @@ impl Core {
         self.filter_menu = None;
     }
 
+    /// The Action Panel of the selected root row.
+    pub(crate) fn root_panel(&self) -> Option<ActionPanelModel> {
+        let cmd = self.root_results.get(self.selected())?;
+        let entry = |section: Option<&str>, title: &str, d: Option<&str>, sc: Option<Shortcut>, icon: Option<&str>, target| PanelEntry {
+            section: section.map(String::from),
+            title: title.into(),
+            description: d.map(String::from),
+            shortcut: sc,
+            style: ActionStyle::Default,
+            confirm: None,
+            icon: icon.map(Icon::from_str),
+            target,
+        };
+        if let (CALC_RESULT, Some((expr, result))) = (cmd.id.as_str(), &self.calc_row) {
+            return Some(ActionPanelModel::new(vec![
+                entry(None, "Copy Result", None, Some(Shortcut::new("enter")), None, PanelTarget::CopyAndClose(result.clone())),
+                entry(None, "Copy Expression", None, None, None, PanelTarget::CopyAndClose(expr.clone())),
+                entry(None, "Copy Expression and Result", None, None, None, PanelTarget::CopyAndClose(format!("{expr} = {result}"))),
+            ]));
+        }
+        if let (SHELL_RUN, Some(command)) = (cmd.id.as_str(), self.typed_shell_command()) {
+            return Some(ActionPanelModel::new(vec![
+                entry(None, "Run and Show Output", None, Some(Shortcut::new("enter")), None, PanelTarget::RunCommand(SHELL_RUN.into())),
+                entry(None, "Run in Background", None, Some(Shortcut::new("enter").ctrl()), None, PanelTarget::RunShell(command.clone())),
+                entry(None, "Copy Command", None, None, None, PanelTarget::CopyAndClose(command)),
+            ]));
+        }
+        let app = self.app(&cmd.id);
+        let mut entries = vec![match app {
+            Some(a) => entry(None, "Open", Some(&cmd.title), Some(Shortcut::new("enter")), None, PanelTarget::LaunchApp { app_id: a.id.clone(), action: None }),
+            None => entry(None, "Run", Some(&cmd.title), Some(Shortcut::new("enter")), None, PanelTarget::RunCommand(cmd.id.clone())),
+        }];
+        if let Some(a) = app {
+            for (i, act) in a.actions.iter().enumerate() {
+                entries.push(entry(None, &act.name, None, None, None, PanelTarget::LaunchApp { app_id: a.id.clone(), action: Some(i) }));
+            }
+        }
+        if let Some(ext) = &cmd.extension {
+            let prefs = format!("{ext}:__preferences");
+            if cmd.id != prefs && self.extension_commands.iter().any(|c| c.id == prefs) {
+                entries.push(entry(None, "Configure Extension", Some(ext), None, None, PanelTarget::RunCommand(prefs)));
+            }
+        }
+        // Favorites, alias and deeplink: anything the root lists for good (not a row made from what is typed)
+        let favorites = self.db.pins(ROOT_FAVORITES);
+        let section = Some("Launcher Item");
+        match favorites.iter().position(|id| id == &cmd.id) {
+            Some(at) => {
+                entries.push(entry(section, "Remove from Favorites", None, Shortcut::parse("ctrl+shift+p").ok(), Some("star-off"), PanelTarget::ToggleFavorite(cmd.id.clone())));
+                if at > 0 {
+                    entries.push(entry(
+                        section,
+                        "Move Up in Favorites",
+                        None,
+                        Shortcut::parse("ctrl+shift+up").ok(),
+                        Some("arrow-up"),
+                        PanelTarget::MoveFavorite(cmd.id.clone(), -1),
+                    ));
+                }
+                if at + 1 < favorites.len() {
+                    entries.push(entry(
+                        section,
+                        "Move Down in Favorites",
+                        None,
+                        Shortcut::parse("ctrl+shift+down").ok(),
+                        Some("arrow-down"),
+                        PanelTarget::MoveFavorite(cmd.id.clone(), 1),
+                    ));
+                }
+            }
+            None => entries.push(entry(section, "Add to Favorites", None, Shortcut::parse("ctrl+shift+p").ok(), Some("star"), PanelTarget::ToggleFavorite(cmd.id.clone()))),
+        }
+        // a quicklink has its keyword instead, edited in its own form
+        if quicklinks::id_of(&cmd.id).is_none() {
+            match self.aliases.get(&cmd.id) {
+                Some(alias) => {
+                    entries.push(entry(section, "Edit Alias", Some(alias), None, Some("pencil"), PanelTarget::EditAlias(cmd.id.clone())));
+                    entries.push(entry(section, "Remove Alias", Some(alias), None, Some("x"), PanelTarget::RemoveAlias(cmd.id.clone())));
+                }
+                None => entries.push(entry(section, "Set Alias", None, None, Some("tag"), PanelTarget::EditAlias(cmd.id.clone()))),
+            }
+        }
+        entries.push(entry(section, "Copy Deeplink", Some("flux run \u{2026}"), None, Some("link"), PanelTarget::CopyAndClose(deeplink(&cmd.id))));
+        // Applications and the Settings / Calculator History screens only list their own actions.
+        if app.is_none()
+            && cmd.id != BUILTIN_SETTINGS
+            && cmd.id != BUILTIN_CALCULATOR
+            && cmd.id != BUILTIN_EMOJIS
+            && cmd.id != BUILTIN_SHELL
+            && cmd.id != BUILTIN_SHELL_EXEC
+            && cmd.id != BUILTIN_CLIPBOARD
+        {
+            entries.push(entry(Some("Launcher"), "Manage Extensions", None, None, None, PanelTarget::ManageExtensions));
+            entries.push(entry(Some("Launcher"), "Reload Extensions", None, None, None, PanelTarget::Reload));
+            entries.push(entry(Some("Launcher"), "Quit Flux", None, None, None, PanelTarget::Quit));
+        }
+        Some(ActionPanelModel::new(entries))
+    }
+
     /// Executes the panel's selected entry and closes the panel.
     pub fn run_panel_selected(&mut self) -> Vec<Effect> {
         let Some(entry) = self.panel.as_ref().and_then(|p| p.current()).cloned() else { return vec![] };
+        let effects = self.run_panel_entry(entry);
+        self.finish(effects)
+    }
+
+    /// Runs one Action Panel entry (picked in the panel or by its shortcut) and closes the panel.
+    pub(crate) fn run_panel_entry(&mut self, entry: PanelEntry) -> Vec<Effect> {
         self.panel = None;
         self.filter_menu = None;
-        let effects = match entry.target {
+        match entry.target {
             PanelTarget::Runtime { view_id, action_id } => match entry.confirm {
                 Some(c) => {
                     self.confirm =
@@ -256,8 +311,33 @@ impl Core {
                 }
                 None => vec![],
             },
-        };
-        self.finish(effects)
+            PanelTarget::ToggleFavorite(id) => {
+                let favorite = self.db.pins(ROOT_FAVORITES).contains(&id);
+                self.db.set_pinned(ROOT_FAVORITES, &id, !favorite);
+                self.refresh_root_keeping(&id);
+                vec![]
+            }
+            PanelTarget::MoveFavorite(id, delta) => {
+                self.db.move_pin(ROOT_FAVORITES, &id, delta);
+                self.refresh_root_keeping(&id);
+                vec![]
+            }
+            PanelTarget::EditAlias(id) => {
+                self.open_alias_form(&id);
+                vec![]
+            }
+            PanelTarget::RemoveAlias(id) => {
+                self.set_alias(&id, "");
+                vec![]
+            }
+        }
+    }
+
+    /// Rebuilds the root and keeps `id` selected (a favorite that moved, or left the Favorites section).
+    fn refresh_root_keeping(&mut self, id: &str) {
+        self.nav_mut().top_mut().selected_key = Some(id.to_string());
+        self.refresh_root();
+        self.bump();
     }
 
     // --------------------------------------------------------------- forms

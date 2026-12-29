@@ -10,6 +10,7 @@ mod confirm;
 mod detail;
 mod forms;
 mod grid;
+mod launcher_items;
 mod lifecycle;
 mod management;
 mod permissions;

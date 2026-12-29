@@ -12,6 +12,11 @@ cargo test --workspace
 Keys: type to search · ↑/↓ or Ctrl+P/N navigate · Enter run · **Ctrl+K Action Panel** · Ctrl+Enter secondary action ·
 Ctrl+↑/↓ search history · Esc back / clear / hide · full text editing (Ctrl+A/C/X/V, Home/End, Ctrl+←/→, Ctrl+Backspace, IME).
 
+Root items (apps, commands, quicklinks), from the Action Panel: **Add to Favorites** (Ctrl+Shift+P; they head the empty
+search, Ctrl+Shift+↑/↓ reorders them) · **Set Alias** (one word that finds the item first, shown as a tag; a quicklink's
+keyword plays that role) · **Copy Deeplink** (`flux run <id>`, to bind the item to a key in your compositor, see
+[daemon](docs/daemon.md)).
+
 CI (GitHub Actions) runs the same checks you can run locally: `cargo fmt --all --check` · `cargo clippy --workspace --all-targets --locked -- -D warnings` · `cargo test --workspace --locked` · `cargo deny check` ([cargo-deny](https://github.com/EmbarkStudios/cargo-deny), config in `deny.toml`). The code was reformatted once with rustfmt; `git config blame.ignoreRevsFile .git-blame-ignore-revs` makes `git blame` skip that commit.
 
 On Wayland it uses layer-shell (centered overlay); elsewhere it falls back to a pop-up window.

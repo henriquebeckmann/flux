@@ -191,11 +191,38 @@ impl Core {
         self.refresh_root();
     }
 
+    /// Opens the form that sets the alias of a root command or application.
+    pub(crate) fn open_alias_form(&mut self, command_id: &str) {
+        let Some(cmd) = self.commands().into_iter().find(|c| c.id == command_id) else { return };
+        let id = self.push_native("Set Alias", manage::alias_form(&cmd.title, self.aliases.get(command_id).map(String::as_str)));
+        self.native_forms.insert(id, NativeForm::Alias(command_id.to_string()));
+    }
+
+    /// Saves (or, empty, removes) the alias of a command and refreshes the root search.
+    pub(crate) fn set_alias(&mut self, command_id: &str, alias: &str) {
+        self.db.set_alias(command_id, alias);
+        self.aliases = self.db.aliases();
+        self.refresh_root();
+    }
+
+    /// The Set Alias form was submitted: save it and go back, or say what is wrong.
+    pub(crate) fn submit_alias(&mut self, command_id: &str, values: &[(String, FieldValue)]) {
+        let typed = values.iter().find(|(k, _)| k == "alias").and_then(|(_, v)| v.as_text()).unwrap_or("");
+        match aliases::validate(typed, command_id, &self.aliases, &self.quicklinks) {
+            Ok(alias) => {
+                self.set_alias(command_id, &alias);
+                self.back();
+            }
+            Err(message) => self.error = Some(message),
+        }
+    }
+
     /// The Create/Edit Quicklink form was submitted: save it and go back, or say what is wrong.
     pub(crate) fn submit_quicklink(&mut self, id: Option<i64>, values: &[(String, FieldValue)]) {
         let text = |key: &str| values.iter().find(|(k, _)| k == key).and_then(|(_, v)| v.as_text()).unwrap_or("").to_string();
         let kind = quicklinks::Kind::parse(&text("kind"));
         match quicklinks::validate(&text("name"), &text("url"), &text("keyword"), kind, id, &self.quicklinks) {
+            Ok(link) if aliases::taken(&link.keyword, &self.aliases) => self.error = Some(format!("Keyword \"{}\" is already the alias of a command", link.keyword)),
             Ok(link) => {
                 self.db.save_quicklink(id, &link);
                 self.reload_quicklinks();

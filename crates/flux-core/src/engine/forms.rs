@@ -53,7 +53,7 @@ impl Core {
         let view_id = *view_id;
         if st.validate_all(v).is_empty() {
             let values = st.submit_values(v);
-            match self.native_forms.get(&view_id).copied() {
+            match self.native_forms.get(&view_id).cloned() {
                 Some(NativeForm::ClipboardLimit) => {
                     self.submit_clipboard_limit(&values);
                     self.dirty();
@@ -61,6 +61,11 @@ impl Core {
                 }
                 Some(NativeForm::Quicklink(id)) => {
                     self.submit_quicklink(id, &values);
+                    self.dirty();
+                    return vec![];
+                }
+                Some(NativeForm::Alias(command_id)) => {
+                    self.submit_alias(&command_id, &values);
                     self.dirty();
                     return vec![];
                 }

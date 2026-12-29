@@ -70,7 +70,7 @@ fn action_panel_on_root_offers_run_configure_manage_reload_quit() {
     t.select("Hello");
     assert!(t.core.toggle_panel());
     let titles: Vec<_> = t.core.panel().unwrap().visible().iter().map(|e| e.title.clone()).collect();
-    assert_eq!(titles, ["Run", "Configure Extension", "Manage Extensions", "Reload Extensions", "Quit Flux"]);
+    assert_eq!(titles, ["Run", "Configure Extension", "Add to Favorites", "Set Alias", "Copy Deeplink", "Manage Extensions", "Reload Extensions", "Quit Flux"]);
     t.core.panel_mut().unwrap().select_next(); // Configure Extension
     t.core.run_panel_selected();
     assert!(matches!(&t.sent()[0], RuntimeRequest::RunCommand { command_id } if command_id == "demo:__preferences"));

@@ -52,6 +52,7 @@ impl Db {
                  keyword TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'link', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS hidden_apps (app_id TEXT PRIMARY KEY);
+             CREATE TABLE IF NOT EXISTS aliases (command_id TEXT PRIMARY KEY, alias TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS command_state (command_id TEXT PRIMARY KEY, enabled INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS pins (
                  scope TEXT NOT NULL, key TEXT NOT NULL, pinned_at INTEGER NOT NULL, PRIMARY KEY (scope, key));
@@ -303,6 +304,48 @@ impl Db {
         });
     }
 
+    /// Moves a pinned key `delta` places in its scope's order (negative = earlier); stops at either end.
+    pub fn move_pin(&self, scope: &str, key: &str, delta: isize) {
+        self.with(|c| {
+            let tx = c.unchecked_transaction()?;
+            let rows: Vec<(String, i64)> = {
+                let mut st = tx.prepare("SELECT key, pinned_at FROM pins WHERE scope = ?1 ORDER BY pinned_at, rowid")?;
+                st.query_map(params![scope], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?
+            };
+            let Some(from) = rows.iter().position(|(k, _)| k == key) else { return Ok(()) };
+            let to = from.saturating_add_signed(delta).min(rows.len() - 1);
+            let mut keys: Vec<&str> = rows.iter().map(|(k, _)| k.as_str()).collect();
+            let moved = keys.remove(from);
+            keys.insert(to, moved);
+            // renumber in the new order from the oldest stamp: pins made later still sort after these
+            let base = rows.iter().map(|(_, t)| *t).min().unwrap_or(0);
+            for (i, k) in keys.iter().enumerate() {
+                tx.execute("UPDATE pins SET pinned_at = ?3 WHERE scope = ?1 AND key = ?2", params![scope, k, base + i as i64])?;
+            }
+            tx.commit()
+        });
+    }
+
+    /// The aliases the user gave to commands and applications: command id → alias.
+    pub fn aliases(&self) -> std::collections::HashMap<String, String> {
+        self.with(|c| {
+            let mut st = c.prepare("SELECT command_id, alias FROM aliases")?;
+            st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?.collect::<rusqlite::Result<_>>()
+        })
+        .unwrap_or_default()
+    }
+
+    /// Gives a command an alias; an empty one removes it.
+    pub fn set_alias(&self, command_id: &str, alias: &str) {
+        self.with(|c| {
+            if alias.is_empty() {
+                c.execute("DELETE FROM aliases WHERE command_id = ?1", params![command_id])
+            } else {
+                c.execute("INSERT OR REPLACE INTO aliases (command_id, alias) VALUES (?1, ?2)", params![command_id, alias])
+            }
+        });
+    }
+
     /// What the user chose for commands: `true` = enabled, `false` = disabled. Commands never touched are absent.
     pub fn command_overrides(&self) -> std::collections::HashMap<String, bool> {
         self.with(|c| {
@@ -442,6 +485,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn aliases_are_set_replaced_and_removed() {
+        let db = Db::open_in_memory().unwrap();
+        db.set_alias("app:firefox", "ff");
+        db.set_alias("builtin:clipboard", "cb");
+        db.set_alias("app:firefox", "fx");
+        assert_eq!(db.aliases().get("app:firefox").map(String::as_str), Some("fx"));
+        db.set_alias("app:firefox", "");
+        assert_eq!(db.aliases().len(), 1);
+    }
+
+    #[test]
     fn storage_is_isolated_per_extension() {
         let db = Db::open_in_memory().unwrap();
         db.local_set("a", "k", "1");
@@ -519,6 +573,18 @@ mod tests {
         assert_eq!(db.pins("a"), ["y"]);
         assert_eq!(db.pins("b"), ["z"]);
         assert!(db.pins("none").is_empty());
+        db.set_pinned("a", "x", true);
+        db.set_pinned("a", "w", true);
+        assert_eq!(db.pins("a"), ["y", "x", "w"]);
+        db.move_pin("a", "w", -1);
+        assert_eq!(db.pins("a"), ["y", "w", "x"]);
+        db.move_pin("a", "y", -1);
+        assert_eq!(db.pins("a"), ["y", "w", "x"], "the first stays first");
+        db.move_pin("a", "y", 5);
+        assert_eq!(db.pins("a"), ["w", "x", "y"], "and moving past the end stops there");
+        assert_eq!(db.pins("b"), ["z"], "other scopes are untouched");
+        db.set_pinned("a", "v", true);
+        assert_eq!(db.pins("a").last().map(String::as_str), Some("v"), "a new pin still goes last");
     }
 
     #[test]

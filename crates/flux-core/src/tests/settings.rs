@@ -47,7 +47,7 @@ fn settings_and_calculator_history_panels_have_no_launcher_section() {
         t.select(title);
         assert!(t.core.toggle_panel());
         let titles: Vec<_> = t.core.panel().unwrap().visible().iter().map(|e| e.title.clone()).collect();
-        assert_eq!(titles, ["Run"], "{title}");
+        assert_eq!(titles, ["Run", "Add to Favorites", "Set Alias", "Copy Deeplink"], "{title}");
         t.core.close_panel();
     }
     t.select("Hello");

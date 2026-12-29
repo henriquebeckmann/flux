@@ -135,16 +135,19 @@ impl Core {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
         let history = if self.history_enabled { self.db.history() } else { vec![] };
         let ids: Vec<String> = self.quicklinks.iter().map(Quicklink::command_id).collect();
-        let aliases: HashMap<&str, &str> = self.quicklinks.iter().zip(&ids).filter(|(l, _)| !l.keyword.is_empty()).map(|(l, id)| (id.as_str(), l.keyword.as_str())).collect();
+        let mut aliases: HashMap<&str, &str> = self.quicklinks.iter().zip(&ids).filter(|(l, _)| !l.keyword.is_empty()).map(|(l, id)| (id.as_str(), l.keyword.as_str())).collect();
+        aliases.extend(self.aliases.iter().map(|(id, a)| (id.as_str(), a.as_str())));
         search::search(&self.commands(), query, &history, &aliases, now)
     }
 
-    /// Splits the root list shown with nothing typed into Suggestions (the most used), Applications, Commands and
-    /// Quicklinks; each group keeps the ranking order.
+    /// Splits the root list shown with nothing typed into Favorites (in the order the user gave them), Suggestions
+    /// (the most used), Applications, Commands and Quicklinks; each other group keeps the ranking order.
     fn group_root(&mut self) {
         let used: HashSet<String> =
             if self.history_enabled { self.db.history().into_iter().filter(|(_, count, _)| *count > 0.).map(|(id, ..)| id).collect() } else { HashSet::new() };
         let mut rest = std::mem::take(&mut self.root_results);
+        let favorites: Vec<CommandInfo> = self.db.pins(ROOT_FAVORITES).iter().filter_map(|id| rest.iter().find(|c| &c.id == id).cloned()).collect();
+        rest.retain(|c| !favorites.iter().any(|f| f.id == c.id));
         let mut suggestions = vec![];
         rest.retain(|c| {
             let suggest = suggestions.len() < ROOT_SUGGESTIONS && used.contains(&c.id);
@@ -155,7 +158,7 @@ impl Core {
         });
         let (apps, rest): (Vec<_>, Vec<_>) = rest.into_iter().partition(|c| c.id.starts_with(APP_PREFIX));
         let (links, commands): (Vec<_>, Vec<_>) = rest.into_iter().partition(|c| quicklinks::id_of(&c.id).is_some());
-        for (title, group) in [("Suggestions", suggestions), ("Applications", apps), ("Commands", commands), ("Quicklinks", links)] {
+        for (title, group) in [("Favorites", favorites), ("Suggestions", suggestions), ("Applications", apps), ("Commands", commands), ("Quicklinks", links)] {
             if !group.is_empty() {
                 self.root_sections.push((title, group.len()));
                 self.root_results.extend(group);

@@ -203,9 +203,15 @@ impl Core {
         if matches!(self.screen(), Screen::Root) {
             // Ctrl+Enter on the shell row: run it detached and close, without waiting for the output
             let on_shell_row = self.root_results.get(self.selected()).is_some_and(|c| c.id == SHELL_RUN);
-            let Some(command) = self.typed_shell_command().filter(|_| on_shell_row && input.ctrl && input.key == "enter") else { return false };
-            self.record_search(&command);
-            self.pending.extend([Effect::RunShell(command), Effect::Hide]);
+            if let Some(command) = self.typed_shell_command().filter(|_| on_shell_row && input.ctrl && input.key == "enter") {
+                self.record_search(&command);
+                self.pending.extend([Effect::RunShell(command), Effect::Hide]);
+                return true;
+            }
+            // the other shortcuts of the selected row's Action Panel (favorites…) work without opening it
+            let Some(entry) = self.root_panel().and_then(|p| p.entries().iter().find(|e| e.shortcut.as_ref().is_some_and(|s| s.matches(input))).cloned()) else { return false };
+            let effects = self.run_panel_entry(entry);
+            self.pending.extend(effects);
             return true;
         }
         let Screen::View { view_id, node, .. } = self.screen() else { return false };

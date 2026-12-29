@@ -93,3 +93,15 @@ pub fn quicklink_form(link: Option<&Quicklink>) -> Native {
     let node = ViewNode::Form(FormView { title: Some(title.into()), submit_title: Some("Save".into()), fields: vec![name, kind, url, keyword], ..Default::default() });
     Native { node, actions: HashMap::new() }
 }
+
+/// The form that gives a command or an application an alias (`current`, if it has one).
+pub fn alias_form(title: &str, current: Option<&str>) -> Native {
+    let mut alias = Field::new("alias", FieldKind::Text);
+    alias.title = Some("Alias".into());
+    alias.placeholder = Some("ff".into());
+    alias.autofocus = true;
+    alias.info = Some(format!("One word that finds \u{201c}{title}\u{201d} first in the launcher. Leave it empty to remove the alias"));
+    alias.default = current.map(|a| FieldValue::Text(a.into()));
+    let node = ViewNode::Form(FormView { title: Some(format!("Alias for {title}")), submit_title: Some("Save".into()), fields: vec![alias], ..Default::default() });
+    Native { node, actions: HashMap::new() }
+}
