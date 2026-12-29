@@ -164,7 +164,9 @@ pub struct Core {
     /// Whether the extensions have announced their commands yet.
     extensions_ready: bool,
     /// A `flux run` that arrived before the extensions did.
-    pending_run: Option<String>,
+    pending_run: Option<(String, Option<String>)>,
+    /// Text for the search of the command `flux run --text` started, put in once its first screen arrives.
+    pending_query: Option<String>,
     apps: Vec<AppEntry>,
     /// Desktop-file ids the user hid in Settings.
     hidden_apps: HashSet<String>,
@@ -284,6 +286,7 @@ impl Core {
             extension_commands: vec![],
             extensions_ready: false,
             pending_run: None,
+            pending_query: None,
             apps: vec![],
             hidden_apps: HashSet::new(),
             path_commands: HashSet::new(),

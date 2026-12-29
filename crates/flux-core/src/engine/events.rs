@@ -10,8 +10,8 @@ impl Core {
                 self.extension_commands = cmds;
                 self.extensions_ready = true;
                 self.refresh_root();
-                if let Some(id) = self.pending_run.take() {
-                    return self.open_command(&id);
+                if let Some((id, text)) = self.pending_run.take() {
+                    return self.open_command(&id, text.as_deref());
                 }
             }
             RuntimeEvent::Nav(nav) => {
@@ -28,6 +28,7 @@ impl Core {
                 let changed_stack = !matches!(&nav, NavEvent::Replace { .. } | NavEvent::Update { .. } | NavEvent::FormErrors { .. } | NavEvent::SetSearch { .. });
                 let silent = matches!(&nav, NavEvent::Update { .. } | NavEvent::FormErrors { .. } | NavEvent::SetSearch { .. });
                 let top_before = self.nav.top().screen.view_id();
+                let was_loading = matches!(self.screen(), Screen::Loading { .. });
                 let out = self.nav_mut().apply(nav);
                 if let Some(e) = out.error {
                     self.error = Some(e);
@@ -45,6 +46,14 @@ impl Core {
                 }
                 if !silent && (changed_stack || was_input || matches!(self.top_node(), Some(ViewNode::Input(_)))) {
                     self.bump();
+                }
+                // the first screen of a `flux run --text` command (it replaced the loading one): its search gets the text
+                if !matches!(self.screen(), Screen::Loading { .. })
+                    && let Some(text) = self.pending_query.take()
+                    && was_loading
+                    && matches!(self.screen(), Screen::View { .. })
+                {
+                    self.set_query(&text);
                 }
             }
             RuntimeEvent::ExtensionError { extension, message } => {

@@ -39,8 +39,11 @@ pub enum DaemonCommand {
     /// Load an extension folder from outside the usual directories (`flux dev`).
     Attach(PathBuf),
     Detach(PathBuf),
-    /// Show the launcher on the root and run a command by id (`flux run system:power`).
-    Run(String),
+    /// Show the launcher on the root and run a command by id (`flux run system:power`), with text for its search.
+    Run {
+        id: String,
+        text: Option<String>,
+    },
 }
 
 /// Names and paths travel on one line: refuse anything that could break the framing.
@@ -63,7 +66,8 @@ impl DaemonCommand {
             Self::Disable(n) => format!("disable {n}"),
             Self::Attach(p) => format!("attach {}", p.display()),
             Self::Detach(p) => format!("detach {}", p.display()),
-            Self::Run(id) => format!("run {id}"),
+            Self::Run { id, text: None } => format!("run {id}"),
+            Self::Run { id, text: Some(text) } => format!("run {id} {text}"),
         }
     }
 
@@ -86,7 +90,16 @@ impl DaemonCommand {
             ("disable", a) => Self::Disable(name(a)?),
             ("attach", a) => Self::Attach(path(a)?),
             ("detach", a) => Self::Detach(path(a)?),
-            ("run", a) => Self::Run(a.filter(|id| !id.contains(char::is_whitespace)).map(String::from)?),
+            ("run", Some(a)) => {
+                let (id, text) = match a.split_once(' ') {
+                    Some((id, text)) => (id, Some(text.trim().to_string()).filter(|t| !t.is_empty())),
+                    None => (a, None),
+                };
+                if id.contains(char::is_whitespace) {
+                    return None;
+                }
+                Self::Run { id: id.into(), text }
+            }
             _ => return None,
         })
     }
@@ -226,16 +239,19 @@ mod tests {
             DaemonCommand::Disable("x".into()),
             DaemonCommand::Attach("/home/u/dev/ext with space".into()),
             DaemonCommand::Detach("/tmp/x".into()),
-            DaemonCommand::Run("system:power".into()),
+            DaemonCommand::Run { id: "system:power".into(), text: None },
+            DaemonCommand::Run { id: "builtin:clipboard".into(), text: Some("an invoice\tnumber".into()) },
         ] {
             assert_eq!(DaemonCommand::parse(&c.to_line()), Some(c.clone()), "{c:?}");
         }
         assert_eq!(DaemonCommand::parse("  toggle\n"), Some(DaemonCommand::Toggle));
         assert_eq!(DaemonCommand::parse("reboot"), None);
         // framing and traversal tricks are refused
-        for bad in ["attach relative/path", "attach", "reload ../x", "enable a/b", "disable .hidden", "show extra", "quit now", "reload \0", "run", "run two words"] {
+        for bad in ["attach relative/path", "attach", "reload ../x", "enable a/b", "disable .hidden", "show extra", "quit now", "reload \0", "run"] {
             assert_eq!(DaemonCommand::parse(bad), None, "{bad:?}");
         }
+        // after the id, the rest of the line is the text for the command's search
+        assert_eq!(DaemonCommand::parse("run two words"), Some(DaemonCommand::Run { id: "two".into(), text: Some("words".into()) }));
     }
 
     #[test]
@@ -285,7 +301,7 @@ mod tests {
 
     #[test]
     fn arguments_that_could_break_the_framing_or_are_too_long_are_refused() {
-        assert_eq!(DaemonCommand::parse("run  system:power  "), Some(DaemonCommand::Run("system:power".into())), "spaces around the argument are trimmed");
+        assert_eq!(DaemonCommand::parse("run  system:power  "), Some(DaemonCommand::Run { id: "system:power".into(), text: None }), "spaces around the argument are trimmed");
         let long = "x".repeat(4097);
         for bad in [String::new(), "   ".into(), "status".into(), "run a\rb".into(), "run a\tb".into(), "enable a\nb".into(), format!("run {long}"), format!("attach /{long}")] {
             assert_eq!(DaemonCommand::parse(&bad), None, "{bad:?}");

@@ -278,7 +278,12 @@ fn application_commands_are_handed_back_to_the_caller() {
     assert_eq!(t.run(&["daemon"]), Outcome::Gui(Gui::Daemon));
     assert_eq!(t.run(&["--dev", "daemon"]), Outcome::Gui(Gui::Daemon));
     assert_eq!(t.run(&["quit"]), Outcome::Gui(Gui::Quit));
-    assert_eq!(t.run(&["run", "system:power"]), Outcome::Gui(Gui::Run { id: "system:power".into() }));
+    assert_eq!(t.run(&["run", "system:power"]), Outcome::Gui(Gui::Run { id: "system:power".into(), text: None }));
+    assert_eq!(
+        t.run(&["run", "builtin:clipboard", "--text", " two\nlines  "]),
+        Outcome::Gui(Gui::Run { id: "builtin:clipboard".into(), text: Some("two lines".into()) }),
+        "the text is folded onto one line"
+    );
     assert_eq!(t.run(&["install-desktop"]), Outcome::Gui(Gui::InstallDesktop));
     t.run(&["create", "devproj"]);
     let dir = t.work().join("devproj");

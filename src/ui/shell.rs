@@ -60,10 +60,10 @@ pub fn hide_from_window(core: &Entity<Core>, window: &mut Window, cx: &mut Conte
 }
 
 /// `flux run <id>`: the launcher on the root, with that command already open.
-pub fn run(cx: &mut App, id: &str) {
+pub fn run(cx: &mut App, id: &str, text: Option<&str>) {
     show(cx);
     let effects = core(cx).update(cx, |core, cx| {
-        let effects = core.open_command(id);
+        let effects = core.open_command(id, text);
         cx.notify();
         effects
     });

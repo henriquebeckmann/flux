@@ -4,6 +4,7 @@
 flux              # toggle: show/hide (starts the daemon if it is not running)
 flux show | hide | toggle
 flux run <id>     # open a command straight away, e.g. flux run system:power
+flux run <id> --text "…"   # …with that text in its search (or in a quicklink's {query})
 flux daemon       # start in the background without showing the window
 flux quit         # stop the daemon (also: "Quit Flux" in the launcher)
 flux --dev ...    # reload extensions when their files change
@@ -36,6 +37,12 @@ A shortcut can open one command instead of the launcher: `flux run system:power`
 `hl.bind("SUPER + X", hl.dsp.exec_cmd("flux run system:power"))`). The launcher goes to a blank root and runs the command as if
 Enter was pressed on it, so a manifest `confirm` still asks first. The ids are the extension and command names
 (`flux list`), plus `builtin:clipboard`, `builtin:shell`, `builtin:quicklinks`, `builtin:settings`… An unknown id shows an error in the launcher.
+The easiest way to get one: select the item in the launcher (an app, a command, a quicklink) and run **Copy Deeplink** from its
+Action Panel (Ctrl+K); it copies the whole `flux run <id>` line.
+
+`--text` fills the search of the screen the command opens, once it is there (an extension hears it as a search change):
+`flux run builtin:clipboard --text invoice` opens Clipboard History filtered by "invoice". For a quicklink the text is its
+`{query}`: `flux run quicklink:3 --text rust` opens the link straight away. Commands without a screen ignore it.
 
 If the portal is missing, Flux logs one warning and keeps working through the CLI.
 

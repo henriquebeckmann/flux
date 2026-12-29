@@ -129,6 +129,9 @@ pub enum Cmd {
     /// Open a command straight away, e.g. `flux run system:power` (ids: `flux list`); for a keyboard shortcut
     Run {
         command: String,
+        /// Text for the command's search (or a quicklink's {query}), e.g. `flux run builtin:clipboard --text invoice`
+        #[arg(long)]
+        text: Option<String>,
     },
     /// Create the desktop entry the global-shortcut portal needs
     InstallDesktop,
@@ -150,9 +153,10 @@ pub enum Gui {
     Daemon,
     Quit,
     InstallDesktop,
-    /// `flux run <id>`: shows the launcher on that command; the caller starts or joins the daemon.
+    /// `flux run <id> [--text …]`: shows the launcher on that command; the caller starts or joins the daemon.
     Run {
         id: String,
+        text: Option<String>,
     },
     /// `flux dev <path>`: the folder is validated; the caller starts or joins the daemon.
     Dev {
@@ -250,7 +254,11 @@ pub fn dispatch(cmd: Option<Cmd>, env: &mut Env) -> Outcome {
         Some(Cmd::Hide) => return Outcome::Gui(Gui::Hide),
         Some(Cmd::Daemon) => return Outcome::Gui(Gui::Daemon),
         Some(Cmd::Quit) => return Outcome::Gui(Gui::Quit),
-        Some(Cmd::Run { command }) => return Outcome::Gui(Gui::Run { id: command }),
+        Some(Cmd::Run { command, text }) => {
+            // the text travels on one protocol line
+            let text = text.map(|t| t.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|t| !t.is_empty());
+            return Outcome::Gui(Gui::Run { id: command, text });
+        }
         Some(Cmd::InstallDesktop) => return Outcome::Gui(Gui::InstallDesktop),
         Some(Cmd::Dev { path }) => match commands::dev_prepare(env, &path) {
             Ok(dir) => return Outcome::Gui(Gui::Dev { dir }),

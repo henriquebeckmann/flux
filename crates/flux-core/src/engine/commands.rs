@@ -40,9 +40,11 @@ impl Core {
 
     /// `flux run <id>`: back to a blank root, then the command as if Enter was pressed on it. A command of an
     /// extension that is not loaded yet waits for the extensions instead of failing.
-    pub fn open_command(&mut self, id: &str) -> Vec<Effect> {
+    /// `flux run <id> [--text …]`: goes back to a clean root and runs the command. `text` goes into the search of the
+    /// screen it opens (once the screen is there), or into a quicklink's `{query}`; a command with no screen ignores it.
+    pub fn open_command(&mut self, id: &str, text: Option<&str>) -> Vec<Effect> {
         if !self.extensions_ready && !self.commands().iter().any(|c| c.id == id) {
-            self.pending_run = Some(id.to_string());
+            self.pending_run = Some((id.to_string(), text.map(String::from)));
             return vec![];
         }
         for closed in self.nav_mut().reset() {
@@ -53,7 +55,22 @@ impl Core {
         self.filter_menu = None;
         self.confirm = None;
         self.set_query("");
-        self.run_command(id)
+        self.pending_query = None;
+        let text = text.filter(|t| !t.is_empty());
+        if let Some((link, text)) = quicklinks::id_of(id).and_then(|q| self.quicklinks.iter().find(|l| l.id == q).cloned()).zip(text) {
+            self.record_use(id);
+            let effects = self.open_quicklink(&link, text);
+            return self.finish(effects);
+        }
+        let effects = self.run_command(id);
+        if let Some(text) = text {
+            match self.screen() {
+                Screen::Loading { .. } => self.pending_query = Some(text.to_string()),
+                Screen::View { .. } => self.set_query(text),
+                Screen::Root => {}
+            }
+        }
+        effects
     }
 
     pub fn run_command(&mut self, id: &str) -> Vec<Effect> {
@@ -62,6 +79,7 @@ impl Core {
 
     /// Runs a command; `ask` lets its manifest's `confirm` stop it first (the popup runs it again with `ask` off).
     fn start_command(&mut self, id: &str, ask: bool) -> Vec<Effect> {
+        self.pending_query = None; // meant for the command `flux run` started, not this one
         if id == CALC_RESULT {
             let Some((_, result)) = self.calc_row.clone() else { return vec![] };
             self.panel = None;
