@@ -82,7 +82,7 @@ pub fn quicklink_form(link: Option<&Quicklink>) -> Native {
     let mut url = Field::new("url", FieldKind::Text);
     url.title = Some("Link".into());
     url.placeholder = Some("https://github.com/search?q={query}".into());
-    url.info = Some("http, https or mailto. Placeholders: {query} is what you type after the keyword, {clipboard} the last text you copied, {date} today (YYYY-MM-DD)".into());
+    url.info = Some("http, https or mailto. Placeholders: {query} is what you type after the keyword, {clipboard} the last text you copied, {date} today (YYYY-MM-DD), {time}, {datetime}, {day}, {uuid}".into());
     url.required = true;
     url.default = link.map(|l| FieldValue::Text(l.url.clone()));
     let mut keyword = Field::new("keyword", FieldKind::Text);

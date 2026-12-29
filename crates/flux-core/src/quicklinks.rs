@@ -1,5 +1,5 @@
 //! Quicklinks: named URLs, optionally with a keyword, opened from the launcher. The link may carry
-//! placeholders (`{query}`, `{clipboard}`, `{date}`) that are filled in when it is opened.
+//! placeholders (`{query}`, `{clipboard}`, `{date}`…, see [`crate::template`]) that are filled in when it is opened.
 
 /// Prefix of the command ids of quicklinks (`quicklink:7`).
 pub const ID_PREFIX: &str = "quicklink:";
@@ -44,11 +44,11 @@ impl Quicklink {
 
     /// Whether the link has a `{query}` (or `{argument}`) placeholder, i.e. text typed after the keyword goes into it.
     pub fn takes_query(&self) -> bool {
-        placeholders(&self.url).any(|p| p == Placeholder::Query)
+        tokens(&self.url).any(|t| t == Token::Argument(String::new()))
     }
 
     pub fn needs_clipboard(&self) -> bool {
-        placeholders(&self.url).any(|p| p == Placeholder::Clipboard)
+        tokens(&self.url).any(|t| t == Token::Clipboard)
     }
 }
 
@@ -87,84 +87,13 @@ pub fn id_of(command_id: &str) -> Option<i64> {
     command_id.strip_prefix(ID_PREFIX)?.parse().ok()
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Placeholder {
-    Query,
-    Clipboard,
-    Date,
-}
-
-fn placeholder(name: &str) -> Option<Placeholder> {
-    match name.trim().to_ascii_lowercase().as_str() {
-        "query" | "argument" => Some(Placeholder::Query),
-        "clipboard" => Some(Placeholder::Clipboard),
-        "date" => Some(Placeholder::Date),
-        _ => None,
-    }
-}
-
-/// Splits the link into literal text and placeholders; `{unknown}` stays literal.
-fn parts(url: &str) -> Vec<(&str, Option<Placeholder>)> {
-    let mut out = vec![];
-    let mut rest = url;
-    while let Some(open) = rest.find('{') {
-        let Some(len) = rest[open..].find('}') else { break };
-        match placeholder(&rest[open + 1..open + len]) {
-            Some(p) => {
-                if open > 0 {
-                    out.push((&rest[..open], None));
-                }
-                out.push((&rest[open..=open + len], Some(p)));
-                rest = &rest[open + len + 1..];
-            }
-            None => {
-                out.push((&rest[..=open], None));
-                rest = &rest[open + 1..];
-            }
-        }
-    }
-    if !rest.is_empty() {
-        out.push((rest, None));
-    }
-    out
-}
-
-fn placeholders(url: &str) -> impl Iterator<Item = Placeholder> + '_ {
-    parts(url).into_iter().filter_map(|(_, p)| p)
-}
-
-/// What the placeholders become.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Context<'a> {
-    pub query: &'a str,
-    pub clipboard: &'a str,
-    /// `YYYY-MM-DD`.
-    pub date: &'a str,
-}
-
-/// Percent-encodes everything but the unreserved characters, so a value never breaks the link around it.
-fn encode(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for b in text.bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => out.push(b as char),
-            _ => out.push_str(&format!("%{b:02X}")),
-        }
-    }
-    out
-}
+/// What the placeholders become (shared with snippets).
+pub use crate::template::Context;
+use crate::template::{Token, tokens};
 
 /// The link with its placeholders filled in (values encoded).
 pub fn expand(url: &str, ctx: &Context) -> String {
-    parts(url)
-        .into_iter()
-        .map(|(text, p)| match p {
-            None => text.to_string(),
-            Some(Placeholder::Query) => encode(ctx.query.trim()),
-            Some(Placeholder::Clipboard) => encode(ctx.clipboard.trim()),
-            Some(Placeholder::Date) => encode(ctx.date),
-        })
-        .collect()
+    crate::template::expand(url, ctx, true)
 }
 
 /// `keyword rest of the search` (or `name rest of the search`) → the quicklink and `rest of the search`. The
@@ -225,7 +154,7 @@ mod tests {
 
     #[test]
     fn placeholders_are_filled_in_and_encoded() {
-        let ctx = Context { query: " rust & lua ", clipboard: "a/b", date: "2026-12-04" };
+        let ctx = Context { query: " rust & lua ", clipboard: "a/b", now: "2026-12-04 10:00:00", ..Default::default() };
         assert_eq!(expand("https://x.dev/s?q={query}", &ctx), "https://x.dev/s?q=rust%20%26%20lua");
         assert_eq!(expand("https://x.dev/{Argument}/{clipboard}/{ date }", &ctx), "https://x.dev/rust%20%26%20lua/a%2Fb/2026-12-04");
         assert_eq!(expand("https://x.dev/{nope}/{query", &ctx), "https://x.dev/{nope}/{query", "unknown or unclosed braces stay");

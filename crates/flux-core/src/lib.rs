@@ -24,6 +24,7 @@ pub mod quicklinks;
 mod reset_policy;
 mod search;
 pub mod shell;
+pub mod template;
 mod visible;
 mod watch;
 

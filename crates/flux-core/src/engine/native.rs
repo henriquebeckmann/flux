@@ -256,7 +256,7 @@ impl Core {
             String::new()
         };
         let date = shell::local_time(now_secs(), self.utc_offset);
-        let url = quicklinks::expand(&link.url, &quicklinks::Context { query: typed, clipboard: &clipboard, date: &date[..10.min(date.len())] });
+        let url = quicklinks::expand(&link.url, &quicklinks::Context { query: typed, clipboard: &clipboard, now: &date, ..Default::default() });
         let mut effects = self.open_url(&url);
         if !effects.is_empty() {
             effects.push(Effect::Hide);
