@@ -174,6 +174,19 @@ fn parse(id: &str, path: &Path, text: &str, env: &Env, icons: &IconIndex) -> Opt
     })
 }
 
+/// The names of the executable files in the `PATH` directories: what can start a shell command line.
+pub fn path_commands() -> HashSet<String> {
+    use std::os::unix::fs::PermissionsExt;
+    let Some(path) = std::env::var_os("PATH") else { return HashSet::new() };
+    std::env::split_paths(&path)
+        .filter_map(|dir| std::fs::read_dir(dir).ok())
+        .flatten()
+        .flatten()
+        .filter(|e| std::fs::metadata(e.path()).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0))
+        .filter_map(|e| e.file_name().into_string().ok())
+        .collect()
+}
+
 pub(crate) fn executable_exists(cmd: &str) -> bool {
     if cmd.contains('/') {
         return Path::new(cmd).is_file();

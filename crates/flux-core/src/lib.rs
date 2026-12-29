@@ -75,6 +75,8 @@ const SETTING_ERROR_SOUND: &str = "error_sound";
 const SETTING_ROOT_SUBTITLES: &str = "root_subtitles";
 /// The calculator's result row at the top of the root search.
 pub const CALC_RESULT: &str = "calc:result";
+/// The root row that runs what is typed as a shell command, offered when its first word is a program in the `PATH`.
+pub const SHELL_RUN: &str = "shell:run";
 /// Prefix of the command ids of installed applications (`app:firefox.desktop`).
 const APP_PREFIX: &str = "app:";
 /// How many of the most used commands head the root list under "Suggestions".
@@ -161,6 +163,8 @@ pub struct Core {
     apps: Vec<AppEntry>,
     /// Desktop-file ids the user hid in Settings.
     hidden_apps: HashSet<String>,
+    /// The programs in the `PATH`, to tell a typed shell command from a search.
+    path_commands: HashSet<String>,
     /// What the user chose for extension commands (`true` = on). Commands not in it follow `disabled_by_default`.
     command_overrides: HashMap<String, bool>,
     /// The open "Commands" screen of an extension: (view id, extension name).
@@ -275,6 +279,7 @@ impl Core {
             pending_run: None,
             apps: vec![],
             hidden_apps: HashSet::new(),
+            path_commands: HashSet::new(),
             command_overrides: HashMap::new(),
             commands_view: None,
             calc_row: None,

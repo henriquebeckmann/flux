@@ -65,7 +65,7 @@ fn shell_detail(history: &crate::shell::History, e: &crate::shell::Entry) -> Ite
 }
 
 /// The program a command line starts: its first word, past leading `VAR=value` assignments.
-fn cli_of(command: &str) -> &str {
+pub(crate) fn cli_of(command: &str) -> &str {
     let is_assignment = |w: &str| w.split_once('=').is_some_and(|(name, _)| !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'));
     let mut words = command.split_whitespace();
     let first = words.clone().next().unwrap_or("");

@@ -115,10 +115,11 @@ pub fn apply_one(effect: Effect, cx: &mut App) {
 /// Reads the installed applications in the background and hands them to the core.
 pub fn rescan_apps(cx: &mut App) {
     let core = cx.global::<Shell>().core.clone();
-    let scan = cx.background_executor().spawn(async { flux_platform::apps::scan() });
+    let scan = cx.background_executor().spawn(async { (flux_platform::apps::scan(), flux_platform::apps::path_commands()) });
     cx.spawn(async move |cx| {
-        let apps = scan.await;
+        let (apps, path_commands) = scan.await;
         core.update(cx, |core, cx| {
+            core.set_path_commands(path_commands);
             core.set_apps(apps);
             cx.notify();
         });

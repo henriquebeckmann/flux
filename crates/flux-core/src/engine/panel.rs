@@ -135,6 +135,13 @@ impl Core {
                         entry(None, "Copy Expression and Result", None, None, PanelTarget::CopyAndClose(format!("{expr} = {result}"))),
                     ]);
                 }
+                if let (SHELL_RUN, Some(command)) = (cmd.id.as_str(), self.typed_shell_command()) {
+                    return ActionPanelModel::new(vec![
+                        entry(None, "Run and Show Output", None, Some(Shortcut::new("enter")), PanelTarget::RunCommand(SHELL_RUN.into())),
+                        entry(None, "Run in Background", None, Some(Shortcut::new("enter").ctrl()), PanelTarget::RunShell(command.clone())),
+                        entry(None, "Copy Command", None, None, PanelTarget::CopyAndClose(command)),
+                    ]);
+                }
                 let app = self.app(&cmd.id);
                 let mut entries = vec![match app {
                     Some(a) => entry(None, "Open", Some(&cmd.title), Some(Shortcut::new("enter")), PanelTarget::LaunchApp { app_id: a.id.clone(), action: None }),
@@ -237,6 +244,7 @@ impl Core {
             PanelTarget::Quit => vec![Effect::Quit],
             PanelTarget::SubmitForm => self.form_submit(),
             PanelTarget::CopyAndClose(text) => vec![Effect::CopyText(text), Effect::Hide],
+            PanelTarget::RunShell(command) => vec![Effect::RunShell(command), Effect::Hide],
             PanelTarget::TogglePin => {
                 self.toggle_pin();
                 vec![]

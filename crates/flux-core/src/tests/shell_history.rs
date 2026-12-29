@@ -162,3 +162,70 @@ fn shell_history_that_arrives_late_keeps_the_search() {
     t.core.set_shell_history(shell_history(&["ls -la", "pwd"]));
     assert_eq!(shell_titles(&t), ["ls -la"]);
 }
+
+fn with_path(t: &mut T, programs: &[&str]) {
+    t.core.set_path_commands(programs.iter().map(|p| p.to_string()).collect());
+}
+
+fn root_titles(t: &T) -> Vec<String> {
+    (0..t.core.item_count()).filter_map(|i| t.core.item(i)).map(|i| i.title).collect()
+}
+
+#[test]
+fn a_program_typed_on_the_root_offers_to_run_the_line_before_the_search_quicklinks() {
+    let mut t = T::new(60);
+    with_path(&mut t, &["killall", "ls"]);
+    create_quicklink(&mut t, "Google", "https://google.com/?q={query}", "");
+    t.core
+        .db
+        .save_quicklink(Some(1), &Quicklink { id: 1, name: "Google".into(), url: "https://google.com/?q={query}".into(), keyword: String::new(), kind: quicklinks::Kind::Search });
+    t.core.reload_quicklinks();
+
+    t.core.set_query("killall quickshell");
+    let titles = root_titles(&t);
+    let run = titles.iter().position(|s| s == "Run \u{201c}killall quickshell\u{201d}").expect("offered");
+    let search = titles.iter().position(|s| s.starts_with("Search Google")).expect("search still offered");
+    assert!(run < search, "{titles:?}");
+    assert_eq!((t.core.selected(), run), (0, 0), "a line with arguments comes first");
+    assert_eq!(t.core.item(run).unwrap().accessories[0].text.as_deref(), Some("Shell"));
+    assert_eq!(t.core.primary_action_title().as_deref(), Some("Run Command"));
+
+    t.core.set_query("firefox");
+    assert!(!root_titles(&t).iter().any(|s| s.starts_with("Run \u{201c}")), "not a program in the PATH");
+    with_path(&mut t, &["killall", "ls", "settings"]);
+    t.core.set_query("settings");
+    let titles = root_titles(&t);
+    assert_eq!(titles.first().map(String::as_str), Some("Settings"), "a lone word lists the matches first: {titles:?}");
+    assert!(titles.contains(&"Run \u{201c}settings\u{201d}".to_string()));
+    t.core.set_query("LANG=C ls -la");
+    assert!(root_titles(&t).contains(&"Run \u{201c}LANG=C ls -la\u{201d}".to_string()), "assignments before the program are skipped");
+}
+
+#[test]
+fn enter_on_the_shell_row_shows_the_output_and_ctrl_enter_runs_it_in_the_background() {
+    let mut t = T::new(60);
+    with_path(&mut t, &["echo"]);
+    t.core.set_query("echo hi");
+    let effects = t.core.activate();
+    let [Effect::ExecShell { command, .. }] = effects.as_slice() else { panic!("{effects:?}") };
+    assert_eq!(command, "echo hi");
+    assert!(matches!(t.core.top_node(), Some(ViewNode::Detail(d)) if d.is_loading), "the output screen, loading");
+    assert!(t.core.db.history().iter().all(|(id, ..)| id != SHELL_RUN), "a typed command is not a suggestion");
+
+    t.core.back();
+    t.core.set_query("echo bye");
+    assert!(t.core.trigger_shortcut(&KeyInput { key: "enter".into(), ctrl: true, ..Default::default() }));
+    assert_eq!(t.core.take_effects(), [Effect::RunShell("echo bye".into()), Effect::Hide]);
+}
+
+#[test]
+fn the_actions_of_the_shell_row() {
+    let mut t = T::new(60);
+    with_path(&mut t, &["echo"]);
+    t.core.set_query("echo hi");
+    assert!(t.core.toggle_panel());
+    let entries: Vec<_> = t.core.panel().unwrap().visible().iter().map(|e| (e.title.clone(), e.shortcut.as_ref().map(|s| s.to_string()))).collect();
+    assert_eq!(entries, [("Run and Show Output".into(), Some("enter".into())), ("Run in Background".into(), Some("ctrl+enter".into())), ("Copy Command".into(), None)]);
+    t.core.panel_mut().unwrap().select_next();
+    assert_eq!(t.core.run_panel_selected(), [Effect::RunShell("echo hi".into()), Effect::Hide]);
+}

@@ -188,6 +188,7 @@ impl Core {
                     Some(l) if l.kind == quicklinks::Kind::Search => Some("Search"),
                     Some(_) => Some("Quicklink"),
                     None if c.id == CALC_RESULT => None,
+                    None if c.id == SHELL_RUN => Some("Shell"),
                     None if c.id.starts_with(APP_PREFIX) => Some("Application"),
                     None => Some("Command"),
                 };
@@ -321,6 +322,8 @@ impl Core {
                     "Open"
                 } else if c.id == CALC_RESULT {
                     "Copy"
+                } else if c.id == SHELL_RUN {
+                    "Run Command"
                 } else {
                     "Run"
                 }

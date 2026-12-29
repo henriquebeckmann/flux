@@ -29,6 +29,8 @@ pub enum PanelTarget {
     },
     /// Pin or unpin the selected item of a pinnable view.
     TogglePin,
+    /// Run a shell command detached and close the launcher.
+    RunShell(String),
 }
 
 #[derive(Debug, Clone, PartialEq)]

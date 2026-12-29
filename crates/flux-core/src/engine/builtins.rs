@@ -45,7 +45,7 @@ pub(crate) fn category_tint(id: &str, icon: &str) -> Option<&'static str> {
         BUILTIN_SETTINGS | BUILTIN_EXTENSIONS => "blue",
         BUILTIN_CLIPBOARD | BUILTIN_EMOJIS => "green",
         BUILTIN_QUICKLINKS | BUILTIN_QUICKLINK_CREATE | BUILTIN_CALCULATOR => "orange",
-        BUILTIN_SHELL | BUILTIN_SHELL_EXEC => manage::SHELL_TILE,
+        BUILTIN_SHELL | BUILTIN_SHELL_EXEC | SHELL_RUN => manage::SHELL_TILE,
         BUILTIN_RELOAD => "gray",
         BUILTIN_QUIT => "red",
         _ => match icon {
@@ -109,6 +109,20 @@ impl Core {
         all
     }
 
+    /// Replaces the programs in the `PATH`: typing one of them offers to run the line as a shell command.
+    pub fn set_path_commands(&mut self, commands: HashSet<String>) {
+        self.path_commands = commands;
+        self.refresh_root();
+    }
+
+    /// The typed line, when it looks like a shell command: its program is in the `PATH` (or is a path to a file).
+    pub(crate) fn typed_shell_command(&self) -> Option<String> {
+        let typed = self.query().trim();
+        let program = manage::cli_of(typed);
+        let runnable = self.path_commands.contains(program) || (program.contains('/') && std::path::Path::new(program).is_file());
+        (!typed.is_empty() && runnable).then(|| typed.to_string())
+    }
+
     /// Replaces the list of installed applications shown in the root search.
     pub fn set_apps(&mut self, apps: Vec<AppEntry>) {
         self.apps = apps;
@@ -170,6 +184,27 @@ impl Core {
             self.root_results.retain(|c| c.id != id);
             self.root_results.insert(0, CommandInfo { title: format!("{}: {rest}", link.name), subtitle: Some(quicklinks::expand(&link.url, &ctx)), ..quicklink_command(link) });
             at_top = Some(link.id);
+        }
+        if self.nav.is_root()
+            && let Some(command) = self.typed_shell_command()
+        {
+            let row = CommandInfo {
+                id: SHELL_RUN.into(),
+                title: format!("Run \u{201c}{command}\u{201d}"),
+                subtitle: Some("Runs with your shell and shows the output".into()),
+                icon: Some("terminal".into()),
+                mode: CommandMode::NoView,
+                extension: None,
+                confirm: None,
+                disabled_by_default: false,
+            };
+            // a line with arguments ("killall quickshell") is a command: first, ahead of the loose fuzzy matches; a lone
+            // word ("htop") may as well be an app or a command of the launcher, so it goes after the matches
+            if command.contains(char::is_whitespace) {
+                self.root_results.insert(usize::from(at_top.is_some()), row);
+            } else {
+                self.root_results.push(row);
+            }
         }
         if !typed.is_empty() {
             // Search quicklinks are offered for anything typed, after the matches

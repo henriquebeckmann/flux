@@ -68,6 +68,14 @@ impl Core {
             self.filter_menu = None;
             return self.finish(vec![Effect::CopyText(result), Effect::Hide]);
         }
+        if id == SHELL_RUN {
+            // what is typed, run like Execute Shell Command does: the output on its own screen
+            let Some(command) = self.typed_shell_command() else { return vec![] };
+            self.panel = None;
+            self.filter_menu = None;
+            let view = self.push_native("Output", manage::shell_output(&command, None));
+            return self.finish(vec![Effect::ExecShell { view, command }]);
+        }
         let Some(cmd) = self.commands().into_iter().find(|c| c.id == id) else {
             self.error = Some(format!("unknown command: {id}"));
             return vec![];
@@ -192,6 +200,14 @@ impl Core {
     /// Runs the action bound to `input`: view key bindings first, then the selected item's actions
     /// (enter, ctrl+enter, custom shortcuts). Effects of native actions are in [`Core::take_effects`].
     pub fn trigger_shortcut(&mut self, input: &KeyInput) -> bool {
+        if matches!(self.screen(), Screen::Root) {
+            // Ctrl+Enter on the shell row: run it detached and close, without waiting for the output
+            let on_shell_row = self.root_results.get(self.selected()).is_some_and(|c| c.id == SHELL_RUN);
+            let Some(command) = self.typed_shell_command().filter(|_| on_shell_row && input.ctrl && input.key == "enter") else { return false };
+            self.record_search(&command);
+            self.pending.extend([Effect::RunShell(command), Effect::Hide]);
+            return true;
+        }
         let Screen::View { view_id, node, .. } = self.screen() else { return false };
         let view_id = *view_id;
         if let Some(kb) = node.events().and_then(|e| e.key_bindings.iter().find(|k| k.shortcut.matches(input))) {
