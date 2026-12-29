@@ -25,6 +25,7 @@ pub mod quicklinks;
 mod reset_policy;
 mod search;
 pub mod shell;
+pub mod snippets;
 pub mod template;
 mod visible;
 mod watch;
@@ -71,6 +72,8 @@ const BUILTIN_QUICKLINKS: &str = "builtin:quicklinks";
 const BUILTIN_QUICKLINK_CREATE: &str = "builtin:quicklink-create";
 const BUILTIN_CUSTOM_COMMANDS: &str = "builtin:custom-commands";
 const BUILTIN_CUSTOM_COMMAND_CREATE: &str = "builtin:custom-command-create";
+const BUILTIN_SNIPPETS: &str = "builtin:snippets";
+const BUILTIN_SNIPPET_CREATE: &str = "builtin:snippet-create";
 const SETTING_HISTORY: &str = "usage_history";
 const SETTING_SHELL_DETAIL: &str = "shell_history_detail";
 const SETTING_CLIPBOARD_DETAIL: &str = "clipboard_history_detail";
@@ -164,6 +167,13 @@ enum NativeForm {
     CustomCommand(Option<i64>),
     /// Ask for the arguments of this custom command, then run it.
     CustomArgs(i64),
+    /// Create a snippet (`None`) or change the one in that file.
+    Snippet(Option<String>),
+    /// Ask for the arguments of the snippet in `file`, then paste it (or copy it).
+    SnippetArgs {
+        file: String,
+        paste: bool,
+    },
 }
 
 /// A destructive action waiting for the user's answer.
@@ -263,6 +273,13 @@ pub struct Core {
     custom_commands: Vec<custom_commands::CustomCommand>,
     /// The open Search Custom Commands screen.
     custom_view: Option<u64>,
+    snippets: Vec<snippets::Snippet>,
+    /// Snippet files that could not be read, shown in Search Snippets.
+    snippet_errors: Vec<String>,
+    /// Where the snippet files are (`None` until `start` sets it, or a test does).
+    snippets_dir: Option<std::path::PathBuf>,
+    /// The open Search Snippets screen.
+    snippets_view: Option<u64>,
     /// The aliases given to commands and applications: command id → alias.
     aliases: HashMap<String, String>,
     /// The open Quicklinks screen.
@@ -303,6 +320,7 @@ impl Core {
         core.logs = Arc::new(ExtLogs::with_files(config.log_dir.clone()));
         core.data_root = Some(data_root);
         core.log_dir = Some(config.log_dir.clone());
+        core.set_snippets_dir(config.data_dir.join("snippets"));
         Ok((core, rx))
     }
 
@@ -367,6 +385,10 @@ impl Core {
             quicklinks: vec![],
             custom_commands: vec![],
             custom_view: None,
+            snippets: vec![],
+            snippet_errors: vec![],
+            snippets_dir: None,
+            snippets_view: None,
             aliases: HashMap::new(),
             quicklinks_view: None,
             utc_offset: 0,

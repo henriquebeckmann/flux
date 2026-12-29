@@ -21,6 +21,22 @@ impl Core {
                 }
             }
             NativeAction::CreateCustomCommand => self.open_custom_form(None),
+            NativeAction::PasteSnippet(file) => self.use_snippet_file(&file, true),
+            NativeAction::CopySnippet(file) => self.use_snippet_file(&file, false),
+            NativeAction::CreateSnippet => self.open_snippet_form(None),
+            NativeAction::EditSnippet(file) => {
+                if let Some(s) = self.snippet(&file) {
+                    self.open_snippet_form(Some(&s));
+                }
+            }
+            NativeAction::DuplicateSnippet(file) => self.duplicate_snippet(&file),
+            NativeAction::DeleteSnippet(file) => self.delete_snippet(&file),
+            NativeAction::OpenSnippetsFolder => {
+                if let Some(dir) = &self.snippets_dir {
+                    self.pending.push(Effect::OpenPath(dir.display().to_string()));
+                    self.pending.push(Effect::Hide);
+                }
+            }
             NativeAction::EditCustomCommand(id) => {
                 if let Some(cmd) = self.custom_command(id) {
                     self.open_custom_form(Some(&cmd));

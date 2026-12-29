@@ -16,6 +16,9 @@ impl Core {
                 if self.custom_view == Some(view_id) {
                     self.custom_view = None;
                 }
+                if self.snippets_view == Some(view_id) {
+                    self.snippets_view = None;
+                }
                 if self.apps_view == Some(view_id) {
                     self.apps_view = None;
                 }
@@ -146,6 +149,10 @@ impl Core {
             let effects = self.open_quicklink(&link, &typed.unwrap_or_default());
             return self.finish(effects);
         }
+        if let Some(s) = snippets::file_of(id).and_then(|f| self.snippet(f)) {
+            let effects = self.use_snippet(&s, true);
+            return self.finish(effects);
+        }
         if let Some(cmd) = custom_commands::id_of(id).and_then(|i| self.custom_command(i)) {
             let values = self.typed_custom_argument(&cmd).into_iter().collect();
             let effects = self.run_custom(&cmd, values);
@@ -185,6 +192,14 @@ impl Core {
             }
             BUILTIN_QUICKLINK_CREATE => {
                 self.open_quicklink_form(None);
+                vec![]
+            }
+            BUILTIN_SNIPPETS => {
+                self.open_snippets();
+                vec![]
+            }
+            BUILTIN_SNIPPET_CREATE => {
+                self.open_snippet_form(None);
                 vec![]
             }
             BUILTIN_CUSTOM_COMMANDS => {

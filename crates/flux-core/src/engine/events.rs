@@ -123,6 +123,7 @@ impl Core {
     /// clean root because it had been hidden for at least `reset_after`.
     pub fn on_show(&mut self, now: Instant) -> bool {
         self.flush_calc();
+        self.load_snippets(); // the files may have been edited while the launcher was hidden
         let reset = self.hidden_since.take().is_some_and(|t| now.duration_since(t) >= self.reset_after);
         if reset {
             let closed = self.nav_mut().reset();

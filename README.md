@@ -34,5 +34,12 @@ a form. Each one either shows its output (exit code, Run Again) or runs in the b
 lists them with the script: Enter run · Ctrl+E edit · Ctrl+D duplicate · Ctrl+N create · Action Panel to delete.
 `flux run custom:<id> --text …` passes the text as `$1`.
 
+Snippets: one Markdown file each in `~/.local/share/flux/snippets/` (edit them in any editor; the launcher rereads the
+folder whenever it opens), with an optional frontmatter (`name`, `keyword`). **Create Snippet** writes one. Find it by
+name or keyword: Enter pastes it into the window behind the launcher (`wl-copy` + `wtype`; without `wtype` it is only
+copied and a notification says so), Ctrl+Enter copies. The text may use the quicklink placeholders plus
+`{argument name="Who"}` (asked in a form first) and `{cursor}`. **Search Snippets** lists them with their text:
+Enter paste · Ctrl+Enter copy · Ctrl+E edit · Ctrl+D duplicate · Ctrl+N create · Action Panel to delete or open the folder.
+
 Extensions in `extensions/`: files, processes, pass, system, timers. `demo` and `github` are examples that only load with `--dev` and are not installed.
 Docs: [extensions](docs/extensions.md) · [components](docs/ui-components.md) · [reactivity](docs/reactivity.md) · [http](docs/http.md) · [security](docs/security.md) · [permissions](docs/permissions.md) · [protocol](docs/protocol.md) · [lifecycle](docs/lifecycle.md) · [API versioning](docs/api-versioning.md) · [resources](docs/resources.md) · [installing](docs/distribution.md) · [daemon & global shortcut](docs/daemon.md) · [adding APIs](docs/adding-apis.md).

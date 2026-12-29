@@ -19,6 +19,7 @@ mod permissions;
 mod quicklink;
 mod settings;
 mod shell_history;
+mod snippets;
 mod views;
 
 struct T {

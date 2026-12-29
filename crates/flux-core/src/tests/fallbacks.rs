@@ -57,8 +57,8 @@ fn fallbacks_are_switched_and_ordered_in_settings_and_remembered() {
 
     t.core.open_command("builtin:settings", None);
     t.core.back();
-    t.core.set_query("pix");
-    assert_eq!(t.titles(), ["Search Clipboard History for \"pix\""], "Google is off now");
+    t.core.set_query("qzqz");
+    assert_eq!(t.titles(), ["Search Clipboard History for \"qzqz\""], "Google is off now");
     assert!(t.core.db.setting(SETTING_FALLBACKS).is_some_and(|s| s.starts_with("fallback:builtin:clipboard=on")));
 }
 

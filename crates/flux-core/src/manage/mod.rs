@@ -17,6 +17,7 @@ mod extension_screens;
 mod quicklink_screens;
 mod settings_screens;
 mod shell_screens;
+mod snippet_screens;
 
 pub use calculator_screen::*;
 pub use clipboard_screens::*;
@@ -26,6 +27,7 @@ pub use extension_screens::*;
 pub use quicklink_screens::*;
 pub use settings_screens::*;
 pub use shell_screens::*;
+pub use snippet_screens::*;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum NativeAction {
@@ -58,6 +60,14 @@ pub enum NativeAction {
     EditCustomCommand(i64),
     DuplicateCustomCommand(i64),
     DeleteCustomCommand(i64),
+    /// Expand a snippet (asking for its arguments first) and paste it into the window behind, or only copy it.
+    PasteSnippet(String),
+    CopySnippet(String),
+    CreateSnippet,
+    EditSnippet(String),
+    DuplicateSnippet(String),
+    DeleteSnippet(String),
+    OpenSnippetsFolder,
     SetFallbackEnabled {
         id: String,
         enabled: bool,

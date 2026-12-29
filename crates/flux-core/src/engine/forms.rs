@@ -74,6 +74,16 @@ impl Core {
                     self.dirty();
                     return self.finish(effects);
                 }
+                Some(NativeForm::Snippet(file)) => {
+                    self.submit_snippet(file.as_deref(), &values);
+                    self.dirty();
+                    return vec![];
+                }
+                Some(NativeForm::SnippetArgs { file, paste }) => {
+                    let effects = self.submit_snippet_args(&file, paste, &values);
+                    self.dirty();
+                    return self.finish(effects);
+                }
                 Some(NativeForm::Alias(command_id)) => {
                     self.submit_alias(&command_id, &values);
                     self.dirty();

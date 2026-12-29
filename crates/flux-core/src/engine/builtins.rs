@@ -28,6 +28,19 @@ fn custom_command(cmd: &custom_commands::CustomCommand) -> CommandInfo {
     }
 }
 
+fn snippet_command(s: &snippets::Snippet) -> CommandInfo {
+    CommandInfo {
+        id: s.command_id(),
+        title: s.name.clone(),
+        subtitle: Some(s.text.lines().find(|l| !l.trim().is_empty()).unwrap_or_default().to_string()),
+        icon: Some(manage::SNIPPET_ICON.into()),
+        mode: CommandMode::NoView,
+        extension: None,
+        confirm: None,
+        disabled_by_default: false,
+    }
+}
+
 fn quicklink_command(link: &Quicklink) -> CommandInfo {
     CommandInfo {
         id: link.command_id(),
@@ -60,6 +73,8 @@ pub(crate) fn category_tint(id: &str, icon: &str) -> Option<&'static str> {
         BUILTIN_QUICKLINKS | BUILTIN_QUICKLINK_CREATE | BUILTIN_CALCULATOR => "orange",
         BUILTIN_SHELL | BUILTIN_SHELL_EXEC | SHELL_RUN | BUILTIN_CUSTOM_COMMANDS | BUILTIN_CUSTOM_COMMAND_CREATE => manage::SHELL_TILE,
         id if custom_commands::id_of(id).is_some() => manage::CUSTOM_TINT,
+        BUILTIN_SNIPPETS | BUILTIN_SNIPPET_CREATE => manage::SNIPPET_TINT,
+        id if snippets::file_of(id).is_some() => manage::SNIPPET_TINT,
         BUILTIN_RELOAD => "gray",
         BUILTIN_QUIT => "red",
         _ => match icon {
@@ -101,6 +116,10 @@ pub(crate) fn builtins() -> Vec<CommandInfo> {
     custom.mode = CommandMode::View;
     let mut custom_create = mk(BUILTIN_CUSTOM_COMMAND_CREATE, "Create Custom Command", "Save a shell command and run it from the launcher by name", "terminal");
     custom_create.mode = CommandMode::View;
+    let mut snippets = mk(BUILTIN_SNIPPETS, "Search Snippets", "Find, paste, edit and delete your saved texts", manage::SNIPPET_ICON);
+    snippets.mode = CommandMode::View;
+    let mut snippet_create = mk(BUILTIN_SNIPPET_CREATE, "Create Snippet", "Save a text with placeholders and paste it from the launcher", "file-text");
+    snippet_create.mode = CommandMode::View;
     let mut quicklink_create = mk(BUILTIN_QUICKLINK_CREATE, "Create Quicklink", "Save a link and open it from the launcher by name or keyword", "bookmark-plus");
     quicklink_create.mode = CommandMode::View;
     vec![
@@ -112,6 +131,8 @@ pub(crate) fn builtins() -> Vec<CommandInfo> {
         quicklink_create,
         custom,
         custom_create,
+        snippets,
+        snippet_create,
         emojis,
         shell,
         shell_exec,
@@ -126,6 +147,7 @@ impl Core {
         all.extend(self.apps.iter().filter(|a| !self.hidden_apps.contains(&a.id)).map(app_command));
         all.extend(self.quicklinks.iter().map(quicklink_command));
         all.extend(self.custom_commands.iter().map(custom_command));
+        all.extend(self.snippets.iter().map(snippet_command));
         all.extend(builtins());
         all
     }
@@ -157,6 +179,8 @@ impl Core {
         let history = if self.history_enabled { self.db.history() } else { vec![] };
         let ids: Vec<String> = self.quicklinks.iter().map(Quicklink::command_id).collect();
         let mut aliases: HashMap<&str, &str> = self.quicklinks.iter().zip(&ids).filter(|(l, _)| !l.keyword.is_empty()).map(|(l, id)| (id.as_str(), l.keyword.as_str())).collect();
+        let snippet_ids: Vec<String> = self.snippets.iter().map(snippets::Snippet::command_id).collect();
+        aliases.extend(self.snippets.iter().zip(&snippet_ids).filter(|(s, _)| !s.keyword.is_empty()).map(|(s, id)| (id.as_str(), s.keyword.as_str())));
         aliases.extend(self.aliases.iter().map(|(id, a)| (id.as_str(), a.as_str())));
         search::search(&self.commands(), query, &history, &aliases, now)
     }
@@ -179,10 +203,17 @@ impl Core {
         });
         let (apps, rest): (Vec<_>, Vec<_>) = rest.into_iter().partition(|c| c.id.starts_with(APP_PREFIX));
         let (links, rest): (Vec<_>, Vec<_>) = rest.into_iter().partition(|c| quicklinks::id_of(&c.id).is_some());
-        let (custom, commands): (Vec<_>, Vec<_>) = rest.into_iter().partition(|c| custom_commands::id_of(&c.id).is_some());
-        for (title, group) in
-            [("Favorites", favorites), ("Suggestions", suggestions), ("Applications", apps), ("Commands", commands), ("Custom Commands", custom), ("Quicklinks", links)]
-        {
+        let (custom, rest): (Vec<_>, Vec<_>) = rest.into_iter().partition(|c| custom_commands::id_of(&c.id).is_some());
+        let (snips, commands): (Vec<_>, Vec<_>) = rest.into_iter().partition(|c| snippets::file_of(&c.id).is_some());
+        for (title, group) in [
+            ("Favorites", favorites),
+            ("Suggestions", suggestions),
+            ("Applications", apps),
+            ("Commands", commands),
+            ("Custom Commands", custom),
+            ("Snippets", snips),
+            ("Quicklinks", links),
+        ] {
             if !group.is_empty() {
                 self.root_sections.push((title, group.len()));
                 self.root_results.extend(group);

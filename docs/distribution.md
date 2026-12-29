@@ -10,7 +10,7 @@
 * **Not provided:** `.deb` and AppImage (no tooling was available to build or test them). The release binary is the same one
   (`flux` hosts extensions as `flux host`), so those are packaging work only.
 
-Runtime dependencies: `wl-clipboard` (clipboard), `xdg-desktop-portal` + a backend (global shortcut, file chooser), a Secret Service provider
+Runtime dependencies: `wl-clipboard` (clipboard), optionally `wtype` (pasting snippets into the window behind; without it they are only copied), `xdg-desktop-portal` + a backend (global shortcut, file chooser), a Secret Service provider
 (secure storage), Vulkan/mesa drivers (GPUI), a Wayland compositor with layer-shell (falls back to a pop-up). Process isolation needs
 Linux ≥ 5.13 (Landlock); `systemd --user` for per-extension memory/CPU limits.
 

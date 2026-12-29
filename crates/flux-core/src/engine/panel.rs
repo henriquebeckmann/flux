@@ -218,6 +218,12 @@ impl Core {
                 entries.push(entry(None, &act.name, None, None, None, PanelTarget::LaunchApp { app_id: a.id.clone(), action: Some(i) }));
             }
         }
+        if let Some(file) = snippets::file_of(&cmd.id) {
+            // Enter pastes (the first entry, "Run"); these say what else there is
+            entries[0].title = "Paste".into();
+            entries.push(entry(None, "Copy to Clipboard", None, Some(Shortcut::new("enter").ctrl()), Some("copy"), PanelTarget::CopySnippet(file.into())));
+            entries.push(entry(None, "Edit Snippet", None, Shortcut::parse("ctrl+e").ok(), Some("pencil"), PanelTarget::EditSnippet(file.into())));
+        }
         if let Some(id) = custom_commands::id_of(&cmd.id) {
             entries.push(entry(None, "Edit Custom Command", None, Shortcut::parse("ctrl+e").ok(), Some("pencil"), PanelTarget::EditCustomCommand(id)));
         }
@@ -334,6 +340,19 @@ impl Core {
             }
             PanelTarget::EditAlias(id) => {
                 self.open_alias_form(&id);
+                vec![]
+            }
+            PanelTarget::CopySnippet(file) => match self.snippet(&file) {
+                Some(s) => {
+                    self.record_use(&s.command_id());
+                    self.use_snippet(&s, false)
+                }
+                None => vec![],
+            },
+            PanelTarget::EditSnippet(file) => {
+                if let Some(s) = self.snippet(&file) {
+                    self.open_snippet_form(Some(&s));
+                }
                 vec![]
             }
             PanelTarget::EditCustomCommand(id) => {

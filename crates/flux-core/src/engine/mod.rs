@@ -12,3 +12,4 @@ pub(crate) mod native;
 pub(crate) mod native_actions;
 pub(crate) mod panel;
 pub(crate) mod selection;
+pub(crate) mod snippets;

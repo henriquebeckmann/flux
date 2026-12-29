@@ -203,11 +203,13 @@ impl Core {
                     None if c.id == SHELL_RUN => Some("Shell"),
                     None if c.id.starts_with(fallbacks::PREFIX) => None,
                     None if custom_commands::id_of(&c.id).is_some() => Some("Custom"),
+                    None if snippets::file_of(&c.id).is_some() => Some("Snippet"),
                     None if c.id.starts_with(APP_PREFIX) => Some("Application"),
                     None => Some("Command"),
                 };
                 // the alias (a quicklink's keyword) as a tag before the kind, so the user sees what to type next time
-                let alias = self.aliases.get(&c.id).cloned().or_else(|| quicklink.map(|l| l.keyword.clone())).filter(|a| !a.is_empty());
+                let snippet_keyword = || snippets::file_of(&c.id).and_then(|f| self.snippets.iter().find(|s| s.file == f)).map(|s| s.keyword.clone());
+                let alias = self.aliases.get(&c.id).cloned().or_else(|| quicklink.map(|l| l.keyword.clone())).or_else(snippet_keyword).filter(|a| !a.is_empty());
                 let alias = alias.map(|a| Accessory { tag: Some(Tag { text: a, color: None }), ..Default::default() });
                 let accessories = alias.into_iter().chain(kind.map(|text| Accessory { text: Some(text.into()), ..Default::default() })).collect();
                 ItemData {
@@ -341,6 +343,8 @@ impl Core {
                     "Copy"
                 } else if c.id == SHELL_RUN {
                     "Run Command"
+                } else if snippets::file_of(&c.id).is_some() {
+                    "Paste"
                 } else {
                     "Run"
                 }

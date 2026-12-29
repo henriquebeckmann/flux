@@ -41,6 +41,8 @@ pub enum PanelTarget {
     /// Open Settings > Fallback Commands.
     ManageFallbacks,
     EditCustomCommand(i64),
+    CopySnippet(String),
+    EditSnippet(String),
 }
 
 #[derive(Debug, Clone, PartialEq)]
