@@ -136,6 +136,9 @@ pub struct ActionSpec {
     pub shortcut: Option<Shortcut>,
     pub style: ActionStyle,
     pub confirm: Option<Confirm>,
+    /// Drawn before the title in the Action Panel.
+    #[serde(default)]
+    pub icon: Option<Icon>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -576,7 +579,15 @@ mod tests {
     }
 
     fn act(id: u64, shortcut: Option<&str>) -> ActionSpec {
-        ActionSpec { id, title: format!("a{id}"), description: None, shortcut: shortcut.map(|s| Shortcut::parse(s).unwrap()), style: ActionStyle::Default, confirm: None }
+        ActionSpec {
+            id,
+            title: format!("a{id}"),
+            description: None,
+            shortcut: shortcut.map(|s| Shortcut::parse(s).unwrap()),
+            style: ActionStyle::Default,
+            confirm: None,
+            icon: None,
+        }
     }
 
     #[test]

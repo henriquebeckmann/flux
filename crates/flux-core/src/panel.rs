@@ -1,7 +1,7 @@
 //! Action Panel logic (Ctrl+K): which actions are shown, sections, filtering and selection.
 //! The UI only draws it; everything testable lives here.
 
-use flux_api::{ActionSection, ActionSpec, ActionStyle, Confirm, Shortcut, resolve_actions};
+use flux_api::{ActionSection, ActionSpec, ActionStyle, Confirm, Icon, Shortcut, resolve_actions};
 
 use crate::search::fuzzy_score;
 
@@ -39,6 +39,7 @@ pub struct PanelEntry {
     pub shortcut: Option<Shortcut>,
     pub style: ActionStyle,
     pub confirm: Option<Confirm>,
+    pub icon: Option<Icon>,
     pub target: PanelTarget,
 }
 
@@ -71,7 +72,7 @@ impl ActionPanelModel {
         let entries = resolve_actions(sections)
             .into_iter()
             .map(|r| {
-                let ActionSpec { id, title, description, style, confirm, .. } = r.spec.clone();
+                let ActionSpec { id, title, description, style, confirm, icon, .. } = r.spec.clone();
                 PanelEntry {
                     section: sections[r.section].title.clone(),
                     title,
@@ -79,6 +80,7 @@ impl ActionPanelModel {
                     shortcut: if implicit_shortcuts { r.shortcut } else { r.spec.shortcut.clone() },
                     style,
                     confirm,
+                    icon,
                     target: PanelTarget::Runtime { view_id, action_id: id },
                 }
             })

@@ -57,18 +57,18 @@ block the launcher). Legacy `flux.ui.list{ items = … }` / `flux.ui.input{…}`
 ## Actions and the Action Panel (Ctrl+K)
 ```lua
 actions = {
-    ui.Action { title = "Open", description = "In the browser", on_action = open },        -- 1st = Enter
+    ui.Action { title = "Open", description = "In the browser", icon = "globe", on_action = open },   -- 1st = Enter
     ui.Action { title = "Copy link", on_action = copy },                                   -- 2nd = Ctrl+Enter
     ui.ActionPanel.Section { title = "Danger",
         ui.Action { title = "Delete", style = "destructive", shortcut = "ctrl+d",
                     confirm = { title = "Delete it?", message = "Cannot be undone" }, on_action = delete } },
 }
 ```
-- Props: `title`, `description`, `shortcut` (`"ctrl+shift+c"`, `"alt+up"`…), `style` (`default|secondary|destructive`),
+- Props: `title`, `description`, `icon` (as for list items; drawn before the title in the Action Panel, red for a destructive action), `shortcut` (`"ctrl+shift+c"`, `"alt+up"`…), `style` (`default|secondary|destructive`),
   `confirm` (`true`, a string, or `{title, message}`: the launcher asks **before** running; Enter confirms, Esc cancels), `on_action`.
 - First action = **Enter**, second = **Ctrl+Enter**, unless they declare a shortcut. Shortcuts fire directly from the list.
 - `actions` on a view = *global* actions, shown after the focused item's own. Forms use Ctrl+Enter to submit.
-- Helpers: `flux.action.copy{ title, text }`, `flux.action.open{ title, url }`.
+- Helpers: `flux.action.copy{ title, text }`, `flux.action.open{ title, url }` (with a `copy` / `external-link` icon unless they pass one).
 
 ## Navigation
 `self:push(view)` / `self:pop()` inside a `ui.view`, or `flux.navigation.push/replace/pop`. `main()` returning a view opens the first

@@ -125,6 +125,7 @@ impl Core {
                     shortcut: sc,
                     style: ActionStyle::Default,
                     confirm: None,
+                    icon: None,
                     target,
                 };
                 if let (CALC_RESULT, Some((expr, result))) = (cmd.id.as_str(), &self.calc_row) {
@@ -179,6 +180,7 @@ impl Core {
                     shortcut: Some(Shortcut::new("enter").ctrl()),
                     style: ActionStyle::Default,
                     confirm: None,
+                    icon: Some(Icon::from_str("check")),
                     target: PanelTarget::SubmitForm,
                 });
                 Some(m)
@@ -196,6 +198,7 @@ impl Core {
                                 shortcut: Shortcut::parse("ctrl+shift+p").ok(),
                                 style: ActionStyle::Default,
                                 confirm: None,
+                                icon: Some(Icon::from_str(if pinned { "pin-off" } else { "pin" })),
                                 target: PanelTarget::TogglePin,
                             });
                         }

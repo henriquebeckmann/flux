@@ -473,7 +473,7 @@ fn action_sections(b: &mut Build, value: Value, prefix: &str, path: &str) -> R<V
 }
 
 fn action(b: &mut Build, a: &Table, id: &str, path: &str) -> R<ActionSpec> {
-    let p = Props::new(a, path, &["title", "description", "shortcut", "style", "confirm", "on_action"])?;
+    let p = Props::new(a, path, &["title", "description", "shortcut", "style", "confirm", "icon", "on_action"])?;
     let func = p.func("on_action")?.ok_or_else(|| format!("{path}: every action needs on_action (function)"))?;
     let title = p.str("title")?.unwrap_or_else(|| "Action".into());
     let shortcut = match p.str("shortcut")? {
@@ -495,7 +495,8 @@ fn action(b: &mut Build, a: &Table, id: &str, path: &str) -> R<ActionSpec> {
         other => return Err(p.bad("confirm", "true, a string or a table", &other)),
     };
     let cb = b.callback(&format!("action:{id}"), func);
-    Ok(ActionSpec { id: cb, title, description: p.str("description")?, shortcut, style, confirm })
+    let icon = icon_prop(b, &p, "icon")?;
+    Ok(ActionSpec { id: cb, title, description: p.str("description")?, shortcut, style, confirm, icon })
 }
 
 fn claim_key(b: &mut Build, key: &str, path: &str) -> R<()> {

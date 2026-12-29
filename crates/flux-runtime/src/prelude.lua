@@ -243,6 +243,7 @@ function M.extend(flux)
     return flux.action.new {
       title = spec.title or "Copy",
       shortcut = spec.shortcut,
+      icon = spec.icon or "copy",
       on_action = function()
         flux.clipboard.setText(spec.text, { sensitive = spec.sensitive, clear_after = spec.clear_after })
         flux.ui.close()
@@ -253,6 +254,7 @@ function M.extend(flux)
     return flux.action.new {
       title = spec.title or "Open",
       shortcut = spec.shortcut,
+      icon = spec.icon or "external-link",
       on_action = function()
         flux.browser.open(spec.url)
         flux.ui.close()
