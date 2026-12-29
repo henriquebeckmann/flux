@@ -25,6 +25,30 @@ pub struct Config {
     pub host: Option<flux_runtime::hostproc::HostOptions>,
     /// Indeterminate loading indicators do not animate.
     pub reduce_motion: bool,
+    /// Whether the window is a translucent scrim over the compositor's blur.
+    pub blur: Blur,
+}
+
+/// `blur = "auto" | "on" | "off"` in config.toml.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Blur {
+    /// On where the compositor is known to blur the launcher (Hyprland, with its layer rule).
+    #[default]
+    Auto,
+    On,
+    Off,
+}
+
+impl Blur {
+    /// `hyprland`: whether the session is Hyprland's.
+    pub fn enabled(self, hyprland: bool) -> bool {
+        match self {
+            Blur::Auto => hyprland,
+            Blur::On => true,
+            Blur::Off => false,
+        }
+    }
 }
 
 /// `~/.config/flux/config.toml`
@@ -34,6 +58,7 @@ pub struct FileConfig {
     pub hotkey: Option<String>,
     pub reset_after_secs: Option<u64>,
     pub reduce_motion: Option<bool>,
+    pub blur: Option<Blur>,
     pub extension_dirs: Option<Vec<PathBuf>>,
     pub limits: FileLimits,
     pub restart: FileRestart,
@@ -105,6 +130,7 @@ impl Config {
             restart: RestartPolicy::default(),
             host: None,
             reduce_motion: false,
+            blur: Blur::Auto,
         }
     }
 
@@ -124,6 +150,9 @@ impl Config {
         }
         if let Some(v) = file.reduce_motion {
             self.reduce_motion = v
+        }
+        if let Some(v) = file.blur {
+            self.blur = v
         }
         if let Some(v) = file.limits.memory_mb {
             self.limits.memory_mb = v
@@ -287,5 +316,17 @@ mod tests {
         assert!(FileConfig::parse("hotkeyy = 'x'").is_err());
         assert!(FileConfig::parse("reset_after_secs = 'soon'").is_err());
         assert!(FileConfig::parse("").is_ok());
+    }
+
+    #[test]
+    fn blur_is_auto_by_default_and_follows_the_file() {
+        let mut cfg = Config::new(vec![], "data".into(), false);
+        assert_eq!(cfg.blur, Blur::Auto);
+        assert!(cfg.blur.enabled(true) && !cfg.blur.enabled(false));
+        cfg.apply(FileConfig::parse(r#"blur = "off""#).unwrap());
+        assert!(!cfg.blur.enabled(true));
+        cfg.apply(FileConfig::parse(r#"blur = "on""#).unwrap());
+        assert!(cfg.blur.enabled(false));
+        assert!(FileConfig::parse(r#"blur = "maybe""#).is_err());
     }
 }

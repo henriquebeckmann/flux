@@ -20,7 +20,8 @@ fn options(kind: WindowKind, dimensions: (u32, u32), cx: &App) -> WindowOptions 
         // For layer-shell the size applies; with no anchors the compositor centers the surface.
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, card_size(cx, dimensions), cx))),
         app_id: Some("dev.flux.Launcher".into()),
-        window_background: WindowBackgroundAppearance::Transparent,
+        // Blurred asks compositors with the KDE blur protocol for it; Hyprland blurs by its own layer rule.
+        window_background: if theme::is_blurred() { WindowBackgroundAppearance::Blurred } else { WindowBackgroundAppearance::Transparent },
         focus: true,
         kind,
         is_movable: false,
@@ -33,7 +34,6 @@ fn options(kind: WindowKind, dimensions: (u32, u32), cx: &App) -> WindowOptions 
 /// compositor does not support it, a centered pop-up window (X11 etc.).
 pub fn open_launcher(cx: &mut App, core: Entity<Core>) -> anyhow::Result<WindowHandle<Launcher>> {
     theme::set_appearance(cx.window_appearance());
-    theme::set_blurred(false);
     theme::detect_font(&cx.text_system().all_font_names());
     let layer = WindowKind::LayerShell(LayerShellOptions {
         namespace: "flux".into(),

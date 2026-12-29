@@ -44,6 +44,7 @@ If the portal is missing, Flux logs one warning and keeps working through the CL
 hotkey = "ALT+space"        # preferred trigger sent to the portal (a hint)
 reset_after_secs = 60       # hidden longer than this => open at a clean root
 reduce_motion = false       # true: loading indicators do not animate
+blur = "auto"               # "on" | "off": a translucent window over the compositor's blur ("auto": on under Hyprland)
 extension_dirs = ["/path/to/extensions"]   # replaces the defaults (FLUX_EXTENSIONS_DIR overrides it)
 
 [limits]                    # per extension
@@ -52,6 +53,18 @@ slice_ms = 500              # max CPU time between two yields
 command_timeout_s = 60      # max wall-clock per command/callback
 ```
 Unknown keys are rejected (a broken file is reported and ignored; defaults are used).
+
+## Blur behind the launcher
+With `blur` on, the window is a translucent scrim and the compositor blurs what is behind it. On KDE Flux asks for it
+itself. On Hyprland the compositor applies blur to a layer surface only through a rule for its namespace, `flux`:
+
+```lua
+-- hyprland.lua (Lua config)
+hl.layer_rule({ name = "flux-blur", match = { namespace = "flux" }, blur = true, ignore_alpha = 0.2 })
+```
+With the classic `hyprland.conf`, write the equivalent `layerrule` (blur + ignore alpha 0.2 on namespace `flux`); its
+syntax has changed between releases, so check the wiki for yours.
+Without that rule (or on GNOME) set `blur = "off"`; the window is then almost opaque. Check with `hyprctl layers`.
 
 ## Secrets
 Password preferences and `flux.storage.secure` use the Secret Service over D-Bus (`oo7`). Without one running and unlocked,

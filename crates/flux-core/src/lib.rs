@@ -35,7 +35,7 @@ use std::{
 };
 
 use async_channel::Receiver;
-pub use config::{Config, DEFAULT_HOTKEY, FileConfig};
+pub use config::{Blur, Config, DEFAULT_HOTKEY, FileConfig};
 pub use db::Db;
 use engine::builtins::*;
 pub use engine::model::{CellData, DetailItem, DetailModel, ItemData, Model};

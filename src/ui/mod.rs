@@ -31,7 +31,9 @@ pub fn reduce_motion() -> bool {
 }
 
 /// Directory for downloaded images and the shell setup that needs it.
-pub fn install(cx: &mut gpui::App, cache_dir: std::path::PathBuf, reduce_motion: bool) {
+/// `blurred`: the compositor blurs what is behind the launcher (`blur` in config.toml).
+pub fn install(cx: &mut gpui::App, cache_dir: std::path::PathBuf, reduce_motion: bool, blurred: bool) {
     REDUCE_MOTION.store(reduce_motion, std::sync::atomic::Ordering::Relaxed);
+    theme::set_blurred(blurred);
     images::install(cx, cache_dir);
 }

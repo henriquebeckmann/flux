@@ -145,9 +145,10 @@ fn run_daemon(server: ipc::Server, dev: bool, show_on_start: bool, attach: Optio
 
     let image_cache = config.data_dir.join("image-cache");
     let reduce_motion = config.reduce_motion;
+    let blurred = config.blur.enabled(std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some());
     // Closing the last window must not end the process: only an explicit quit does.
     application().with_assets(ui::Assets).with_quit_mode(QuitMode::Explicit).run(move |cx: &mut App| {
-        ui::install(cx, image_cache, reduce_motion);
+        ui::install(cx, image_cache, reduce_motion, blurred);
         ui::bind_keys(cx);
         let core = cx.new(|_| core);
         ui::shell::install(cx, core.clone(), socket);
