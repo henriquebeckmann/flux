@@ -40,6 +40,7 @@ pub enum PanelTarget {
     RemoveAlias(String),
     /// Open Settings > Fallback Commands.
     ManageFallbacks,
+    EditCustomCommand(i64),
 }
 
 #[derive(Debug, Clone, PartialEq)]

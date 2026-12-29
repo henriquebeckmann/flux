@@ -81,24 +81,42 @@ pub fn utc_offset_secs() -> i64 {
 /// Runs `command` with the user's shell, detached from the launcher. Not interactive (`-c`): an interactive
 /// shell loads the whole rc file first (~700 ms with oh-my-zsh), so aliases and functions defined there are not available.
 pub fn run(command: &str) -> Result<(), String> {
+    run_args(command, &[])
+}
+
+/// [`run`] with positional parameters: the script reads `args` as `$1`, `$2`… They are never pasted into the
+/// command text, so a value like `; rm -rf ~` is data, not a second command.
+pub fn run_args(command: &str, args: &[String]) -> Result<(), String> {
     let shell = shell();
-    let mut cmd = Command::new(&shell);
-    cmd.args(["-c", command]);
+    let mut cmd = shell_command(&shell, command, args);
+    cmd.stdin(Stdio::null());
     crate::apps::spawn_detached(cmd).map_err(|e| format!("cannot run with {shell}: {e}"))
 }
 
 /// Runs `command` with the user's shell and waits for it (at most 30 s), keeping what it printed.
 /// Not interactive: stdin is empty. A command that cannot be started is reported in the output.
 pub fn run_captured(command: &str) -> ShellOutput {
-    run_with(&shell(), command, TIMEOUT)
+    run_with(&shell(), command, &[], TIMEOUT)
 }
 
-fn run_with(shell: &str, command: &str, timeout: Duration) -> ShellOutput {
+/// [`run_captured`] with positional parameters (see [`run_args`]).
+pub fn run_captured_args(command: &str, args: &[String]) -> ShellOutput {
+    run_with(&shell(), command, args, TIMEOUT)
+}
+
+/// `shell -c command flux arg1 arg2…`: `$0` is `flux`, the values are `$1`…; `FLUX=1` lets an rc file tell.
+fn shell_command(shell: &str, command: &str, args: &[String]) -> Command {
     let mut cmd = Command::new(shell);
-    cmd.args(["-c", command]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    cmd.args(["-c", command, "flux"]).args(args).env("FLUX", "1");
     if let Some(home) = var("HOME") {
         cmd.current_dir(home);
     }
+    cmd
+}
+
+fn run_with(shell: &str, command: &str, args: &[String], timeout: Duration) -> ShellOutput {
+    let mut cmd = shell_command(shell, command, args);
+    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     crate::apps::detach_session(&mut cmd);
     let mut child = match cmd.spawn() {
         Ok(c) => c,
@@ -168,7 +186,16 @@ mod tests {
     }
 
     fn run(command: &str, timeout_ms: u64) -> ShellOutput {
-        run_with("/bin/sh", command, Duration::from_millis(timeout_ms))
+        run_with("/bin/sh", command, &[], Duration::from_millis(timeout_ms))
+    }
+
+    #[test]
+    fn arguments_are_positional_parameters_never_shell_syntax() {
+        let args = ["; echo pwned".to_string(), "$(echo nope) `x`".to_string()];
+        let o = run_with("/bin/sh", r#"printf '%s|%s|%s|%s' "$0" "$1" "$2" "$FLUX""#, &args, Duration::from_secs(5));
+        assert_eq!(o.text, "flux|; echo pwned|$(echo nope) `x`|1");
+        let o = run_with("/bin/sh", "echo \"$#\"", &["".to_string(), "b".to_string()], Duration::from_secs(5));
+        assert_eq!(o.text, "2", "an empty value still takes its place");
     }
 
     #[test]
@@ -194,7 +221,7 @@ mod tests {
     fn huge_output_is_cut_and_a_missing_shell_is_reported() {
         let o = run("head -c 400000 /dev/zero | tr '\\0' x", 10_000);
         assert!(o.truncated && o.text.len() as u64 == MAX_BYTES);
-        let o = run_with("/nonexistent/shell", "true", Duration::from_secs(1));
+        let o = run_with("/nonexistent/shell", "true", &[], Duration::from_secs(1));
         assert!(o.code.is_none() && o.text.starts_with("cannot run with /nonexistent/shell"));
     }
 }

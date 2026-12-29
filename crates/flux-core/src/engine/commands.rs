@@ -13,6 +13,9 @@ impl Core {
                 if self.fallbacks_view == Some(view_id) {
                     self.fallbacks_view = None;
                 }
+                if self.custom_view == Some(view_id) {
+                    self.custom_view = None;
+                }
                 if self.apps_view == Some(view_id) {
                     self.apps_view = None;
                 }
@@ -65,6 +68,12 @@ impl Core {
             let effects = self.open_quicklink(&link, text);
             return self.finish(effects);
         }
+        if let Some((cmd, text)) = custom_commands::id_of(id).and_then(|c| self.custom_command(c)).zip(text) {
+            // the text is the first argument
+            self.record_use(id);
+            let effects = self.run_custom(&cmd, vec![text.to_string()]);
+            return self.finish(effects);
+        }
         let effects = self.run_command(id);
         if let Some(text) = text {
             match self.screen() {
@@ -101,16 +110,16 @@ impl Core {
             }
             self.panel = None;
             self.filter_menu = None;
-            let view = self.push_native("Output", manage::shell_output(&typed, None));
-            return self.finish(vec![Effect::ExecShell { view, command: typed }]);
+            let view = self.push_native("Output", manage::shell_output(&typed, &[], None));
+            return self.finish(vec![Effect::ExecShell { view, command: typed, args: vec![] }]);
         }
         if id == SHELL_RUN {
             // what is typed, run like Execute Shell Command does: the output on its own screen
             let Some(command) = self.typed_shell_command() else { return vec![] };
             self.panel = None;
             self.filter_menu = None;
-            let view = self.push_native("Output", manage::shell_output(&command, None));
-            return self.finish(vec![Effect::ExecShell { view, command }]);
+            let view = self.push_native("Output", manage::shell_output(&command, &[], None));
+            return self.finish(vec![Effect::ExecShell { view, command, args: vec![] }]);
         }
         let Some(cmd) = self.commands().into_iter().find(|c| c.id == id) else {
             self.error = Some(format!("unknown command: {id}"));
@@ -135,6 +144,11 @@ impl Core {
                 None
             };
             let effects = self.open_quicklink(&link, &typed.unwrap_or_default());
+            return self.finish(effects);
+        }
+        if let Some(cmd) = custom_commands::id_of(id).and_then(|i| self.custom_command(i)) {
+            let values = self.typed_custom_argument(&cmd).into_iter().collect();
+            let effects = self.run_custom(&cmd, values);
             return self.finish(effects);
         }
         if let Some(app) = self.app(id).cloned() {
@@ -171,6 +185,14 @@ impl Core {
             }
             BUILTIN_QUICKLINK_CREATE => {
                 self.open_quicklink_form(None);
+                vec![]
+            }
+            BUILTIN_CUSTOM_COMMANDS => {
+                self.open_custom_commands();
+                vec![]
+            }
+            BUILTIN_CUSTOM_COMMAND_CREATE => {
+                self.open_custom_form(None);
                 vec![]
             }
             BUILTIN_SHELL_EXEC => {

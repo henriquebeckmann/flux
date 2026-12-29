@@ -7,6 +7,7 @@ mod clipboard_history;
 mod command_switches;
 mod commands;
 mod confirm;
+mod custom_commands;
 mod detail;
 mod fallbacks;
 mod forms;

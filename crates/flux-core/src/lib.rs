@@ -6,6 +6,7 @@ mod aliases;
 mod calc;
 pub mod clipboard;
 mod config;
+pub mod custom_commands;
 pub mod dates;
 mod db;
 mod engine;
@@ -68,6 +69,8 @@ const BUILTIN_SHELL_EXEC: &str = "builtin:shell-exec";
 const BUILTIN_CLIPBOARD: &str = "builtin:clipboard";
 const BUILTIN_QUICKLINKS: &str = "builtin:quicklinks";
 const BUILTIN_QUICKLINK_CREATE: &str = "builtin:quicklink-create";
+const BUILTIN_CUSTOM_COMMANDS: &str = "builtin:custom-commands";
+const BUILTIN_CUSTOM_COMMAND_CREATE: &str = "builtin:custom-command-create";
 const SETTING_HISTORY: &str = "usage_history";
 const SETTING_SHELL_DETAIL: &str = "shell_history_detail";
 const SETTING_CLIPBOARD_DETAIL: &str = "clipboard_history_detail";
@@ -118,6 +121,11 @@ pub enum Effect {
     RescanApps,
     /// Run a command from the shell history with the user's shell, detached from the launcher.
     RunShell(String),
+    /// Run a saved command detached, its `args` as positional parameters (`$1`…), never pasted into the text.
+    RunScript {
+        command: String,
+        args: Vec<String>,
+    },
     /// Read the shell history and hand it to [`Core::set_shell_history`].
     LoadShellHistory,
     /// Run a command with the user's shell, wait for it and hand what it printed to [`Core::set_shell_output`]
@@ -125,6 +133,8 @@ pub enum Effect {
     ExecShell {
         view: u64,
         command: String,
+        /// Positional parameters (`$1`…) for a saved command; empty for a typed one.
+        args: Vec<String>,
     },
     /// Put a clipboard-history entry that is not plain text (a saved image, a list of files) on the clipboard.
     CopyClip {
@@ -147,6 +157,10 @@ enum NativeForm {
     Quicklink(Option<i64>),
     /// Set the alias of the command with this id.
     Alias(String),
+    /// Create a custom command (`None`) or change that one.
+    CustomCommand(Option<i64>),
+    /// Ask for the arguments of this custom command, then run it.
+    CustomArgs(i64),
 }
 
 /// A destructive action waiting for the user's answer.
@@ -243,6 +257,9 @@ pub struct Core {
     /// The open native forms and what submitting each one does.
     native_forms: HashMap<u64, NativeForm>,
     quicklinks: Vec<Quicklink>,
+    custom_commands: Vec<custom_commands::CustomCommand>,
+    /// The open Search Custom Commands screen.
+    custom_view: Option<u64>,
     /// The aliases given to commands and applications: command id → alias.
     aliases: HashMap<String, String>,
     /// The open Quicklinks screen.
@@ -345,6 +362,8 @@ impl Core {
             launcher_size: LauncherSize::default(),
             native_forms: HashMap::new(),
             quicklinks: vec![],
+            custom_commands: vec![],
+            custom_view: None,
             aliases: HashMap::new(),
             quicklinks_view: None,
             utc_offset: 0,
@@ -355,6 +374,7 @@ impl Core {
         core.command_overrides = core.db.command_overrides();
         core.quicklinks = core.db.quicklinks();
         core.aliases = core.db.aliases();
+        core.custom_commands = core.db.custom_commands();
         core.history_enabled = core.db.setting(SETTING_HISTORY).as_deref() != Some("off");
         core.error_sound = core.db.setting(SETTING_ERROR_SOUND).as_deref() != Some("off");
         core.root_subtitles = core.db.setting(SETTING_ROOT_SUBTITLES).as_deref() == Some("on");

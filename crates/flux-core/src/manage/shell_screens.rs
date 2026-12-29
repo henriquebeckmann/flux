@@ -104,12 +104,17 @@ pub fn shell_exec_screen(query: &str) -> Native {
 }
 
 /// The output screen of a command: `$ command` and what it printed in a code block. `None` = still running.
-pub fn shell_output(command: &str, output: Option<&ShellOutput>) -> Native {
+/// `args`: the positional parameters of a saved command, listed under it.
+pub fn shell_output(command: &str, args: &[String], output: Option<&ShellOutput>) -> Native {
     let mut ids = Ids::new();
     let mut md = match output {
         Some(o) if !o.text.is_empty() => fence(&format!("$ {command}\n{}", o.text)),
         _ => fence(&format!("$ {command}")),
     };
+    if !args.is_empty() {
+        let list: Vec<String> = args.iter().enumerate().map(|(i, a)| format!("`${}` = `{}`", i + 1, a.replace('`', "'"))).collect();
+        md.push_str(&format!("\n\n{}", list.join(" \u{b7} ")));
+    }
     let mut sections = vec![];
     if let Some(o) = output {
         let note = if o.timed_out {
@@ -134,7 +139,10 @@ pub fn shell_output(command: &str, output: Option<&ShellOutput>) -> Native {
         sections.push(ActionSection { title: None, actions: first });
         sections.push(ActionSection {
             title: None,
-            actions: vec![ids.action("Run Again", NativeAction::RerunShell(command.into())), ids.action("Run in Background", NativeAction::RunShell(command.into()))],
+            actions: vec![
+                ids.action("Run Again", NativeAction::RerunShell { command: command.into(), args: args.to_vec() }),
+                ids.action("Run in Background", NativeAction::RunScript { command: command.into(), args: args.to_vec() }),
+            ],
         });
     }
     let node = ViewNode::Detail(DetailView {
@@ -247,25 +255,25 @@ mod tests {
             },
             _ => panic!(),
         };
-        let running = shell_output("sleep 1", None);
+        let running = shell_output("sleep 1", &[], None);
         let ViewNode::Detail(d) = &running.node else { panic!() };
         assert!(d.is_loading && d.actions.is_empty());
         assert_eq!(md(&running), "```\n$ sleep 1\n```");
 
-        let done = shell_output("echo hi", Some(&out("hi", Some(0), false, false)));
+        let done = shell_output("echo hi", &[], Some(&out("hi", Some(0), false, false)));
         let ViewNode::Detail(d) = &done.node else { panic!() };
         assert!(!d.is_loading);
         assert_eq!(md(&done), "```\n$ echo hi\nhi\n```");
         let titles: Vec<_> = d.actions.iter().flat_map(|s| s.actions.iter().map(|a| a.title.as_str())).collect();
         assert_eq!(titles, ["Copy to Clipboard", "Copy Command", "Run Again", "Run in Background"]);
         assert_eq!(done.actions[&d.actions[0].actions[0].id], NativeAction::CopyAndClose("hi".into()));
-        assert_eq!(done.actions[&d.actions[1].actions[0].id], NativeAction::RerunShell("echo hi".into()));
+        assert_eq!(done.actions[&d.actions[1].actions[0].id], NativeAction::RerunShell { command: "echo hi".into(), args: vec![] });
 
-        assert!(md(&shell_output("false", Some(&out("", Some(1), false, false)))).ends_with("_Exit code 1_"));
-        assert!(md(&shell_output("true", Some(&out("", Some(0), false, false)))).ends_with("_No output._"));
-        assert!(md(&shell_output("sleep 99", Some(&out("", None, true, false)))).contains("still running after 30 seconds"));
-        assert!(md(&shell_output("yes", Some(&out("y", Some(0), false, true)))).contains("The output was cut"));
-        let ViewNode::Detail(d) = &shell_output("x", Some(&out("", Some(0), false, false))).node else { panic!() };
+        assert!(md(&shell_output("false", &[], Some(&out("", Some(1), false, false)))).ends_with("_Exit code 1_"));
+        assert!(md(&shell_output("true", &[], Some(&out("", Some(0), false, false)))).ends_with("_No output._"));
+        assert!(md(&shell_output("sleep 99", &[], Some(&out("", None, true, false)))).contains("still running after 30 seconds"));
+        assert!(md(&shell_output("yes", &[], Some(&out("y", Some(0), false, true)))).contains("The output was cut"));
+        let ViewNode::Detail(d) = &shell_output("x", &[], Some(&out("", Some(0), false, false))).node else { panic!() };
         assert_eq!(d.actions[0].actions[0].title, "Copy Command", "nothing to copy as output when it printed nothing");
     }
 }

@@ -27,5 +27,12 @@ On Wayland it uses layer-shell (centered overlay); elsewhere it falls back to a 
 Authoring: `flux create my-ext && cd my-ext && flux dev` · `flux validate|package|install|list|remove` ([CLI](docs/cli.md)).
 Quicklinks: run **Create Quicklink** to save a name, a link (http, https or mailto) and an optional keyword; type the keyword (or the name) in the launcher and press Enter to open it in the default browser. A link may use `{query}` (text typed after the keyword: `gs rust` → `https://github.com/search?q={query}`), `{clipboard}` (last copied text of Clipboard History), `{date}` (`YYYY-MM-DD`), `{time}`, `{datetime}`, `{day}` and `{uuid}`. **Search Quicklinks** lists them: Enter open · Ctrl+E edit · Ctrl+D duplicate · Ctrl+N create · Action Panel to delete.
 
+Custom commands: **Create Custom Command** saves a name and a shell script (run with `$SHELL -c` from your home folder,
+`FLUX=1` set), with up to three named arguments that arrive as `$1`…`$3` (never pasted into the script). Type the name
+(or its alias) and Enter to run it; text after the name fills `$1` (`kill port 8080`), anything still missing is asked in
+a form. Each one either shows its output (exit code, Run Again) or runs in the background. **Search Custom Commands**
+lists them with the script: Enter run · Ctrl+E edit · Ctrl+D duplicate · Ctrl+N create · Action Panel to delete.
+`flux run custom:<id> --text …` passes the text as `$1`.
+
 Extensions in `extensions/`: files, processes, pass, system, timers. `demo` and `github` are examples that only load with `--dev` and are not installed.
 Docs: [extensions](docs/extensions.md) · [components](docs/ui-components.md) · [reactivity](docs/reactivity.md) · [http](docs/http.md) · [security](docs/security.md) · [permissions](docs/permissions.md) · [protocol](docs/protocol.md) · [lifecycle](docs/lifecycle.md) · [API versioning](docs/api-versioning.md) · [resources](docs/resources.md) · [installing](docs/distribution.md) · [daemon & global shortcut](docs/daemon.md) · [adding APIs](docs/adding-apis.md).

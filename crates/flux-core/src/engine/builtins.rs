@@ -15,6 +15,19 @@ fn app_command(app: &AppEntry) -> CommandInfo {
     }
 }
 
+fn custom_command(cmd: &custom_commands::CustomCommand) -> CommandInfo {
+    CommandInfo {
+        id: cmd.command_id(),
+        title: cmd.name.clone(),
+        subtitle: Some(cmd.command.lines().next().unwrap_or_default().to_string()),
+        icon: Some(manage::CUSTOM_ICON.into()),
+        mode: CommandMode::NoView,
+        extension: None,
+        confirm: None,
+        disabled_by_default: false,
+    }
+}
+
 fn quicklink_command(link: &Quicklink) -> CommandInfo {
     CommandInfo {
         id: link.command_id(),
@@ -45,7 +58,8 @@ pub(crate) fn category_tint(id: &str, icon: &str) -> Option<&'static str> {
         BUILTIN_SETTINGS | BUILTIN_EXTENSIONS => "blue",
         BUILTIN_CLIPBOARD | BUILTIN_EMOJIS => "green",
         BUILTIN_QUICKLINKS | BUILTIN_QUICKLINK_CREATE | BUILTIN_CALCULATOR => "orange",
-        BUILTIN_SHELL | BUILTIN_SHELL_EXEC | SHELL_RUN => manage::SHELL_TILE,
+        BUILTIN_SHELL | BUILTIN_SHELL_EXEC | SHELL_RUN | BUILTIN_CUSTOM_COMMANDS | BUILTIN_CUSTOM_COMMAND_CREATE => manage::SHELL_TILE,
+        id if custom_commands::id_of(id).is_some() => manage::CUSTOM_TINT,
         BUILTIN_RELOAD => "gray",
         BUILTIN_QUIT => "red",
         _ => match icon {
@@ -83,6 +97,10 @@ pub(crate) fn builtins() -> Vec<CommandInfo> {
     clipboard.mode = CommandMode::View;
     let mut quicklinks = mk(BUILTIN_QUICKLINKS, "Search Quicklinks", "Find, edit and delete your saved links", "link");
     quicklinks.mode = CommandMode::View;
+    let mut custom = mk(BUILTIN_CUSTOM_COMMANDS, "Search Custom Commands", "Find, run, edit and delete your saved shell commands", manage::CUSTOM_ICON);
+    custom.mode = CommandMode::View;
+    let mut custom_create = mk(BUILTIN_CUSTOM_COMMAND_CREATE, "Create Custom Command", "Save a shell command and run it from the launcher by name", "terminal");
+    custom_create.mode = CommandMode::View;
     let mut quicklink_create = mk(BUILTIN_QUICKLINK_CREATE, "Create Quicklink", "Save a link and open it from the launcher by name or keyword", "bookmark-plus");
     quicklink_create.mode = CommandMode::View;
     vec![
@@ -92,6 +110,8 @@ pub(crate) fn builtins() -> Vec<CommandInfo> {
         clipboard,
         quicklinks,
         quicklink_create,
+        custom,
+        custom_create,
         emojis,
         shell,
         shell_exec,
@@ -105,6 +125,7 @@ impl Core {
         let mut all: Vec<CommandInfo> = self.extension_commands.iter().filter(|c| manage::command_enabled(c, &self.command_overrides)).cloned().collect();
         all.extend(self.apps.iter().filter(|a| !self.hidden_apps.contains(&a.id)).map(app_command));
         all.extend(self.quicklinks.iter().map(quicklink_command));
+        all.extend(self.custom_commands.iter().map(custom_command));
         all.extend(builtins());
         all
     }
@@ -157,8 +178,11 @@ impl Core {
             !suggest
         });
         let (apps, rest): (Vec<_>, Vec<_>) = rest.into_iter().partition(|c| c.id.starts_with(APP_PREFIX));
-        let (links, commands): (Vec<_>, Vec<_>) = rest.into_iter().partition(|c| quicklinks::id_of(&c.id).is_some());
-        for (title, group) in [("Favorites", favorites), ("Suggestions", suggestions), ("Applications", apps), ("Commands", commands), ("Quicklinks", links)] {
+        let (links, rest): (Vec<_>, Vec<_>) = rest.into_iter().partition(|c| quicklinks::id_of(&c.id).is_some());
+        let (custom, commands): (Vec<_>, Vec<_>) = rest.into_iter().partition(|c| custom_commands::id_of(&c.id).is_some());
+        for (title, group) in
+            [("Favorites", favorites), ("Suggestions", suggestions), ("Applications", apps), ("Commands", commands), ("Custom Commands", custom), ("Quicklinks", links)]
+        {
             if !group.is_empty() {
                 self.root_sections.push((title, group.len()));
                 self.root_results.extend(group);
@@ -197,6 +221,15 @@ impl Core {
             self.root_results.retain(|c| c.id != id);
             self.root_results.insert(0, CommandInfo { title: format!("{}: {rest}", link.name), subtitle: Some(quicklinks::expand(&link.url, &ctx)), ..quicklink_command(link) });
             at_top = Some(link.id);
+        }
+        if at_top.is_none()
+            && let Some((cmd, rest)) = custom_commands::split_query(&q, &self.custom_commands, &self.aliases).filter(|(_, rest)| !rest.is_empty())
+        {
+            // "kill port 8080": the command's name (or alias) plus the value of its first argument
+            let id = cmd.command_id();
+            self.root_results.retain(|c| c.id != id);
+            let arg = cmd.args.first().map(String::as_str).unwrap_or_default();
+            self.root_results.insert(0, CommandInfo { title: format!("{}: {rest}", cmd.name), subtitle: Some(format!("{arg} = {rest}")), ..custom_command(cmd) });
         }
         if self.nav.is_root()
             && let Some(command) = self.typed_shell_command()

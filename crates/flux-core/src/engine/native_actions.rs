@@ -13,6 +13,37 @@ impl Core {
             }
             NativeAction::OpenApplications => self.open_applications(),
             NativeAction::OpenFallbacks => self.open_fallbacks(),
+            NativeAction::RunCustomCommand(id) => {
+                if let Some(cmd) = self.custom_command(id) {
+                    self.record_use(&cmd.command_id());
+                    let effects = self.run_custom(&cmd, vec![]);
+                    self.pending.extend(effects);
+                }
+            }
+            NativeAction::CreateCustomCommand => self.open_custom_form(None),
+            NativeAction::EditCustomCommand(id) => {
+                if let Some(cmd) = self.custom_command(id) {
+                    self.open_custom_form(Some(&cmd));
+                }
+            }
+            NativeAction::DuplicateCustomCommand(id) => {
+                if let Some(cmd) = self.custom_command(id) {
+                    let mut n = 2;
+                    while self.custom_commands.iter().any(|c| c.name.eq_ignore_ascii_case(&format!("{} {n}", cmd.name))) {
+                        n += 1;
+                    }
+                    self.db.save_custom_command(None, &custom_commands::CustomCommand { name: format!("{} {n}", cmd.name), ..cmd });
+                    self.reload_custom_commands();
+                }
+            }
+            NativeAction::DeleteCustomCommand(id) => {
+                self.db.delete_custom_command(id);
+                let command_id = format!("{}{id}", custom_commands::ID_PREFIX);
+                self.db.set_alias(&command_id, "");
+                self.db.set_pinned(ROOT_FAVORITES, &command_id, false);
+                self.aliases = self.db.aliases();
+                self.reload_custom_commands();
+            }
             NativeAction::SetFallbackEnabled { id, enabled } => self.save_fallbacks(fallbacks::set_enabled(self.fallbacks(), &id, enabled)),
             NativeAction::MoveFallback { id, delta } => self.save_fallbacks(fallbacks::moved(self.fallbacks(), &id, delta)),
             NativeAction::OpenResetPolicy => {
@@ -115,12 +146,16 @@ impl Core {
                 self.reload_quicklinks();
             }
             NativeAction::ExecShell(command) => {
-                let view = self.push_native("Output", manage::shell_output(&command, None));
-                self.pending.push(Effect::ExecShell { view, command });
+                let view = self.push_native("Output", manage::shell_output(&command, &[], None));
+                self.pending.push(Effect::ExecShell { view, command, args: vec![] });
             }
-            NativeAction::RerunShell(command) => {
-                self.replace_native(view_id, manage::shell_output(&command, None));
-                self.pending.push(Effect::ExecShell { view: view_id, command });
+            NativeAction::RerunShell { command, args } => {
+                self.replace_native(view_id, manage::shell_output(&command, &args, None));
+                self.pending.push(Effect::ExecShell { view: view_id, command, args });
+            }
+            NativeAction::RunScript { command, args } => {
+                self.pending.push(Effect::RunScript { command, args });
+                self.pending.push(Effect::Hide);
             }
             NativeAction::DeleteCalc(expr) => {
                 self.db.delete_calc(&expr);

@@ -7,6 +7,7 @@ use std::{
 use flux_api::Storage;
 
 use crate::clipboard::{ClipEntry, ClipKind};
+use crate::custom_commands::{CustomCommand, Output};
 use crate::quicklinks::{Kind, Quicklink};
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -53,6 +54,10 @@ impl Db {
              CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS hidden_apps (app_id TEXT PRIMARY KEY);
              CREATE TABLE IF NOT EXISTS aliases (command_id TEXT PRIMARY KEY, alias TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS custom_commands (
+                 id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, command TEXT NOT NULL,
+                 args TEXT NOT NULL DEFAULT '', output TEXT NOT NULL DEFAULT 'show',
+                 created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS command_state (command_id TEXT PRIMARY KEY, enabled INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS pins (
                  scope TEXT NOT NULL, key TEXT NOT NULL, pinned_at INTEGER NOT NULL, PRIMARY KEY (scope, key));
@@ -266,6 +271,50 @@ impl Db {
 
     pub fn delete_quicklink(&self, id: i64) {
         self.with(|c| c.execute("DELETE FROM quicklinks WHERE id = ?1", params![id]));
+    }
+
+    pub fn custom_commands(&self) -> Vec<CustomCommand> {
+        self.with(|c| {
+            let mut st = c.prepare("SELECT id, name, command, args, output FROM custom_commands ORDER BY id")?;
+            st.query_map([], |r| {
+                let args: String = r.get(3)?;
+                Ok(CustomCommand {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    command: r.get(2)?,
+                    args: args.split('\n').filter(|a| !a.is_empty()).map(String::from).collect(),
+                    output: Output::parse(&r.get::<_, String>(4)?),
+                })
+            })?
+            .collect()
+        })
+        .unwrap_or_default()
+    }
+
+    /// Creates a custom command (`cmd.id` is ignored) or, with `id`, changes that one. Returns its id.
+    pub fn save_custom_command(&self, id: Option<i64>, cmd: &CustomCommand) -> Option<i64> {
+        let t = now();
+        let args = cmd.args.join("\n");
+        self.with(|c| match id {
+            Some(id) => {
+                c.execute(
+                    "UPDATE custom_commands SET name = ?2, command = ?3, args = ?4, output = ?5, updated_at = ?6 WHERE id = ?1",
+                    params![id, cmd.name, cmd.command, args, cmd.output.as_str(), t],
+                )?;
+                Ok(id)
+            }
+            None => {
+                c.execute(
+                    "INSERT INTO custom_commands (name, command, args, output, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
+                    params![cmd.name, cmd.command, args, cmd.output.as_str(), t],
+                )?;
+                Ok(c.last_insert_rowid())
+            }
+        })
+    }
+
+    pub fn delete_custom_command(&self, id: i64) {
+        self.with(|c| c.execute("DELETE FROM custom_commands WHERE id = ?1", params![id]));
     }
 
     /// A launcher setting (not an extension's storage).

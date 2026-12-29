@@ -272,8 +272,8 @@ impl Core {
     }
 
     /// A command started by [`Effect::ExecShell`] finished: show its output, if that screen is still open.
-    pub fn set_shell_output(&mut self, view: u64, command: &str, output: ShellOutput) {
-        self.replace_native(view, manage::shell_output(command, Some(&output)));
+    pub fn set_shell_output(&mut self, view: u64, command: &str, args: &[String], output: ShellOutput) {
+        self.replace_native(view, manage::shell_output(command, args, Some(&output)));
     }
 
     pub(crate) fn info_of(&self, name: &str) -> Option<ExtensionInfo> {

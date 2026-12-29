@@ -3,6 +3,7 @@
 
 pub(crate) mod builtins;
 pub(crate) mod commands;
+pub(crate) mod custom;
 pub(crate) mod events;
 pub(crate) mod forms;
 pub(crate) mod history;

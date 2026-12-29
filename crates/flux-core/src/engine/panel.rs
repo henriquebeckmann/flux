@@ -218,6 +218,9 @@ impl Core {
                 entries.push(entry(None, &act.name, None, None, None, PanelTarget::LaunchApp { app_id: a.id.clone(), action: Some(i) }));
             }
         }
+        if let Some(id) = custom_commands::id_of(&cmd.id) {
+            entries.push(entry(None, "Edit Custom Command", None, Shortcut::parse("ctrl+e").ok(), Some("pencil"), PanelTarget::EditCustomCommand(id)));
+        }
         if let Some(ext) = &cmd.extension {
             let prefs = format!("{ext}:__preferences");
             if cmd.id != prefs && self.extension_commands.iter().any(|c| c.id == prefs) {
@@ -331,6 +334,12 @@ impl Core {
             }
             PanelTarget::EditAlias(id) => {
                 self.open_alias_form(&id);
+                vec![]
+            }
+            PanelTarget::EditCustomCommand(id) => {
+                if let Some(cmd) = self.custom_command(id) {
+                    self.open_custom_form(Some(&cmd));
+                }
                 vec![]
             }
             PanelTarget::ManageFallbacks => {

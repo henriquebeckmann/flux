@@ -64,6 +64,16 @@ impl Core {
                     self.dirty();
                     return vec![];
                 }
+                Some(NativeForm::CustomCommand(id)) => {
+                    self.submit_custom_command(id, &values);
+                    self.dirty();
+                    return vec![];
+                }
+                Some(NativeForm::CustomArgs(id)) => {
+                    let effects = self.submit_custom_args(id, &values);
+                    self.dirty();
+                    return self.finish(effects);
+                }
                 Some(NativeForm::Alias(command_id)) => {
                     self.submit_alias(&command_id, &values);
                     self.dirty();

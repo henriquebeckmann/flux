@@ -100,14 +100,15 @@ pub fn apply_one(effect: Effect, cx: &mut App) {
         Effect::CopyText(text) => cx.write_to_clipboard(gpui::ClipboardItem::new_string(text)),
         Effect::LaunchApp { app, action } => launch_app(*app, action, cx),
         Effect::RescanApps => rescan_apps(cx),
-        Effect::RunShell(command) => run_shell(command, cx),
+        Effect::RunShell(command) => run_shell(command, vec![], cx),
+        Effect::RunScript { command, args } => run_shell(command, args, cx),
         Effect::LoadShellHistory => load_shell_history(cx),
         Effect::CopyClip { kind, content } => copy_clip(kind, content, cx),
         Effect::LoadClipboard => load_clipboard(cx),
         Effect::DeleteFiles(paths) => {
             cx.background_executor().spawn(async move { flux_platform::clipboard::remove_files(&paths) }).detach();
         }
-        Effect::ExecShell { view, command } => exec_shell(view, command, cx),
+        Effect::ExecShell { view, command, args } => exec_shell(view, command, args, cx),
         Effect::Hide | Effect::Quit | Effect::ResizeLauncher(..) => {}
     }
 }
@@ -171,24 +172,26 @@ fn load_shell_history(cx: &mut App) {
 }
 
 /// Runs a command in the background and shows what it printed in the output screen `view`.
-fn exec_shell(view: u64, command: String, cx: &mut App) {
+/// `args` are positional parameters (`$1`…).
+fn exec_shell(view: u64, command: String, args: Vec<String>, cx: &mut App) {
     let core = cx.global::<Shell>().core.clone();
-    let cmd = command.clone();
-    let task = cx.background_executor().spawn(async move { flux_platform::shell::run_captured(&cmd) });
+    let (cmd, a) = (command.clone(), args.clone());
+    let task = cx.background_executor().spawn(async move { flux_platform::shell::run_captured_args(&cmd, &a) });
     cx.spawn(async move |cx| {
         let output = task.await;
         core.update(cx, |core, cx| {
-            core.set_shell_output(view, &command, output);
+            core.set_shell_output(view, &command, &args, output);
             cx.notify();
         });
     })
     .detach();
 }
 
-/// Runs a command from the shell history with the user's shell without blocking the UI; a failure to start brings the launcher back with the error.
-fn run_shell(command: String, cx: &mut App) {
+/// Runs a command with the user's shell (`args` as `$1`…) without blocking the UI; a failure to start brings the
+/// launcher back with the error.
+fn run_shell(command: String, args: Vec<String>, cx: &mut App) {
     let core = cx.global::<Shell>().core.clone();
-    let task = cx.background_executor().spawn(async move { flux_platform::shell::run(&command) });
+    let task = cx.background_executor().spawn(async move { flux_platform::shell::run_args(&command, &args) });
     cx.spawn(async move |cx| {
         if let Err(message) = task.await {
             log::warn!("{message}");

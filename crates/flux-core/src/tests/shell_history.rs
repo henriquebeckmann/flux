@@ -71,12 +71,12 @@ fn execute_shell_command_runs_what_is_typed_and_shows_the_output() {
     assert_eq!(shell_titles(&t), ["Execute \u{201c}echo hi\u{201d}"]);
     assert_eq!(t.core.primary_action_title().as_deref(), Some("Execute"));
     let effects = t.core.activate();
-    let [Effect::ExecShell { view, command }] = effects.as_slice() else { panic!("{effects:?}") };
+    let [Effect::ExecShell { view, command, .. }] = effects.as_slice() else { panic!("{effects:?}") };
     assert_eq!(command, "echo hi");
     assert_eq!(detail_markdown(&t), "```\n$ echo hi\n```", "the command shows while it runs");
     assert!(matches!(t.core.top_node(), Some(ViewNode::Detail(d)) if d.is_loading), "loading until the output arrives");
 
-    t.core.set_shell_output(*view, "echo hi", output_of("hi", 0));
+    t.core.set_shell_output(*view, "echo hi", &[], output_of("hi", 0));
     assert_eq!(detail_markdown(&t), "```\n$ echo hi\nhi\n```");
     assert_eq!(t.core.primary_action_title().as_deref(), Some("Copy to Clipboard"));
     assert_eq!(t.core.activate(), [Effect::CopyText("hi".into()), Effect::Hide]);
@@ -87,9 +87,9 @@ fn execute_shell_command_runs_what_is_typed_and_shows_the_output() {
     assert_eq!(titles, ["Copy to Clipboard", "Copy Command", "Run Again", "Run in Background"]);
     t.core.panel_mut().unwrap().select_next();
     t.core.panel_mut().unwrap().select_next();
-    assert_eq!(t.core.run_panel_selected(), [Effect::ExecShell { view: *view, command: "echo hi".into() }]);
+    assert_eq!(t.core.run_panel_selected(), [Effect::ExecShell { view: *view, command: "echo hi".into(), args: vec![] }]);
     assert_eq!(detail_markdown(&t), "```\n$ echo hi\n```", "running again");
-    t.core.set_shell_output(*view, "echo hi", output_of("hi again", 1));
+    t.core.set_shell_output(*view, "echo hi", &[], output_of("hi again", 1));
     assert!(detail_markdown(&t).ends_with("_Exit code 1_"));
 }
 
@@ -102,7 +102,7 @@ fn an_output_that_arrives_after_leaving_the_screen_is_dropped() {
     let effects = t.core.activate();
     let [Effect::ExecShell { view, .. }] = effects.as_slice() else { panic!("{effects:?}") };
     t.core.back();
-    t.core.set_shell_output(*view, "sleep 1", output_of("", 0));
+    t.core.set_shell_output(*view, "sleep 1", &[], output_of("", 0));
     assert_eq!(t.core.query(), "sleep 1", "still on the typing screen, untouched");
     assert_eq!(shell_titles(&t), ["Execute \u{201c}sleep 1\u{201d}"]);
 }

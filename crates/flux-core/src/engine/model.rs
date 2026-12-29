@@ -202,6 +202,7 @@ impl Core {
                     None if c.id == CALC_RESULT => None,
                     None if c.id == SHELL_RUN => Some("Shell"),
                     None if c.id.starts_with(fallbacks::PREFIX) => None,
+                    None if custom_commands::id_of(&c.id).is_some() => Some("Custom"),
                     None if c.id.starts_with(APP_PREFIX) => Some("Application"),
                     None => Some("Command"),
                 };

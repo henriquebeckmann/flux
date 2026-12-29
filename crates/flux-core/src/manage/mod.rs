@@ -11,6 +11,7 @@ use crate::quicklinks::{Kind, Quicklink};
 
 mod calculator_screen;
 mod clipboard_screens;
+mod custom_command_screens;
 mod emoji_screen;
 mod extension_screens;
 mod quicklink_screens;
@@ -19,6 +20,7 @@ mod shell_screens;
 
 pub use calculator_screen::*;
 pub use clipboard_screens::*;
+pub use custom_command_screens::*;
 pub use emoji_screen::*;
 pub use extension_screens::*;
 pub use quicklink_screens::*;
@@ -50,6 +52,12 @@ pub enum NativeAction {
     OpenApplications,
     /// Open Settings > Fallback Commands.
     OpenFallbacks,
+    /// Run a custom command (asking for its arguments first, if it has any).
+    RunCustomCommand(i64),
+    CreateCustomCommand,
+    EditCustomCommand(i64),
+    DuplicateCustomCommand(i64),
+    DeleteCustomCommand(i64),
     SetFallbackEnabled {
         id: String,
         enabled: bool,
@@ -84,7 +92,15 @@ pub enum NativeAction {
     /// Run a command and show its output in a new screen.
     ExecShell(String),
     /// Run the command of the open output screen again, in place.
-    RerunShell(String),
+    RerunShell {
+        command: String,
+        args: Vec<String>,
+    },
+    /// Run a saved command detached with its positional parameters, and close the launcher.
+    RunScript {
+        command: String,
+        args: Vec<String>,
+    },
     /// Remove one calculation from the calculator history.
     DeleteCalc(String),
     ClearCalcHistory,
